@@ -1,19 +1,40 @@
-export default function Home() {
+import { getAllDomains } from "@/lib/supabase";
+import { getAllPlaylistTracks } from "@/lib/spotify";
+import Dashboard from "./Dashboard";
+
+export const dynamic = "force-dynamic";
+export const revalidate = 0;
+
+export default async function Home() {
+  // Fetch data server-side
+  const [tracks, domains] = await Promise.all([
+    getAllPlaylistTracks(),
+    getAllDomains(),
+  ]);
+
+  const recentTracks = tracks.slice(0, 5).map((t) => ({
+    name: t.track?.name || "Unknown",
+    artists: t.track?.artists.map((a) => a.name).join(", ") || "Unknown",
+    addedAt: t.added_at,
+  }));
+
+  const domainData = domains.map((d) => ({
+    domain: d.domain,
+    trackName: d.track_name,
+    costUsd: d.cost_usd,
+    createdAt: d.created_at,
+    registered: true,
+    vercelAdded: d.vercel_domain_added,
+    verified: d.vercel_verified,
+    dnsConfigured: d.vercel_nameservers_set,
+    disabled: d.disabled,
+    error: d.last_error,
+  }));
+
   return (
-    <main style={{ padding: "2rem", fontFamily: "system-ui, sans-serif" }}>
-      <h1>Domain Roulette Control Plane</h1>
-      <p>This is a control plane for managing domain registrations.</p>
-      <p>It does not serve visitor traffic.</p>
-      <hr style={{ margin: "1rem 0" }} />
-      <h2>Endpoints</h2>
-      <ul>
-        <li>
-          <code>POST /api/sync</code> - Sync playlist and register domains
-        </li>
-        <li>
-          <code>GET /api/health</code> - Health check
-        </li>
-      </ul>
-    </main>
+    <Dashboard
+      initialTracks={recentTracks}
+      initialDomains={domainData}
+    />
   );
 }

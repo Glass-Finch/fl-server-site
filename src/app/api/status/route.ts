@@ -1,0 +1,134 @@
+/**
+ * Dashboard Status API
+ *
+ * GET /api/status - Returns dashboard data (tracks + domains)
+ * GET /api/status?check=true - Also runs live DNS/HTTP checks
+ */
+
+import { NextRequest, NextResponse } from "next/server";
+import { getAllDomains } from "@/lib/supabase";
+import { getAllPlaylistTracks } from "@/lib/spotify";
+
+// Vercel's IP address for DNS verification
+const VERCEL_IP = "76.76.21.21";
+
+interface DnsResponse {
+  Status: number;
+  Answer?: { data: string }[];
+}
+
+/**
+ * Check DNS A record using DNS over HTTPS (Google)
+ */
+async function checkDns(domain: string): Promise<{ ok: boolean; ip?: string }> {
+  try {
+    const res = await fetch(
+      `https://dns.google/resolve?name=${domain}&type=A`,
+      { next: { revalidate: 0 } }
+    );
+    const data: DnsResponse = await res.json();
+    const ip = data.Answer?.[0]?.data;
+    return { ok: ip === VERCEL_IP, ip };
+  } catch {
+    return { ok: false };
+  }
+}
+
+/**
+ * Check HTTP response from domain
+ */
+async function checkHttp(domain: string): Promise<{ ok: boolean; status?: number }> {
+  try {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 5000);
+
+    const res = await fetch(`https://${domain}`, {
+      method: "HEAD",
+      signal: controller.signal,
+      redirect: "follow",
+    });
+
+    clearTimeout(timeout);
+    return { ok: res.ok, status: res.status };
+  } catch {
+    return { ok: false };
+  }
+}
+
+export async function GET(request: NextRequest): Promise<NextResponse> {
+  const searchParams = request.nextUrl.searchParams;
+  const runChecks = searchParams.get("check") === "true";
+
+  try {
+    // Fetch data in parallel
+    const [tracks, domains] = await Promise.all([
+      getAllPlaylistTracks(),
+      getAllDomains(),
+    ]);
+
+    // Format tracks (last 5)
+    const recentTracks = tracks.slice(0, 5).map((t) => ({
+      name: t.track?.name || "Unknown",
+      artists: t.track?.artists.map((a) => a.name).join(", ") || "Unknown",
+      addedAt: t.added_at,
+    }));
+
+    // Format domains with optional live checks
+    const domainStatuses = await Promise.all(
+      domains.map(async (d) => {
+        const base = {
+          domain: d.domain,
+          trackName: d.track_name,
+          costUsd: d.cost_usd,
+          createdAt: d.created_at,
+          registered: true,
+          vercelAdded: d.vercel_domain_added,
+          verified: d.vercel_verified,
+          dnsConfigured: d.vercel_nameservers_set,
+          disabled: d.disabled,
+          error: d.last_error,
+        };
+
+        if (runChecks) {
+          const [dns, http] = await Promise.all([
+            checkDns(d.domain),
+            checkHttp(d.domain),
+          ]);
+          return {
+            ...base,
+            dnsOk: dns.ok,
+            dnsIp: dns.ip,
+            httpOk: http.ok,
+            httpStatus: http.status,
+          };
+        }
+
+        return base;
+      })
+    );
+
+    // Calculate summary
+    const summary = {
+      total: domains.length,
+      active: domains.filter(
+        (d) =>
+          d.vercel_verified && d.vercel_nameservers_set && !d.disabled
+      ).length,
+      pending: domains.filter(
+        (d) =>
+          !d.vercel_verified || !d.vercel_nameservers_set
+      ).length,
+      disabled: domains.filter((d) => d.disabled).length,
+    };
+
+    return NextResponse.json({
+      timestamp: new Date().toISOString(),
+      tracks: recentTracks,
+      domains: domainStatuses,
+      summary,
+    });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    return NextResponse.json({ error: message }, { status: 500 });
+  }
+}
