@@ -109,12 +109,14 @@ function DomainRow({ domain, expanded, onToggle }: { domain: Domain; expanded: b
               href={`https://${domain.domain}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="w-72 h-32 rounded border border-[var(--bg-elevated)] bg-[var(--bg-elevated)] flex-shrink-0 flex flex-col items-center justify-center hover:bg-[var(--purple)]/10 hover:border-[var(--purple)] transition-all duration-150 group"
+              className="w-72 h-48 rounded border border-[var(--bg-elevated)] overflow-hidden flex-shrink-0 block hover:border-[var(--purple)] transition-all duration-150"
             >
-              <span className="text-4xl mb-2">🌐</span>
-              <span className="text-[var(--cyan)] group-hover:text-[var(--purple)] transition-colors">
-                Visit {domain.domain} →
-              </span>
+              <iframe
+                src={`https://${domain.domain}`}
+                className="w-full h-full pointer-events-none"
+                loading="lazy"
+                title={`Preview of ${domain.domain}`}
+              />
             </a>
 
             <div className="flex-1 space-y-4">
