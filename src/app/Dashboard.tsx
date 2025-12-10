@@ -33,116 +33,120 @@ interface Props {
 }
 
 function formatDate(iso: string): string {
-  const date = new Date(iso);
-  return date.toLocaleDateString("en-US", {
+  return new Date(iso).toLocaleDateString("en-US", {
     month: "short",
     day: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
   });
 }
 
-function StatusBadge({ ok, pending, label }: { ok: boolean; pending?: boolean; label: string }) {
-  if (pending) {
-    return <span className="px-2 py-0.5 text-xs rounded bg-gray-700 text-gray-400">{label}</span>;
+function getDomainState(domain: Domain, hasLiveChecks: boolean): "exists" | "trying" | "resting" {
+  if (hasLiveChecks) {
+    if (domain.httpOk) return "exists";
+    if (domain.dnsOk) return "trying";
+    return "resting";
   }
-  return (
-    <span className={`px-2 py-0.5 text-xs rounded ${ok ? "bg-green-900 text-green-300" : "bg-red-900 text-red-300"}`}>
-      {label}
-    </span>
-  );
+  if (domain.verified && domain.dnsConfigured) return "exists";
+  if (domain.vercelAdded) return "trying";
+  return "resting";
 }
 
 function DomainRow({ domain, expanded, onToggle }: { domain: Domain; expanded: boolean; onToggle: () => void }) {
   const hasLiveChecks = domain.httpOk !== undefined;
-  const isWorking = hasLiveChecks ? domain.httpOk : (domain.verified && domain.dnsConfigured);
+  const state = getDomainState(domain, hasLiveChecks);
   const [iframeLoaded, setIframeLoaded] = useState(false);
 
+  const stateColor = {
+    exists: "bg-[var(--green)]",
+    trying: "bg-[var(--orange)]",
+    resting: "bg-[var(--pink)]",
+  }[state];
+
+  const stateText = {
+    exists: "This domain exists",
+    trying: "This domain is trying",
+    resting: "This domain is resting",
+  }[state];
+
   return (
-    <div className="border-b border-gray-800 last:border-0">
+    <div className="border-b border-[var(--bg-elevated)] last:border-0">
       <div
-        className="flex items-center gap-4 px-4 py-3 cursor-pointer hover:bg-gray-800/50"
+        className="flex items-center gap-4 px-5 py-4 cursor-pointer hover:bg-[var(--bg-elevated)] transition-colors duration-150"
         onClick={onToggle}
       >
-        {/* Status indicator */}
-        <span className={`w-2 h-2 rounded-full flex-shrink-0 ${
-          hasLiveChecks
-            ? (domain.httpOk ? "bg-green-500" : "bg-red-500")
-            : "bg-gray-500"
-        }`} />
+        <span className={`w-2 h-2 rounded-full flex-shrink-0 ${stateColor}`} />
 
-        {/* Domain name */}
         <a
           href={`https://${domain.domain}`}
           target="_blank"
           rel="noopener noreferrer"
-          className="font-mono text-blue-400 hover:underline"
+          className="font-mono text-[var(--cyan)] hover:underline"
           onClick={(e) => e.stopPropagation()}
         >
           {domain.domain}
         </a>
 
-        {/* Track name */}
-        <span className="text-gray-500 text-sm truncate flex-1">
+        <span className="text-[var(--text-muted)] text-sm truncate flex-1">
           {domain.trackName}
         </span>
 
-        {/* Cost */}
-        <span className="text-gray-500 text-sm">
+        <span className="text-[var(--text-muted)] text-sm font-mono">
           ${domain.costUsd.toFixed(2)}
         </span>
 
-        {/* Expand arrow */}
-        <span className={`text-gray-500 transition-transform ${expanded ? "rotate-180" : ""}`}>
+        <span className={`text-[var(--text-muted)] text-xs transition-transform duration-150 ${expanded ? "rotate-180" : ""}`}>
           ▼
         </span>
       </div>
 
       {expanded && (
-        <div className="px-4 pb-4 pt-2 bg-gray-900/50">
-          <div className="flex gap-4">
-            {/* Site preview */}
-            <div className="w-64 h-40 rounded border border-gray-700 bg-gray-800 overflow-hidden flex-shrink-0 relative">
+        <div className="px-5 pb-5 pt-2">
+          <div className="flex gap-5">
+            <div className="w-72 h-44 rounded border border-[var(--bg-elevated)] bg-[var(--bg-secondary)] overflow-hidden flex-shrink-0 relative">
               {!iframeLoaded && (
-                <div className="absolute inset-0 flex items-center justify-center text-gray-500 text-sm">
-                  Loading preview...
+                <div className="absolute inset-0 flex items-center justify-center text-[var(--text-muted)] text-sm italic">
+                  Loading a window into another place...
                 </div>
               )}
               <iframe
                 src={`https://${domain.domain}`}
-                className={`w-full h-full bg-white ${iframeLoaded ? "" : "opacity-0"}`}
+                className={`w-full h-full bg-white transition-opacity duration-300 ${iframeLoaded ? "opacity-100" : "opacity-0"}`}
                 sandbox="allow-scripts allow-same-origin"
                 loading="lazy"
                 onLoad={() => setIframeLoaded(true)}
               />
             </div>
 
-            {/* Details */}
-            <div className="flex-1 space-y-3">
-              <div className="flex flex-wrap gap-2">
-                <StatusBadge ok={domain.registered} label="Registered" />
-                <StatusBadge ok={domain.vercelAdded} label="Vercel" />
-                <StatusBadge ok={domain.verified} label="Verified" />
-                <StatusBadge
-                  ok={hasLiveChecks ? domain.dnsOk! : domain.dnsConfigured}
-                  pending={!hasLiveChecks && !domain.dnsConfigured}
-                  label={domain.dnsIp ? `DNS: ${domain.dnsIp}` : "DNS"}
-                />
-                <StatusBadge
-                  ok={hasLiveChecks ? domain.httpOk! : false}
-                  pending={!hasLiveChecks}
-                  label={domain.httpStatus ? `HTTP: ${domain.httpStatus}` : "HTTP"}
-                />
+            <div className="flex-1 space-y-4">
+              <p className="text-[var(--text-primary)] italic">
+                {stateText}
+              </p>
+
+              <div className="flex flex-wrap gap-2 text-xs">
+                <span className={`px-2 py-1 rounded ${domain.registered ? "bg-[var(--green)]/20 text-[var(--green)]" : "bg-[var(--bg-elevated)] text-[var(--text-muted)]"}`}>
+                  Registered
+                </span>
+                <span className={`px-2 py-1 rounded ${domain.vercelAdded ? "bg-[var(--green)]/20 text-[var(--green)]" : "bg-[var(--bg-elevated)] text-[var(--text-muted)]"}`}>
+                  Vercel
+                </span>
+                <span className={`px-2 py-1 rounded ${domain.verified ? "bg-[var(--green)]/20 text-[var(--green)]" : "bg-[var(--bg-elevated)] text-[var(--text-muted)]"}`}>
+                  Verified
+                </span>
+                <span className={`px-2 py-1 rounded ${(hasLiveChecks ? domain.dnsOk : domain.dnsConfigured) ? "bg-[var(--green)]/20 text-[var(--green)]" : "bg-[var(--bg-elevated)] text-[var(--text-muted)]"}`}>
+                  DNS {domain.dnsIp && `· ${domain.dnsIp}`}
+                </span>
+                <span className={`px-2 py-1 rounded ${domain.httpOk ? "bg-[var(--green)]/20 text-[var(--green)]" : hasLiveChecks ? "bg-[var(--pink)]/20 text-[var(--pink)]" : "bg-[var(--bg-elevated)] text-[var(--text-muted)]"}`}>
+                  HTTP {domain.httpStatus && `· ${domain.httpStatus}`}
+                </span>
               </div>
 
-              <div className="text-sm text-gray-400">
-                Added {formatDate(domain.createdAt)}
-              </div>
+              <p className="text-[var(--text-muted)] text-sm">
+                Came into being {formatDate(domain.createdAt)}
+              </p>
 
               {domain.error && (
-                <div className="text-sm text-red-400 bg-red-950/50 px-2 py-1 rounded">
+                <p className="text-[var(--pink)] text-sm bg-[var(--pink)]/10 px-3 py-2 rounded">
                   {domain.error}
-                </div>
+                </p>
               )}
             </div>
           </div>
@@ -164,7 +168,7 @@ export default function Dashboard({ initialTracks, initialDomains, playlistId }:
       const res = await fetch("/api/status?check=true");
       const data = await res.json();
       setDomains(data.domains);
-      setLastChecked(new Date().toLocaleTimeString());
+      setLastChecked(new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }));
     } catch (err) {
       console.error("Check failed:", err);
     } finally {
@@ -173,123 +177,149 @@ export default function Dashboard({ initialTracks, initialDomains, playlistId }:
   }
 
   const hasLiveChecks = domains.some((d) => d.httpOk !== undefined);
-  const workingCount = hasLiveChecks
-    ? domains.filter((d) => d.httpOk && !d.disabled).length
-    : domains.filter((d) => d.verified && d.dnsConfigured && !d.disabled).length;
+  const workingCount = domains.filter((d) => getDomainState(d, hasLiveChecks) === "exists").length;
+  const experiencingCount = domains.filter((d) => getDomainState(d, hasLiveChecks) !== "exists").length;
+
+  const statusText = hasLiveChecks
+    ? workingCount === domains.length
+      ? "All systems believe they are operational"
+      : `${experiencingCount} domain${experiencingCount !== 1 ? "s" : ""} ${experiencingCount !== 1 ? "are" : "is"} having an experience`
+    : `${domains.length} domain${domains.length !== 1 ? "s" : ""} await perception`;
 
   return (
-    <div className="min-h-screen bg-gray-950 text-gray-100">
+    <div className="min-h-screen bg-[var(--bg-primary)] text-[var(--text-primary)]">
       <div className="flex">
-        {/* Left sidebar - Spotify Player */}
-        <div className="w-80 flex-shrink-0 border-r border-gray-800 p-6 sticky top-0 h-screen">
-          <h1 className="text-xl font-bold mb-6">Domain Roulette</h1>
+        {/* Sidebar */}
+        <div className="w-80 flex-shrink-0 border-r border-[var(--bg-elevated)] p-6 sticky top-0 h-screen flex flex-col">
+          <h1 className="text-lg font-medium mb-8 tracking-tight">Domain Roulette</h1>
 
-          <div className="mb-4">
-            <a
-              href={`https://open.spotify.com/playlist/${playlistId}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-sm text-green-500 hover:text-green-400"
-            >
-              Open in Spotify →
-            </a>
-          </div>
+          <a
+            href={`https://open.spotify.com/playlist/${playlistId}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-sm text-[var(--green)] hover:text-[var(--yellow)] transition-colors mb-4 inline-block"
+          >
+            Open in Spotify →
+          </a>
 
           <iframe
             src={`https://open.spotify.com/embed/playlist/${playlistId}?utm_source=generator&theme=0`}
             width="100%"
-            height="480"
+            height="400"
             frameBorder="0"
             allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
             loading="lazy"
-            className="rounded-lg"
+            className="rounded"
           />
 
-          <div className="mt-6 text-xs text-gray-500">
-            Tracks are processed when added to the playlist. New songs trigger domain registration automatically.
+          <div className="mt-auto pt-8">
+            <p className="text-xs text-[var(--text-muted)] italic leading-relaxed">
+              This playlist is being watched.
+            </p>
+            <p className="text-xs text-[var(--text-muted)] italic leading-relaxed mt-2">
+              Songs become domains become websites become songs.
+            </p>
           </div>
         </div>
 
-        {/* Main content */}
-        <div className="flex-1 p-6">
-          {/* Domains header */}
-          <div className="flex items-center justify-between mb-4">
-            <div>
-              <h2 className="text-lg font-semibold">
-                Domains
-                <span className="text-sm font-normal text-gray-500 ml-2">
-                  {workingCount}/{domains.length} {hasLiveChecks ? "reachable" : "configured"}
-                </span>
-              </h2>
-            </div>
-
-            <div className="flex items-center gap-3">
-              {lastChecked && (
-                <span className="text-xs text-gray-500">
-                  Last check: {lastChecked}
-                </span>
-              )}
-              <button
-                onClick={checkStatus}
-                disabled={checking}
-                className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 disabled:bg-gray-700 disabled:text-gray-500 rounded text-sm font-medium transition-colors"
-              >
-                {checking ? "Checking..." : "Check All"}
-              </button>
-            </div>
-          </div>
-
-          {/* Domains list */}
-          <div className="bg-gray-900 rounded-lg border border-gray-800">
-            {domains.length === 0 ? (
-              <div className="px-4 py-8 text-center text-gray-500">
-                No domains registered yet. Add a song to the playlist to get started.
+        {/* Main */}
+        <div className="flex-1 p-8">
+          {/* Domains */}
+          <section className="mb-12">
+            <div className="flex items-center justify-between mb-6">
+              <div>
+                <h2 className="text-base font-medium">Domains</h2>
+                <p className="text-sm text-[var(--text-muted)] mt-1">
+                  {statusText}
+                </p>
               </div>
-            ) : (
-              domains.map((domain) => (
-                <DomainRow
-                  key={domain.domain}
-                  domain={domain}
-                  expanded={expandedDomain === domain.domain}
-                  onToggle={() => setExpandedDomain(
-                    expandedDomain === domain.domain ? null : domain.domain
-                  )}
-                />
-              ))
-            )}
-          </div>
 
-          {/* Recent activity */}
-          <div className="mt-8">
-            <h2 className="text-lg font-semibold mb-4">Recent Tracks</h2>
-            <div className="bg-gray-900 rounded-lg border border-gray-800">
-              {initialTracks.map((track, i) => (
-                <div
-                  key={i}
-                  className="flex items-center gap-4 px-4 py-3 border-b border-gray-800 last:border-0"
-                >
-                  <span className="text-gray-500 text-sm w-6">{i + 1}</span>
-                  <div className="flex-1 min-w-0">
-                    <div className="font-medium truncate">{track.name}</div>
-                    <div className="text-gray-500 text-sm truncate">{track.artists}</div>
-                  </div>
-                  {track.spotifyUrl && (
-                    <a
-                      href={track.spotifyUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-green-500 hover:text-green-400 text-sm"
-                    >
-                      Play
-                    </a>
-                  )}
-                  <span className="text-gray-500 text-xs">
-                    {formatDate(track.addedAt)}
+              <div className="flex items-center gap-4">
+                {lastChecked && (
+                  <span className="text-xs text-[var(--text-muted)]">
+                    Perceived at {lastChecked}
                   </span>
-                </div>
-              ))}
+                )}
+                <button
+                  onClick={checkStatus}
+                  disabled={checking}
+                  className="px-4 py-2 bg-[var(--cyan)] text-[var(--bg-primary)] rounded text-sm font-medium hover:bg-[var(--cyan)]/90 disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-150"
+                >
+                  {checking ? "Perceiving..." : "Perceive"}
+                </button>
+              </div>
             </div>
-          </div>
+
+            <div className="bg-[var(--bg-secondary)] rounded border border-[var(--bg-elevated)]">
+              {domains.length === 0 ? (
+                <div className="px-5 py-12 text-center">
+                  <p className="text-[var(--text-muted)] italic">
+                    No domains yet.
+                  </p>
+                  <p className="text-[var(--text-muted)] text-sm mt-2">
+                    This space is full of potential and nothing else.
+                  </p>
+                </div>
+              ) : (
+                domains.map((domain) => (
+                  <DomainRow
+                    key={domain.domain}
+                    domain={domain}
+                    expanded={expandedDomain === domain.domain}
+                    onToggle={() => setExpandedDomain(
+                      expandedDomain === domain.domain ? null : domain.domain
+                    )}
+                  />
+                ))
+              )}
+            </div>
+          </section>
+
+          {/* Recent Tracks */}
+          <section>
+            <h2 className="text-base font-medium mb-4">Recent Tracks</h2>
+
+            <div className="bg-[var(--bg-secondary)] rounded border border-[var(--bg-elevated)]">
+              {initialTracks.length === 0 ? (
+                <div className="px-5 py-12 text-center">
+                  <p className="text-[var(--text-muted)] italic">
+                    The playlist is silent.
+                  </p>
+                  <p className="text-[var(--text-muted)] text-sm mt-2">
+                    This is also a kind of music.
+                  </p>
+                </div>
+              ) : (
+                initialTracks.map((track, i) => (
+                  <div
+                    key={i}
+                    className="flex items-center gap-4 px-5 py-4 border-b border-[var(--bg-elevated)] last:border-0 hover:bg-[var(--bg-elevated)]/50 transition-colors duration-150"
+                  >
+                    <span className="text-[var(--text-muted)] text-sm w-6 font-mono">
+                      {i + 1}
+                    </span>
+                    <div className="flex-1 min-w-0">
+                      <div className="font-medium truncate">{track.name}</div>
+                      <div className="text-[var(--text-muted)] text-sm truncate">{track.artists}</div>
+                    </div>
+                    {track.spotifyUrl && (
+                      <a
+                        href={track.spotifyUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-[var(--green)] hover:text-[var(--yellow)] text-sm transition-colors"
+                      >
+                        Play
+                      </a>
+                    )}
+                    <span className="text-[var(--text-muted)] text-sm font-mono">
+                      {formatDate(track.addedAt)}
+                    </span>
+                  </div>
+                ))
+              )}
+            </div>
+          </section>
         </div>
       </div>
     </div>
