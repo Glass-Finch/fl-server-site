@@ -61,19 +61,19 @@ export default function DomainTable({ domains, onViewLive }: DomainTableProps) {
         <table className="w-full text-xs">
           <thead className="sticky top-0 z-10">
             <tr className="border-b border-[var(--copper-border)] bg-[var(--bg-panel)]">
-              <th className="px-3 py-2 text-left text-[10px] font-medium uppercase tracking-wider text-[var(--text-muted)]">
+              <th className="px-3 py-2 text-left text-xs font-medium uppercase tracking-wider text-[var(--text-muted)]">
                 Track Title
               </th>
-              <th className="px-3 py-2 text-left text-[10px] font-medium uppercase tracking-wider text-[var(--text-muted)]">
+              <th className="px-3 py-2 text-left text-xs font-medium uppercase tracking-wider text-[var(--text-muted)]">
                 Generated Domain
               </th>
-              <th className="px-3 py-2 text-left text-[10px] font-medium uppercase tracking-wider text-[var(--text-muted)]">
+              <th className="px-3 py-2 text-left text-xs font-medium uppercase tracking-wider text-[var(--text-muted)]">
                 Registrar Status
               </th>
-              <th className="px-3 py-2 text-left text-[10px] font-medium uppercase tracking-wider text-[var(--text-muted)]">
+              <th className="px-3 py-2 text-left text-xs font-medium uppercase tracking-wider text-[var(--text-muted)]">
                 Vercel Deployment
               </th>
-              <th className="px-3 py-2 text-right text-[10px] font-medium uppercase tracking-wider text-[var(--text-muted)]">
+              <th className="px-3 py-2 text-right text-xs font-medium uppercase tracking-wider text-[var(--text-muted)]">
                 Actions
               </th>
             </tr>

@@ -114,7 +114,7 @@ export default function LogPanel({ logs: legacyLogs, maxHeight = "180px" }: LogP
       {/* Header */}
       <div className="flex items-center justify-between px-3 py-1.5 border-b border-[var(--copper-border)] bg-[var(--bg-elevated)]">
         <div className="flex items-center gap-2">
-          <span className="text-[10px] font-mono uppercase tracking-wider text-[var(--text-muted)]">
+          <span className="text-xs font-mono uppercase tracking-wider text-[var(--text-muted)]">
             LOG:
           </span>
           {/* Connection indicator */}
@@ -127,7 +127,7 @@ export default function LogPanel({ logs: legacyLogs, maxHeight = "180px" }: LogP
             title={isConnected ? "Connected to realtime" : "Disconnected"}
           />
         </div>
-        <span className="text-[10px] font-mono text-[var(--copper)]">
+        <span className="text-xs font-mono text-[var(--copper)]">
           {displayLogs.length} entries
         </span>
       </div>
@@ -135,7 +135,7 @@ export default function LogPanel({ logs: legacyLogs, maxHeight = "180px" }: LogP
       {/* Log content */}
       <div
         ref={scrollRef}
-        className="overflow-y-auto p-3 font-mono text-[11px] leading-relaxed"
+        className="overflow-y-auto p-3 font-mono text-xs leading-relaxed"
         style={{ maxHeight }}
       >
         {isLoading ? (

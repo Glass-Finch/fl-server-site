@@ -101,7 +101,7 @@ export default function LyricsPanel({
         }}
       >
         <div className="px-3 py-1.5 border-b border-[var(--copper-border)] bg-[var(--bg-elevated)]">
-          <span className="text-[10px] font-mono uppercase tracking-wider text-[var(--text-muted)]">
+          <span className="text-xs font-mono uppercase tracking-wider text-[var(--text-muted)]">
             LYRICS:
           </span>
         </div>
@@ -125,11 +125,11 @@ export default function LyricsPanel({
       {/* Header */}
       <div className="flex items-center justify-between px-3 py-1.5 border-b border-[var(--copper-border)] bg-[var(--bg-elevated)]">
         <div className="flex items-center gap-2 min-w-0">
-          <span className="text-[10px] font-mono uppercase tracking-wider text-[var(--text-muted)] flex-shrink-0">
+          <span className="text-xs font-mono uppercase tracking-wider text-[var(--text-muted)] flex-shrink-0">
             LYRICS:
           </span>
           {lyricsData?.song && (
-            <span className="text-[10px] text-[var(--copper)] truncate">
+            <span className="text-xs text-[var(--copper)] truncate">
               {lyricsData.song.title}
             </span>
           )}
@@ -139,7 +139,7 @@ export default function LyricsPanel({
             href={lyricsData.lyricsUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="text-[10px] text-[var(--text-muted)] hover:text-[var(--copper)] transition-colors flex-shrink-0 ml-2"
+            className="text-xs text-[var(--text-muted)] hover:text-[var(--copper)] transition-colors flex-shrink-0 ml-2"
           >
             Genius
           </a>
@@ -164,7 +164,7 @@ export default function LyricsPanel({
         ) : error ? (
           <div className="text-center py-8">
             <p className="text-[var(--text-muted)] text-sm italic">{error}</p>
-            <p className="text-[10px] text-[var(--copper-dark)] mt-2">
+            <p className="text-xs text-[var(--copper-dark)] mt-2">
               {trackName} {artistName && `by ${artistName}`}
             </p>
           </div>
@@ -186,11 +186,11 @@ export default function LyricsPanel({
                 <h3 className="text-sm font-medium text-[var(--text-primary)] truncate">
                   {lyricsData.song.title}
                 </h3>
-                <p className="text-[11px] text-[var(--copper)] truncate">
+                <p className="text-xs text-[var(--copper)] truncate">
                   {lyricsData.song.artist}
                 </p>
                 {lyricsData.song.albumName && (
-                  <p className="text-[10px] text-[var(--text-muted)] truncate mt-0.5">
+                  <p className="text-xs text-[var(--text-muted)] truncate mt-0.5">
                     {lyricsData.song.albumName}
                   </p>
                 )}
@@ -198,7 +198,7 @@ export default function LyricsPanel({
             </div>
 
             {/* Lyrics */}
-            <pre className="whitespace-pre-wrap font-mono text-[11px] text-[var(--text-primary)] leading-relaxed">
+            <pre className="whitespace-pre-wrap font-mono text-xs text-[var(--text-primary)] leading-relaxed">
               {lyricsData.lyrics}
             </pre>
           </div>
@@ -212,7 +212,7 @@ export default function LyricsPanel({
                 href={lyricsData.lyricsUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-[10px] text-[var(--copper)] hover:underline mt-2 inline-block"
+                className="text-xs text-[var(--copper)] hover:underline mt-2 inline-block"
               >
                 View on Genius
               </a>
