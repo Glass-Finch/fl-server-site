@@ -67,11 +67,13 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     ]);
 
     // Format tracks (last 5)
+    // Include trackId for audio features lookup (Issue #6, #14)
     const recentTracks = tracks.slice(0, 5).map((t) => ({
       name: t.track?.name || "Unknown",
       artists: t.track?.artists.map((a) => a.name).join(", ") || "Unknown",
       addedAt: t.added_at,
       spotifyUrl: t.track?.external_urls?.spotify || null,
+      trackId: t.track?.id || null,
     }));
 
     // Format domains with optional live checks

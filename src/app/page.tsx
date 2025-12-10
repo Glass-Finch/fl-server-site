@@ -12,11 +12,13 @@ export default async function Home() {
     getAllDomains(),
   ]);
 
+  // Include trackId for audio features lookup (Issue #6, #14)
   const recentTracks = tracks.slice(0, 5).map((t) => ({
     name: t.track?.name || "Unknown",
     artists: t.track?.artists.map((a) => a.name).join(", ") || "Unknown",
     addedAt: t.added_at,
     spotifyUrl: t.track?.external_urls?.spotify || null,
+    trackId: t.track?.id || undefined,
   }));
 
   const domainData = domains.map((d) => ({
