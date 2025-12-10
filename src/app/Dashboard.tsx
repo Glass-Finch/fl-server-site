@@ -5,12 +5,19 @@ import WaveformVisualizer from "./components/WaveformVisualizer";
 import LogPanel from "./components/LogPanel";
 import DomainTable from "./components/DomainTable";
 import LyricsPanel from "./components/LyricsPanel";
+import { useSimulatedAudio } from "../hooks/useAudioAnalyser";
 
 interface Track {
   name: string;
   artists: string;
   addedAt: string;
   spotifyUrl: string | null;
+  trackId?: string; // Spotify track ID for audio features
+}
+
+interface AudioFeatures {
+  tempo: number;
+  energy: number;
 }
 
 interface Domain {
@@ -50,8 +57,47 @@ export default function Dashboard({ initialTracks, initialDomains, playlistId }:
   const [checking, setChecking] = useState(false);
   const [lastSync, setLastSync] = useState<Date | null>(null);
 
-  // Get most recent track for lyrics display
-  const mostRecentTrack = initialTracks.length > 0 ? initialTracks[0] : null;
+  // Current track for lyrics - starts with initial and updates via polling
+  const [currentTrack, setCurrentTrack] = useState<Track | null>(
+    initialTracks.length > 0 ? initialTracks[0] : null
+  );
+
+  // Audio features for waveform animation (Issue #6, #14)
+  const [audioFeatures, setAudioFeatures] = useState<AudioFeatures>({
+    tempo: 120,
+    energy: 0.5,
+  });
+
+  // Simulated audio visualization based on track's audio features
+  // Falls back to defaults when no features available
+  const frequencyData = useSimulatedAudio(
+    audioFeatures.tempo,
+    audioFeatures.energy,
+    true, // isPlaying - always true for ambient animation
+    48    // barCount
+  );
+
+  // Fetch audio features when track changes (Issue #14)
+  useEffect(() => {
+    async function fetchAudioFeatures() {
+      if (!currentTrack?.trackId) return;
+
+      try {
+        const res = await fetch(`/api/audio-features?trackId=${currentTrack.trackId}`);
+        if (!res.ok) return;
+
+        const data = await res.json();
+        setAudioFeatures({
+          tempo: data.tempo || 120,
+          energy: data.energy || 0.5,
+        });
+      } catch (err) {
+        console.error("Failed to fetch audio features:", err);
+      }
+    }
+
+    fetchAudioFeatures();
+  }, [currentTrack?.trackId]);
 
   // Update last sync time display
   const [, forceUpdate] = useState({});
@@ -59,6 +105,35 @@ export default function Dashboard({ initialTracks, initialDomains, playlistId }:
     const interval = setInterval(() => forceUpdate({}), 1000);
     return () => clearInterval(interval);
   }, []);
+
+  // Poll for track changes every 30 seconds (fixes #4: lyrics not syncing)
+  useEffect(() => {
+    const pollTracks = async () => {
+      try {
+        const res = await fetch("/api/status");
+        if (!res.ok) return;
+        const data = await res.json();
+        if (data.tracks && data.tracks.length > 0) {
+          const newTrack = data.tracks[0] as Track;
+          // Only update if track name changed
+          if (newTrack.name !== currentTrack?.name) {
+            setCurrentTrack(newTrack);
+          }
+          // Also update domains
+          if (data.domains) {
+            setDomains(data.domains);
+          }
+        }
+      } catch (err) {
+        console.error("Failed to poll tracks:", err);
+      }
+    };
+
+    // Poll every 30 seconds
+    const pollInterval = setInterval(pollTracks, 30000);
+
+    return () => clearInterval(pollInterval);
+  }, [currentTrack?.name]);
 
   async function checkStatus() {
     setChecking(true);
@@ -126,15 +201,15 @@ export default function Dashboard({ initialTracks, initialDomains, playlistId }:
           {/* Lyrics Panel */}
           <div className="px-5 py-2 flex-1 min-h-0 flex flex-col">
             <LyricsPanel
-              trackName={mostRecentTrack?.name || null}
-              artistName={mostRecentTrack?.artists || null}
+              trackName={currentTrack?.name || null}
+              artistName={currentTrack?.artists || null}
               maxHeight="calc(100% - 8px)"
             />
           </div>
 
           {/* Status footer */}
           <div className="px-5 py-4 border-t border-[var(--copper-border)]">
-            <div className="flex items-center justify-between text-[10px] mb-3">
+            <div className="flex items-center justify-between text-xs mb-3">
               <div className="flex items-center gap-2">
                 <span
                   className="w-1.5 h-1.5 rounded-full bg-[var(--status-live)]"
@@ -147,7 +222,7 @@ export default function Dashboard({ initialTracks, initialDomains, playlistId }:
               </div>
             </div>
 
-            <div className="flex items-center justify-between text-[10px] mb-4">
+            <div className="flex items-center justify-between text-xs mb-4">
               <span className="text-[var(--text-muted)] uppercase tracking-wider">
                 Last Sync:{" "}
                 <span className="text-[var(--text-primary)]">
@@ -158,7 +233,7 @@ export default function Dashboard({ initialTracks, initialDomains, playlistId }:
 
             {/* Status box */}
             <div className="border border-[var(--copper-border)] rounded p-3 bg-[var(--bg-elevated)]">
-              <div className="text-[10px] text-[var(--text-muted)] uppercase tracking-wider mb-1">
+              <div className="text-xs text-[var(--text-muted)] uppercase tracking-wider mb-1">
                 Status
               </div>
               <div className="text-xs text-[var(--copper-light)] font-mono">
@@ -171,29 +246,19 @@ export default function Dashboard({ initialTracks, initialDomains, playlistId }:
           </div>
         </div>
 
-        {/* Center Waveform Bridge */}
-        <div className="w-[100px] flex-shrink-0 flex flex-col items-center justify-center relative bg-[var(--bg-primary)]">
-          {/* Top copper connector */}
-          <div className="absolute top-[200px] left-0 right-0 flex items-center justify-center">
-            <div className="w-8 h-8 rounded-full border-2 border-[var(--copper)] bg-[var(--bg-primary)] flex items-center justify-center">
-              <div className="w-4 h-4 rounded-full bg-[var(--copper-dark)]" />
-            </div>
+        {/* Center Waveform Bridge - Horizontal Audio Pipeline */}
+        <div className="w-[180px] flex-shrink-0 flex flex-col items-center justify-center relative bg-[var(--bg-primary)]">
+          {/* Horizontal waveform - flows left to right like audio signal */}
+          {/* Issue #6: Uses simulated audio driven by track's tempo/energy */}
+          <div className="w-full px-2">
+            <WaveformVisualizer
+              isActive={true}
+              barCount={48}
+              orientation="horizontal"
+              frequencyData={frequencyData}
+              showAudioIndicator={true}
+            />
           </div>
-
-          {/* Vertical waveform */}
-          <div className="flex-1 flex items-center">
-            <WaveformVisualizer isActive={true} barCount={32} orientation="vertical" />
-          </div>
-
-          {/* Bottom copper connector */}
-          <div className="absolute bottom-[200px] left-0 right-0 flex items-center justify-center">
-            <div className="w-8 h-8 rounded-full border-2 border-[var(--copper)] bg-[var(--bg-primary)] flex items-center justify-center">
-              <div className="w-4 h-4 rounded-full bg-[var(--copper-dark)]" />
-            </div>
-          </div>
-
-          {/* Connecting lines */}
-          <div className="absolute top-[232px] bottom-[232px] left-1/2 w-[2px] bg-gradient-to-b from-[var(--copper)] via-[var(--copper-glow)] to-[var(--copper)] -translate-x-1/2" />
         </div>
 
         {/* Right Panel: MACHINERY // DOMAIN REGISTRY */}
@@ -208,7 +273,7 @@ export default function Dashboard({ initialTracks, initialDomains, playlistId }:
             <button
               onClick={checkStatus}
               disabled={checking}
-              className="px-3 py-1 text-[10px] uppercase tracking-wider bg-[var(--bg-elevated)] border border-[var(--copper-border)] rounded text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:border-[var(--copper)] disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200"
+              className="px-3 py-1 text-xs uppercase tracking-wider bg-[var(--bg-elevated)] border border-[var(--copper-border)] rounded text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:border-[var(--copper)] disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200"
             >
               {checking ? "Checking..." : "Refresh"}
             </button>
