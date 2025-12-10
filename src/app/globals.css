@@ -1,6 +1,10 @@
 @import "tailwindcss";
 
 :root {
+  /* Typography - Custom fonts */
+  --font-sans: var(--font-inter), system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: var(--font-jetbrains), "JetBrains Mono", "Fira Code", "Consolas", monospace;
+
   /* Industrial dark theme */
   --bg-primary: #0d0d0d;
   --bg-panel: #1a1514;
@@ -33,6 +37,21 @@
   --text-primary: #e5e5e5;
   --text-muted: #737373;
   --text-copper: #cd7f32;
+}
+
+/* Base typography */
+body {
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Monospace elements */
+.font-mono,
+code,
+pre,
+[data-mono] {
+  font-family: var(--font-mono);
 }
 
 /* Custom scrollbar for industrial look */
@@ -80,4 +99,119 @@
   50% {
     opacity: 0.5;
   }
+}
+
+/* Enhanced copper glow pulse for waveform */
+@keyframes copper-pulse {
+  0%, 100% {
+    filter: drop-shadow(0 0 2px var(--copper-glow));
+  }
+  50% {
+    filter: drop-shadow(0 0 8px var(--copper)) drop-shadow(0 0 16px var(--copper-glow));
+  }
+}
+
+/* Scanning line effect for log panel */
+@keyframes scan-line {
+  0% {
+    transform: translateY(-100%);
+  }
+  100% {
+    transform: translateY(100%);
+  }
+}
+
+/* Subtle breathing animation */
+@keyframes breathe {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 0.8;
+  }
+  50% {
+    transform: scale(1.02);
+    opacity: 1;
+  }
+}
+
+/* Data stream animation for logs */
+@keyframes data-stream {
+  0% {
+    background-position: 0% 0%;
+  }
+  100% {
+    background-position: 0% 100%;
+  }
+}
+
+/* Subtle background grid pattern */
+.bg-grid {
+  background-image:
+    linear-gradient(rgba(184, 115, 51, 0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(184, 115, 51, 0.03) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+/* Scanline overlay effect */
+.scanline-overlay {
+  position: relative;
+  overflow: hidden;
+}
+
+.scanline-overlay::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: linear-gradient(
+    to bottom,
+    transparent 0%,
+    rgba(184, 115, 51, 0.03) 50%,
+    transparent 100%
+  );
+  background-size: 100% 4px;
+  pointer-events: none;
+  animation: scan-line 8s linear infinite;
+}
+
+/* Lyrics panel styling */
+.lyrics-container {
+  background: linear-gradient(
+    180deg,
+    var(--bg-panel) 0%,
+    rgba(26, 21, 20, 0.95) 100%
+  );
+}
+
+.lyrics-text {
+  line-height: 1.8;
+  letter-spacing: 0.02em;
+}
+
+/* Connection line glow */
+.connection-line {
+  background: linear-gradient(
+    90deg,
+    var(--copper) 0%,
+    var(--copper-glow) 50%,
+    var(--copper) 100%
+  );
+  animation: copper-pulse 3s ease-in-out infinite;
+}
+
+/* Fade-in animation for new log entries */
+@keyframes fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade-in {
+  animation: fade-in 0.3s ease-out;
 }

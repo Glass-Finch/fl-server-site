@@ -36,6 +36,7 @@ import {
   updateSyncState,
   acquireSyncLock,
   releaseSyncLock,
+  insertLog,
 } from "@/lib/supabase";
 import { checkBudget, recordDomainCost, isDryRun, getBudgetLimits } from "@/lib/budget";
 
@@ -95,11 +96,14 @@ async function processMostRecentTrack(
   const limits = getBudgetLimits();
   const dryRun = isDryRun();
 
+  await insertLog("info", `Checking playlist... found ${tracks.length} tracks`);
+
   // Get the SINGLE most recent track (tracks are sorted by added_at DESC)
   const mostRecent = tracks.find((t) => t.track && t.track.id);
 
   if (!mostRecent || !mostRecent.track) {
     console.log("No tracks in playlist");
+    await insertLog("warn", "No tracks found in playlist");
     result.newTracks = 0;
     return;
   }
@@ -107,10 +111,14 @@ async function processMostRecentTrack(
   const track = mostRecent.track;
   const trackId = track.id;
   const trackName = track.name;
+  const artist = track.artists?.[0]?.name || "Unknown Artist";
+
+  await insertLog("info", `Most recent track: "${trackName}" by ${artist}`, { trackId });
 
   // If the most recent track is already processed, we're done - nothing to do
   if (processedTrackIds.has(trackId)) {
     console.log(`Most recent track "${trackName}" already processed - nothing to do`);
+    await insertLog("info", `Track "${trackName}" already processed. System idle.`);
     result.newTracks = 0;
     return;
   }
@@ -118,47 +126,59 @@ async function processMostRecentTrack(
   // We have ONE new track to process
   result.newTracks = 1;
   console.log(`Processing most recent track: "${trackName}" (${trackId})`);
+  await insertLog("success", `New track detected: "${trackName}". Initiating domain acquisition...`, { trackId, artist });
 
   // Check budget
+  await insertLog("info", "Checking budget limits...");
   const budget = await checkBudget();
   if (!budget.canRegister) {
     const reason = `Budget exceeded: $${budget.today.total_cost_usd} spent, ${budget.today.domain_count} domains today`;
     console.log(reason);
+    await insertLog("error", reason, { spent: budget.today.total_cost_usd, domainCount: budget.today.domain_count });
     result.errors.push(reason);
     result.details.skipped.push(`${trackName}: ${reason}`);
     return;
   }
+  await insertLog("info", `Budget OK: $${budget.today.total_cost_usd}/$${limits.maxDailySpend} daily, ${budget.today.domain_count}/${limits.maxDailyDomains} domains`);
 
   // Generate domain candidates
   const candidates = generateDomainCandidates(trackName);
   if (candidates.length === 0) {
     const reason = `Track name too short: "${trackName}"`;
     console.log(reason);
+    await insertLog("warn", reason);
     result.details.skipped.push(reason);
     return;
   }
 
+  await insertLog("info", `Generated ${candidates.length} domain candidates: ${candidates.slice(0, 3).join(", ")}...`);
+
   if (dryRun) {
     console.log(`[DRY RUN] Would check availability for: ${candidates.slice(0, 5).join(", ")}...`);
+    await insertLog("warn", "[DRY RUN] Skipping registration - dry run mode enabled");
     result.details.skipped.push(`${trackName}: DRY_RUN mode`);
     return;
   }
 
   try {
     // Find available domain
+    await insertLog("info", "Checking domain availability via NameSilo...");
     const available = await findAvailableDomain(candidates, limits.maxCostPerDomain);
 
     if (!available) {
       const reason = `No available domain found for "${trackName}"`;
       console.log(reason);
+      await insertLog("error", reason, { candidates: candidates.slice(0, 5) });
       result.errors.push(reason);
       result.details.skipped.push(reason);
       return;
     }
 
     console.log(`Found available domain: ${available.domain} ($${available.price})`);
+    await insertLog("success", `Domain available: ${available.domain} ($${available.price})`, { domain: available.domain, price: available.price });
 
     // Pre-registration check: verify domain is STILL available right before registering
+    await insertLog("info", `Pre-registration check for ${available.domain}...`);
     const preCheck = await checkAvailability([available.domain]);
     const stillAvailable = preCheck.available.some(
       (d) => d.domain === available.domain && d.premium === 0 && d.price <= limits.maxCostPerDomain
@@ -167,11 +187,13 @@ async function processMostRecentTrack(
     if (!stillAvailable) {
       const reason = `Domain ${available.domain} no longer available (pre-registration check failed)`;
       console.error(reason);
+      await insertLog("error", reason);
       result.errors.push(reason);
       return;
     }
 
     console.log(`Pre-registration check passed for ${available.domain}`);
+    await insertLog("success", `Pre-registration check passed. Registering ${available.domain}...`);
 
     // Register domain
     const registration = await registerDomain(available.domain);
@@ -179,16 +201,19 @@ async function processMostRecentTrack(
     if (registration.code !== "300" && registration.code !== "301") {
       const reason = `Failed to register ${available.domain}: ${registration.detail}`;
       console.error(reason);
+      await insertLog("error", reason, { code: registration.code });
       result.errors.push(reason);
       return;
     }
 
     console.log(`Registered domain: ${available.domain}`);
+    await insertLog("success", `Domain registered: ${available.domain}`, { domain: available.domain, cost: available.price });
 
     // Parse domain parts
     const { label, tld } = parseDomain(available.domain);
 
     // Store in database
+    await insertLog("info", "Storing domain in database...");
     await insertDomain({
       domain: available.domain,
       label,
@@ -209,12 +234,14 @@ async function processMostRecentTrack(
 
     // Record cost
     await recordDomainCost(available.price);
+    await insertLog("success", `Domain ${available.domain} stored. Budget updated.`);
 
     result.domainsRegistered++;
     result.details.registered.push(`${available.domain} ($${available.price})`);
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     console.error(`Error processing track "${trackName}":`, message);
+    await insertLog("error", `Error processing "${trackName}": ${message}`);
     result.errors.push(`${trackName}: ${message}`);
   }
 }
@@ -229,11 +256,17 @@ async function setupVercelDomains(result: SyncResult): Promise<void> {
   // Step 1: Add domains to Vercel that haven't been added yet
   const domainsNeedingSetup = await getDomainsNeedingVercelSetup();
 
+  if (domainsNeedingSetup.length > 0) {
+    await insertLog("info", `${domainsNeedingSetup.length} domain(s) need Vercel setup`);
+  }
+
   for (const domain of domainsNeedingSetup) {
     console.log(`Adding domain to Vercel: ${domain.domain}`);
+    await insertLog("info", `Adding ${domain.domain} to Vercel project...`);
 
     if (dryRun) {
       console.log(`[DRY RUN] Would add ${domain.domain} to Vercel`);
+      await insertLog("warn", `[DRY RUN] Would add ${domain.domain} to Vercel`);
       continue;
     }
 
@@ -247,6 +280,7 @@ async function setupVercelDomains(result: SyncResult): Promise<void> {
       // Add TXT record for verification if needed
       if (verificationInfo && !vercelResult.verified) {
         console.log(`Adding TXT record: ${verificationInfo.host} = ${verificationInfo.value}`);
+        await insertLog("info", `Adding TXT verification record for ${domain.domain}...`);
 
         await addDnsRecord(
           domain.domain,
@@ -254,6 +288,7 @@ async function setupVercelDomains(result: SyncResult): Promise<void> {
           verificationInfo.host,
           verificationInfo.value
         );
+        await insertLog("success", `TXT record added for ${domain.domain}`);
       }
 
       // Update database
@@ -267,14 +302,17 @@ async function setupVercelDomains(result: SyncResult): Promise<void> {
 
       result.domainsAddedToVercel++;
       result.details.addedToVercel.push(domain.domain);
+      await insertLog("success", `${domain.domain} added to Vercel project`);
 
       if (vercelResult.verified) {
         result.domainsVerified++;
         result.details.verified.push(domain.domain);
+        await insertLog("success", `${domain.domain} immediately verified`);
       }
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       console.error(`Error adding ${domain.domain} to Vercel:`, message);
+      await insertLog("error", `Failed to add ${domain.domain} to Vercel: ${message}`);
       await updateDomain(domain.domain, { last_error: message });
       result.errors.push(`Vercel setup ${domain.domain}: ${message}`);
     }
@@ -283,11 +321,17 @@ async function setupVercelDomains(result: SyncResult): Promise<void> {
   // Step 2: Verify domains that have been added but not verified
   const domainsNeedingVerification = await getDomainsNeedingVerification();
 
+  if (domainsNeedingVerification.length > 0) {
+    await insertLog("info", `${domainsNeedingVerification.length} domain(s) pending verification`);
+  }
+
   for (const domain of domainsNeedingVerification) {
     console.log(`Attempting verification for: ${domain.domain} (attempt ${domain.verification_attempts + 1})`);
+    await insertLog("info", `Verifying ${domain.domain} (attempt ${domain.verification_attempts + 1}/10)...`);
 
     if (dryRun) {
       console.log(`[DRY RUN] Would verify ${domain.domain}`);
+      await insertLog("warn", `[DRY RUN] Would verify ${domain.domain}`);
       continue;
     }
 
@@ -302,14 +346,17 @@ async function setupVercelDomains(result: SyncResult): Promise<void> {
 
       if (verifyResult.verified) {
         console.log(`Domain verified: ${domain.domain}`);
+        await insertLog("success", `${domain.domain} verified with Vercel`);
         result.domainsVerified++;
         result.details.verified.push(domain.domain);
       } else {
         console.log(`Domain not yet verified: ${domain.domain}`);
+        await insertLog("info", `${domain.domain} verification pending (DNS propagation)`);
       }
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       console.error(`Error verifying ${domain.domain}:`, message);
+      await insertLog("error", `Verification failed for ${domain.domain}: ${message}`);
       await updateDomain(domain.domain, {
         verification_attempts: domain.verification_attempts + 1,
         last_error: message,
@@ -320,11 +367,17 @@ async function setupVercelDomains(result: SyncResult): Promise<void> {
   // Step 3: Set A record for verified domains to point to Vercel
   const domainsNeedingDnsSetup = await getDomainsNeedingNameservers();
 
+  if (domainsNeedingDnsSetup.length > 0) {
+    await insertLog("info", `${domainsNeedingDnsSetup.length} domain(s) need DNS A record setup`);
+  }
+
   for (const domain of domainsNeedingDnsSetup) {
     console.log(`Setting A record for: ${domain.domain}`);
+    await insertLog("info", `Configuring A record for ${domain.domain} -> 76.76.21.21 (Vercel)`);
 
     if (dryRun) {
       console.log(`[DRY RUN] Would set A record for ${domain.domain}`);
+      await insertLog("warn", `[DRY RUN] Would set A record for ${domain.domain}`);
       continue;
     }
 
@@ -337,11 +390,13 @@ async function setupVercelDomains(result: SyncResult): Promise<void> {
       });
 
       console.log(`A record set: ${domain.domain}`);
+      await insertLog("success", `DNS configured for ${domain.domain}. Site should be live within minutes.`);
       result.nameserversUpdated++;
       result.details.nameserversSet.push(domain.domain);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       console.error(`Error setting A record for ${domain.domain}:`, message);
+      await insertLog("error", `DNS setup failed for ${domain.domain}: ${message}`);
       await updateDomain(domain.domain, { last_error: message });
       result.errors.push(`DNS setup ${domain.domain}: ${message}`);
     }
@@ -364,6 +419,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   // Try to acquire sync lock (prevents concurrent syncs)
   const lockAcquired = await acquireSyncLock(lockId);
   if (!lockAcquired) {
+    await insertLog("warn", "Sync request rejected - another sync in progress");
     return NextResponse.json(
       { error: "Sync already in progress", lockId },
       { status: 409 }
@@ -394,7 +450,11 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     console.log(`Lock ID: ${lockId}`);
     console.log(`DRY_RUN: ${result.dryRun}`);
 
+    await insertLog("info", "Sync initiated. Acquiring system lock...", { lockId });
+    await insertLog("info", `Mode: ${result.dryRun ? "DRY RUN" : "LIVE"}`);
+
     // Get playlist tracks (sorted by added_at DESC - most recent first)
+    await insertLog("info", "Fetching Spotify playlist...");
     const tracks = await getAllPlaylistTracks();
     console.log(`Fetched ${tracks.length} tracks from playlist`);
 
@@ -417,12 +477,21 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 
     if (result.errors.length > 0) {
       result.success = false;
+      await insertLog("warn", `Sync completed with ${result.errors.length} error(s)`, { errors: result.errors });
+    } else {
+      await insertLog("success", "Sync completed successfully", {
+        registered: result.domainsRegistered,
+        addedToVercel: result.domainsAddedToVercel,
+        verified: result.domainsVerified,
+        dnsConfigured: result.nameserversUpdated,
+      });
     }
 
     return NextResponse.json(result);
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     console.error("Sync failed:", message);
+    await insertLog("error", `Sync failed: ${message}`);
 
     result.success = false;
     result.errors.push(message);
@@ -431,6 +500,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   } finally {
     // Always release the lock when done
     await releaseSyncLock(lockId);
+    await insertLog("info", "System lock released. Sync cycle complete.");
   }
 }
 

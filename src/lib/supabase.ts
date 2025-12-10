@@ -357,3 +357,62 @@ export async function releaseSyncLock(lockId: string): Promise<void> {
     console.log(`Sync lock released by ${lockId}`);
   }
 }
+
+// -----------------------------------------------------------------------------
+// Sync log operations (for real-time dashboard logging)
+// -----------------------------------------------------------------------------
+
+export type LogLevel = "info" | "warn" | "error" | "success";
+
+export interface SyncLog {
+  id: string;
+  timestamp: string;
+  level: LogLevel;
+  message: string;
+  metadata: Record<string, unknown>;
+}
+
+/**
+ * Insert a log entry into the sync_logs table
+ */
+export async function insertLog(
+  level: LogLevel,
+  message: string,
+  metadata: Record<string, unknown> = {}
+): Promise<void> {
+  const client = getSupabaseClient();
+
+  const { error } = await client
+    .from("sync_logs")
+    .insert({
+      level,
+      message,
+      metadata,
+    });
+
+  if (error) {
+    // Don't throw - logging failures shouldn't break sync
+    console.error("Failed to insert log:", error);
+  }
+}
+
+/**
+ * Get recent logs from the sync_logs table
+ */
+export async function getRecentLogs(limit: number = 50): Promise<SyncLog[]> {
+  const client = getSupabaseClient();
+
+  const { data, error } = await client
+    .from("sync_logs")
+    .select("*")
+    .order("timestamp", { ascending: false })
+    .limit(limit);
+
+  if (error) {
+    console.error("Failed to fetch logs:", error);
+    return [];
+  }
+
+  // Return in chronological order (oldest first)
+  return (data || []).reverse();
+}

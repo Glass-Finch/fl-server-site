@@ -2,8 +2,9 @@
 
 import { useState, useEffect } from "react";
 import WaveformVisualizer from "./components/WaveformVisualizer";
-import LogPanel, { generateLogsFromDomains, LogEntry } from "./components/LogPanel";
+import LogPanel from "./components/LogPanel";
 import DomainTable from "./components/DomainTable";
+import LyricsPanel from "./components/LyricsPanel";
 
 interface Track {
   name: string;
@@ -48,13 +49,9 @@ export default function Dashboard({ initialTracks, initialDomains, playlistId }:
   const [domains, setDomains] = useState(initialDomains);
   const [checking, setChecking] = useState(false);
   const [lastSync, setLastSync] = useState<Date | null>(null);
-  const [logs, setLogs] = useState<LogEntry[]>([]);
 
-  // Generate logs from domain data on mount and when domains change
-  useEffect(() => {
-    const domainLogs = generateLogsFromDomains(domains);
-    setLogs(domainLogs);
-  }, [domains]);
+  // Get most recent track for lyrics display
+  const mostRecentTrack = initialTracks.length > 0 ? initialTracks[0] : null;
 
   // Update last sync time display
   const [, forceUpdate] = useState({});
@@ -70,35 +67,8 @@ export default function Dashboard({ initialTracks, initialDomains, playlistId }:
       const data = await res.json();
       setDomains(data.domains);
       setLastSync(new Date());
-
-      setLogs((prev) => [
-        ...prev,
-        {
-          timestamp: new Date().toLocaleTimeString("en-US", {
-            hour: "2-digit",
-            minute: "2-digit",
-            second: "2-digit",
-            hour12: false,
-          }),
-          level: "info",
-          message: "Status check completed. All systems nominal.",
-        },
-      ]);
     } catch (err) {
       console.error("Check failed:", err);
-      setLogs((prev) => [
-        ...prev,
-        {
-          timestamp: new Date().toLocaleTimeString("en-US", {
-            hour: "2-digit",
-            minute: "2-digit",
-            second: "2-digit",
-            hour12: false,
-          }),
-          level: "error",
-          message: "Status check failed. The void stares back.",
-        },
-      ]);
     } finally {
       setChecking(false);
     }
@@ -153,15 +123,14 @@ export default function Dashboard({ initialTracks, initialDomains, playlistId }:
             </div>
           </div>
 
-          {/* Audio Visualizer label */}
-          <div className="px-5 py-2">
-            <span className="text-[10px] font-medium tracking-wider text-[var(--text-muted)] uppercase">
-              Audio Visualizer
-            </span>
+          {/* Lyrics Panel */}
+          <div className="px-5 py-2 flex-1 min-h-0 flex flex-col">
+            <LyricsPanel
+              trackName={mostRecentTrack?.name || null}
+              artistName={mostRecentTrack?.artists || null}
+              maxHeight="calc(100% - 8px)"
+            />
           </div>
-
-          {/* Spacer */}
-          <div className="flex-1" />
 
           {/* Status footer */}
           <div className="px-5 py-4 border-t border-[var(--copper-border)]">
@@ -249,8 +218,8 @@ export default function Dashboard({ initialTracks, initialDomains, playlistId }:
           <div className="flex-1 p-5 overflow-hidden flex flex-col gap-4">
             <DomainTable domains={domains} />
 
-            {/* Log panel */}
-            <LogPanel logs={logs} maxHeight="140px" />
+            {/* Log panel - realtime Supabase subscription */}
+            <LogPanel maxHeight="140px" />
           </div>
         </div>
       </div>
