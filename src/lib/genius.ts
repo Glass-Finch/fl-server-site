@@ -214,10 +214,55 @@ export async function getSongById(songId: number): Promise<GeniusSong | null> {
 }
 
 /**
+ * Extract content from a div by properly handling nested divs.
+ * The regex approach fails because ([\s\S]*?) stops at the first </div>.
+ * This function counts div depth to find the matching closing tag.
+ */
+function extractDivContent(html: string, startIndex: number): string {
+  let depth = 1;
+  let currentIndex = startIndex;
+
+  while (depth > 0 && currentIndex < html.length) {
+    // Find next opening or closing div tag
+    const nextOpenMatch = html.slice(currentIndex).match(/<div[\s>]/i);
+    const nextCloseIndex = html.indexOf("</div>", currentIndex);
+
+    const nextOpenIndex = nextOpenMatch
+      ? currentIndex + (nextOpenMatch.index ?? Infinity)
+      : Infinity;
+
+    if (nextCloseIndex === -1) {
+      // No more closing tags, return what we have
+      break;
+    }
+
+    if (nextOpenIndex < nextCloseIndex) {
+      // Found an opening div before closing
+      depth++;
+      currentIndex = nextOpenIndex + 4; // Move past "<div"
+    } else {
+      // Found closing div
+      depth--;
+      if (depth === 0) {
+        // This is our matching closing tag
+        return html.slice(startIndex, nextCloseIndex);
+      }
+      currentIndex = nextCloseIndex + 6; // Move past "</div>"
+    }
+  }
+
+  // Return whatever we found if we couldn't find matching close
+  return html.slice(startIndex, currentIndex);
+}
+
+/**
  * Scrape lyrics from Genius webpage
  *
  * Note: Genius doesn't provide lyrics via API, so we need to scrape the page.
  * This function fetches the Genius song page and extracts lyrics from the HTML.
+ *
+ * Fixed: Now properly handles nested divs inside lyrics containers.
+ * The previous regex ([\s\S]*?) would stop at the first </div>, missing nested content.
  */
 export async function scrapeLyrics(geniusUrl: string): Promise<string | null> {
   try {
@@ -235,28 +280,50 @@ export async function scrapeLyrics(geniusUrl: string): Promise<string | null> {
 
     const html = await response.text();
 
-    // Genius uses data-lyrics-container attribute for lyrics
-    // Try multiple extraction methods
+    // Method 1: Extract from data-lyrics-container divs (modern Genius pages)
+    // Find all opening tags and extract content using depth-counting
+    const containerRegex = /<div[^>]*data-lyrics-container="true"[^>]*>/gi;
+    let allLyrics = "";
+    let match;
 
-    // Method 1: Extract from data-lyrics-container divs
-    const lyricsContainerRegex = /<div[^>]*data-lyrics-container="true"[^>]*>([\s\S]*?)<\/div>/gi;
-    let matches = html.match(lyricsContainerRegex);
-
-    if (matches && matches.length > 0) {
-      const rawLyrics = matches.join("\n");
-      return cleanLyricsHtml(rawLyrics);
+    while ((match = containerRegex.exec(html)) !== null) {
+      const contentStart = match.index + match[0].length;
+      const content = extractDivContent(html, contentStart);
+      if (content) {
+        allLyrics += content + "\n";
+      }
     }
 
-    // Method 2: Try Lyrics__Container class (older pages)
-    const lyricsClassRegex = /<div[^>]*class="[^"]*Lyrics__Container[^"]*"[^>]*>([\s\S]*?)<\/div>/gi;
-    matches = html.match(lyricsClassRegex);
-
-    if (matches && matches.length > 0) {
-      const rawLyrics = matches.join("\n");
-      return cleanLyricsHtml(rawLyrics);
+    if (allLyrics) {
+      return cleanLyricsHtml(allLyrics);
     }
 
-    console.log("Could not extract lyrics from page");
+    // Method 2: Try Lyrics__Container class (older Genius pages)
+    const classRegex = /<div[^>]*class="[^"]*Lyrics__Container[^"]*"[^>]*>/gi;
+
+    while ((match = classRegex.exec(html)) !== null) {
+      const contentStart = match.index + match[0].length;
+      const content = extractDivContent(html, contentStart);
+      if (content) {
+        allLyrics += content + "\n";
+      }
+    }
+
+    if (allLyrics) {
+      return cleanLyricsHtml(allLyrics);
+    }
+
+    // Method 3: Try song-body div (some pages)
+    const songBodyMatch = html.match(/<div[^>]*class="[^"]*song_body[^"]*"[^>]*>/i);
+    if (songBodyMatch && songBodyMatch.index !== undefined) {
+      const contentStart = songBodyMatch.index + songBodyMatch[0].length;
+      const content = extractDivContent(html, contentStart);
+      if (content) {
+        return cleanLyricsHtml(content);
+      }
+    }
+
+    console.log("Could not extract lyrics from page - no matching containers found");
     return null;
   } catch (error) {
     console.error("Error scraping lyrics:", error);

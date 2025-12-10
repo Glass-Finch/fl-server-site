@@ -1,0 +1,251 @@
+/**
+ * Audio Analyser Hook
+ *
+ * Provides real-time frequency data from Web Audio API AnalyserNode
+ * for driving the waveform visualization.
+ *
+ * Issue #13: Create audio analyser hook
+ * Issue #6: Waveform not audio-reactive
+ */
+
+"use client";
+
+import { useEffect, useState, useRef, useCallback } from "react";
+
+export interface FrequencyBands {
+  bass: number[];      // Low frequencies (0-8 bins)
+  mid: number[];       // Mid frequencies (9-32 bins)
+  treble: number[];    // High frequencies (33-64 bins)
+  all: number[];       // All frequency bins
+  average: number;     // Overall average (0-1)
+  bassAverage: number; // Bass average (0-1)
+  midAverage: number;  // Mid average (0-1)
+  trebleAverage: number; // Treble average (0-1)
+}
+
+const DEFAULT_BANDS: FrequencyBands = {
+  bass: [],
+  mid: [],
+  treble: [],
+  all: [],
+  average: 0,
+  bassAverage: 0,
+  midAverage: 0,
+  trebleAverage: 0,
+};
+
+/**
+ * Hook to extract frequency data from a Web Audio API AnalyserNode.
+ *
+ * @param analyserNode - The AnalyserNode to read frequency data from
+ * @param binCount - Number of frequency bins to use (default: 64)
+ * @returns FrequencyBands with separated frequency ranges
+ */
+export function useAudioAnalyser(
+  analyserNode: AnalyserNode | null,
+  binCount: number = 64
+): FrequencyBands {
+  const [frequencyBands, setFrequencyBands] = useState<FrequencyBands>(DEFAULT_BANDS);
+  const animationRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (!analyserNode) {
+      setFrequencyBands(DEFAULT_BANDS);
+      return;
+    }
+
+    // Create typed array for frequency data
+    const dataArray = new Uint8Array(analyserNode.frequencyBinCount);
+
+    const update = () => {
+      if (!analyserNode) return;
+
+      // Get frequency data
+      analyserNode.getByteFrequencyData(dataArray);
+
+      // Extract relevant bins (typically first 64)
+      const data = Array.from(dataArray.slice(0, binCount));
+
+      // Normalize to 0-1 range
+      const normalized = data.map((v) => v / 255);
+
+      // Split into frequency bands
+      const bassEnd = Math.floor(binCount * 0.125); // 0-12.5%
+      const midEnd = Math.floor(binCount * 0.5);    // 12.5-50%
+
+      const bass = normalized.slice(0, bassEnd);
+      const mid = normalized.slice(bassEnd, midEnd);
+      const treble = normalized.slice(midEnd);
+
+      // Calculate averages
+      const avg = (arr: number[]) =>
+        arr.length > 0 ? arr.reduce((a, b) => a + b, 0) / arr.length : 0;
+
+      setFrequencyBands({
+        bass,
+        mid,
+        treble,
+        all: normalized,
+        average: avg(normalized),
+        bassAverage: avg(bass),
+        midAverage: avg(mid),
+        trebleAverage: avg(treble),
+      });
+
+      animationRef.current = requestAnimationFrame(update);
+    };
+
+    update();
+
+    return () => {
+      if (animationRef.current !== null) {
+        cancelAnimationFrame(animationRef.current);
+      }
+    };
+  }, [analyserNode, binCount]);
+
+  return frequencyBands;
+}
+
+/**
+ * Simulated audio data based on track tempo and energy.
+ * Used as fallback when real audio analysis is unavailable.
+ *
+ * Issue #14: Implement fallback audio animation
+ *
+ * @param tempo - Track BPM (default: 120)
+ * @param energy - Track energy 0-1 (default: 0.5)
+ * @param isPlaying - Whether audio is currently playing
+ * @param binCount - Number of frequency bins to simulate
+ */
+export function useSimulatedAudio(
+  tempo: number = 120,
+  energy: number = 0.5,
+  isPlaying: boolean = true,
+  binCount: number = 48
+): FrequencyBands {
+  const [frequencyBands, setFrequencyBands] = useState<FrequencyBands>(DEFAULT_BANDS);
+  const animationRef = useRef<number | null>(null);
+  const startTimeRef = useRef<number>(Date.now());
+
+  useEffect(() => {
+    if (!isPlaying) {
+      // Fade out when not playing
+      setFrequencyBands((prev) => ({
+        ...prev,
+        all: prev.all.map((v) => v * 0.95),
+        average: prev.average * 0.95,
+        bassAverage: prev.bassAverage * 0.95,
+        midAverage: prev.midAverage * 0.95,
+        trebleAverage: prev.trebleAverage * 0.95,
+      }));
+      return;
+    }
+
+    const beatDuration = 60000 / tempo; // ms per beat
+    const baseEnergy = Math.max(0.3, Math.min(1, energy));
+
+    const update = () => {
+      const now = Date.now();
+      const elapsed = now - startTimeRef.current;
+
+      // Beat phase (0-1 for each beat)
+      const beatPhase = (elapsed % beatDuration) / beatDuration;
+
+      // Simulate frequency bands with different characteristics
+      const simulated: number[] = [];
+
+      for (let i = 0; i < binCount; i++) {
+        const binRatio = i / binCount;
+
+        // Bass bins: strong on beat
+        // Mid bins: syncopated rhythm
+        // Treble bins: high frequency variation
+
+        let value: number;
+
+        if (binRatio < 0.125) {
+          // Bass - strong beat pulse
+          const beatPulse = Math.pow(Math.cos(beatPhase * Math.PI * 2), 2);
+          value = baseEnergy * (0.5 + 0.5 * beatPulse);
+        } else if (binRatio < 0.5) {
+          // Mid - syncopated with some noise
+          const midPhase = (elapsed / beatDuration) * 2 + binRatio * 4;
+          value = baseEnergy * (0.4 + 0.3 * Math.sin(midPhase * Math.PI) + Math.random() * 0.2);
+        } else {
+          // Treble - high frequency shimmer
+          const treblePhase = elapsed / 100 + i * 0.5;
+          value = baseEnergy * (0.3 + 0.2 * Math.sin(treblePhase) + Math.random() * 0.3);
+        }
+
+        // Add some variation based on position for visual interest
+        const positionVariation = Math.sin(i * 0.3 + elapsed / 500) * 0.1;
+        value = Math.max(0, Math.min(1, value + positionVariation));
+
+        simulated.push(value);
+      }
+
+      // Split into bands
+      const bassEnd = Math.floor(binCount * 0.125);
+      const midEnd = Math.floor(binCount * 0.5);
+
+      const bass = simulated.slice(0, bassEnd);
+      const mid = simulated.slice(bassEnd, midEnd);
+      const treble = simulated.slice(midEnd);
+
+      const avg = (arr: number[]) =>
+        arr.length > 0 ? arr.reduce((a, b) => a + b, 0) / arr.length : 0;
+
+      setFrequencyBands({
+        bass,
+        mid,
+        treble,
+        all: simulated,
+        average: avg(simulated),
+        bassAverage: avg(bass),
+        midAverage: avg(mid),
+        trebleAverage: avg(treble),
+      });
+
+      animationRef.current = requestAnimationFrame(update);
+    };
+
+    update();
+
+    return () => {
+      if (animationRef.current !== null) {
+        cancelAnimationFrame(animationRef.current);
+      }
+    };
+  }, [tempo, energy, isPlaying, binCount]);
+
+  return frequencyBands;
+}
+
+/**
+ * Combined hook that uses real audio when available, falls back to simulation.
+ *
+ * @param analyserNode - Web Audio API AnalyserNode (null if unavailable)
+ * @param tempo - Fallback tempo for simulation
+ * @param energy - Fallback energy for simulation
+ * @param isPlaying - Whether audio is playing
+ * @param binCount - Number of frequency bins
+ */
+export function useAudioVisualization(
+  analyserNode: AnalyserNode | null,
+  tempo: number = 120,
+  energy: number = 0.5,
+  isPlaying: boolean = true,
+  binCount: number = 48
+): { data: FrequencyBands; isRealAudio: boolean } {
+  const realAudio = useAudioAnalyser(analyserNode, binCount);
+  const simulatedAudio = useSimulatedAudio(tempo, energy, isPlaying, binCount);
+
+  // Use real audio if we have an analyser and it's producing data
+  const hasRealData = analyserNode !== null && realAudio.average > 0.01;
+
+  return {
+    data: hasRealData ? realAudio : simulatedAudio,
+    isRealAudio: hasRealData,
+  };
+}
