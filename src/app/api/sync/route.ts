@@ -19,6 +19,7 @@ import {
   registerDomain,
   addDnsRecord,
   setVercelARecord,
+  checkAvailability,
 } from "@/lib/namesilo";
 import {
   addDomainToProject,
@@ -33,6 +34,8 @@ import {
   getDomainsNeedingVerification,
   getDomainsNeedingNameservers,
   updateSyncState,
+  acquireSyncLock,
+  releaseSyncLock,
 } from "@/lib/supabase";
 import { checkBudget, recordDomainCost, isDryRun, getBudgetLimits } from "@/lib/budget";
 
@@ -154,6 +157,21 @@ async function processMostRecentTrack(
     }
 
     console.log(`Found available domain: ${available.domain} ($${available.price})`);
+
+    // Pre-registration check: verify domain is STILL available right before registering
+    const preCheck = await checkAvailability([available.domain]);
+    const stillAvailable = preCheck.available.some(
+      (d) => d.domain === available.domain && d.premium === 0 && d.price <= limits.maxCostPerDomain
+    );
+
+    if (!stillAvailable) {
+      const reason = `Domain ${available.domain} no longer available (pre-registration check failed)`;
+      console.error(reason);
+      result.errors.push(reason);
+      return;
+    }
+
+    console.log(`Pre-registration check passed for ${available.domain}`);
 
     // Register domain
     const registration = await registerDomain(available.domain);
@@ -340,6 +358,18 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
+  // Generate unique lock ID for this sync run
+  const lockId = `sync-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+
+  // Try to acquire sync lock (prevents concurrent syncs)
+  const lockAcquired = await acquireSyncLock(lockId);
+  if (!lockAcquired) {
+    return NextResponse.json(
+      { error: "Sync already in progress", lockId },
+      { status: 409 }
+    );
+  }
+
   const result: SyncResult = {
     success: true,
     timestamp: new Date().toISOString(),
@@ -361,6 +391,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 
   try {
     console.log("Starting sync...");
+    console.log(`Lock ID: ${lockId}`);
     console.log(`DRY_RUN: ${result.dryRun}`);
 
     // Get playlist tracks (sorted by added_at DESC - most recent first)
@@ -397,6 +428,9 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     result.errors.push(message);
 
     return NextResponse.json(result, { status: 500 });
+  } finally {
+    // Always release the lock when done
+    await releaseSyncLock(lockId);
   }
 }
 

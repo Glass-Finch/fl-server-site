@@ -276,3 +276,84 @@ export async function incrementDailySpend(cost: number): Promise<void> {
     if (error) throw error;
   }
 }
+
+// -----------------------------------------------------------------------------
+// Sync lock operations (prevents concurrent sync processes)
+// -----------------------------------------------------------------------------
+
+const LOCK_TIMEOUT_MS = 5 * 60 * 1000; // 5 minutes
+
+export interface SyncLock {
+  id: string;
+  locked_at: string | null;
+  locked_by: string | null;
+}
+
+/**
+ * Attempt to acquire the sync lock.
+ * Returns true if lock acquired, false if another sync is in progress.
+ * Lock expires after 5 minutes to handle crashed processes.
+ */
+export async function acquireSyncLock(lockId: string): Promise<boolean> {
+  const client = getSupabaseClient();
+  const now = new Date();
+
+  // First, check if lock exists and is expired
+  const { data: existing } = await client
+    .from("sync_locks")
+    .select("*")
+    .eq("id", "sync")
+    .single();
+
+  if (existing?.locked_at) {
+    const lockedAt = new Date(existing.locked_at);
+    const elapsed = now.getTime() - lockedAt.getTime();
+
+    // If lock is still valid (not expired), reject
+    if (elapsed < LOCK_TIMEOUT_MS) {
+      console.log(`Sync lock held by ${existing.locked_by} since ${existing.locked_at}`);
+      return false;
+    }
+    // Lock expired, we can take it
+    console.log(`Sync lock expired (held by ${existing.locked_by}), acquiring...`);
+  }
+
+  // Try to acquire the lock
+  const { error } = await client
+    .from("sync_locks")
+    .upsert({
+      id: "sync",
+      locked_at: now.toISOString(),
+      locked_by: lockId,
+    });
+
+  if (error) {
+    console.error("Failed to acquire sync lock:", error);
+    return false;
+  }
+
+  console.log(`Sync lock acquired by ${lockId}`);
+  return true;
+}
+
+/**
+ * Release the sync lock.
+ */
+export async function releaseSyncLock(lockId: string): Promise<void> {
+  const client = getSupabaseClient();
+
+  const { error } = await client
+    .from("sync_locks")
+    .update({
+      locked_at: null,
+      locked_by: null,
+    })
+    .eq("id", "sync")
+    .eq("locked_by", lockId); // Only release if we own the lock
+
+  if (error) {
+    console.error("Failed to release sync lock:", error);
+  } else {
+    console.log(`Sync lock released by ${lockId}`);
+  }
+}

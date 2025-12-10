@@ -52,3 +52,15 @@ CREATE INDEX IF NOT EXISTS idx_domains_created_at ON domains(created_at);
 CREATE INDEX IF NOT EXISTS idx_domains_disabled ON domains(disabled);
 CREATE INDEX IF NOT EXISTS idx_domains_track_id ON domains(track_id);
 CREATE INDEX IF NOT EXISTS idx_domains_vercel_status ON domains(vercel_domain_added, vercel_verified, vercel_nameservers_set);
+
+-- Sync lock (prevents concurrent sync operations)
+CREATE TABLE IF NOT EXISTS sync_locks (
+  id TEXT PRIMARY KEY DEFAULT 'sync',
+  locked_at TIMESTAMPTZ,
+  locked_by TEXT
+);
+
+-- Initialize sync_locks with unlocked state
+INSERT INTO sync_locks (id, locked_at, locked_by)
+VALUES ('sync', NULL, NULL)
+ON CONFLICT (id) DO NOTHING;
