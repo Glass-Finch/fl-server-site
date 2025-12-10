@@ -120,6 +120,7 @@ export async function getPlaylist(playlistId?: string): Promise<PlaylistResponse
 
 /**
  * Get all tracks from a playlist (handles pagination)
+ * Returns tracks sorted by added_at descending (most recent first)
  */
 export async function getAllPlaylistTracks(playlistId?: string): Promise<PlaylistTrack[]> {
   const id = playlistId || process.env.SPOTIFY_PLAYLIST_ID;
@@ -140,6 +141,13 @@ export async function getAllPlaylistTracks(playlistId?: string): Promise<Playlis
     tracks.push(...response.items);
     nextUrl = response.next;
   }
+
+  // Sort by added_at descending (most recent first)
+  tracks.sort((a, b) => {
+    const dateA = new Date(a.added_at).getTime();
+    const dateB = new Date(b.added_at).getTime();
+    return dateB - dateA;
+  });
 
   return tracks;
 }

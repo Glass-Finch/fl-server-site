@@ -72,16 +72,17 @@ interface NameSiloDomainInfo {
   duration: number | string;
 }
 
+// NameSilo API response structure varies:
+// - Single domain: available.domain is an object
+// - Multiple domains: available is an array directly
 interface NameSiloResponse {
   reply: {
     code: number | string;
     detail: string;
-    available?: {
-      domain: NameSiloDomainInfo | NameSiloDomainInfo[];
-    };
-    unavailable?: {
-      domain: string | string[];
-    };
+    // Multiple domains: array of domain info
+    // Single domain: object with .domain property containing domain info
+    available?: NameSiloDomainInfo[] | { domain: NameSiloDomainInfo | NameSiloDomainInfo[] };
+    unavailable?: string[] | { domain: string | string[] };
     message?: string;
     order_amount?: string;
   };
@@ -119,33 +120,53 @@ export async function checkAvailability(
   }
 
   // Parse available domains
+  // Response format varies:
+  // - Multiple domains: reply.available is an array
+  // - Single domain: reply.available.domain is an object
   const available: AvailableDomain[] = [];
-  if (reply.available?.domain) {
-    const availableList = Array.isArray(reply.available.domain)
-      ? reply.available.domain
-      : [reply.available.domain];
+  if (reply.available) {
+    let availableList: NameSiloDomainInfo[];
+
+    if (Array.isArray(reply.available)) {
+      // Multiple domains: available is directly an array
+      availableList = reply.available;
+    } else if (reply.available.domain) {
+      // Single domain: available.domain is an object or array
+      availableList = Array.isArray(reply.available.domain)
+        ? reply.available.domain
+        : [reply.available.domain];
+    } else {
+      availableList = [];
+    }
 
     for (const d of availableList) {
       available.push({
         domain: d.domain,
-        price: typeof d.price === "number" ? d.price : parseFloat(d.price),
-        renew: typeof d.renew === "number" ? d.renew : parseFloat(d.renew),
-        premium: typeof d.premium === "number" ? d.premium : parseInt(d.premium, 10),
-        duration: typeof d.duration === "number" ? d.duration : parseInt(d.duration, 10),
+        price: typeof d.price === "number" ? d.price : parseFloat(String(d.price)),
+        renew: typeof d.renew === "number" ? d.renew : parseFloat(String(d.renew)),
+        premium: typeof d.premium === "number" ? d.premium : parseInt(String(d.premium), 10),
+        duration: typeof d.duration === "number" ? d.duration : parseInt(String(d.duration), 10),
       });
     }
   }
 
   // Parse unavailable domains
+  // Same format variability as available
   let unavailable: string[] = [];
-  if (reply.unavailable?.domain) {
-    unavailable = Array.isArray(reply.unavailable.domain)
-      ? reply.unavailable.domain
-      : [reply.unavailable.domain];
+  if (reply.unavailable) {
+    if (Array.isArray(reply.unavailable)) {
+      // Multiple domains: unavailable is directly an array of strings
+      unavailable = reply.unavailable;
+    } else if (reply.unavailable.domain) {
+      // Single domain: unavailable.domain is a string or array
+      unavailable = Array.isArray(reply.unavailable.domain)
+        ? reply.unavailable.domain
+        : [reply.unavailable.domain];
+    }
   }
 
   return {
-    code: parseInt(reply.code, 10),
+    code: typeof reply.code === "number" ? reply.code : parseInt(String(reply.code), 10),
     detail: reply.detail,
     available,
     unavailable,
@@ -172,7 +193,7 @@ export async function registerDomain(
   const reply = data.reply;
 
   return {
-    code: reply.code,
+    code: String(reply.code),
     detail: reply.detail,
     message: reply.message,
     domain: domain,
