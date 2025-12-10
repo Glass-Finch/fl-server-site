@@ -1,0 +1,161 @@
+/**
+ * Spotify Web API Client
+ *
+ * Required env vars:
+ * - SPOTIFY_CLIENT_ID
+ * - SPOTIFY_CLIENT_SECRET
+ * - SPOTIFY_REFRESH_TOKEN
+ * - SPOTIFY_PLAYLIST_ID
+ */
+
+const SPOTIFY_TOKEN_URL = "https://accounts.spotify.com/api/token";
+const SPOTIFY_API_BASE = "https://api.spotify.com/v1";
+
+// Cache access token in memory (refreshed when expired)
+let cachedAccessToken: string | null = null;
+let tokenExpiresAt: number = 0;
+
+export interface SpotifyTrack {
+  id: string;
+  name: string;
+  artists: Array<{ name: string }>;
+  album: { name: string };
+}
+
+export interface PlaylistTrack {
+  added_at: string;
+  track: SpotifyTrack | null; // Can be null for local files
+}
+
+export interface PlaylistResponse {
+  snapshot_id: string;
+  tracks: {
+    items: PlaylistTrack[];
+    total: number;
+    next: string | null;
+  };
+}
+
+/**
+ * Refresh the Spotify access token using the stored refresh token
+ */
+async function refreshAccessToken(): Promise<string> {
+  const clientId = process.env.SPOTIFY_CLIENT_ID;
+  const clientSecret = process.env.SPOTIFY_CLIENT_SECRET;
+  const refreshToken = process.env.SPOTIFY_REFRESH_TOKEN;
+
+  if (!clientId || !clientSecret || !refreshToken) {
+    throw new Error(
+      "Missing Spotify credentials: SPOTIFY_CLIENT_ID, SPOTIFY_CLIENT_SECRET, or SPOTIFY_REFRESH_TOKEN"
+    );
+  }
+
+  const response = await fetch(SPOTIFY_TOKEN_URL, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/x-www-form-urlencoded",
+      Authorization: `Basic ${Buffer.from(`${clientId}:${clientSecret}`).toString("base64")}`,
+    },
+    body: new URLSearchParams({
+      grant_type: "refresh_token",
+      refresh_token: refreshToken,
+    }),
+  });
+
+  if (!response.ok) {
+    const error = await response.text();
+    throw new Error(`Failed to refresh Spotify token: ${response.status} ${error}`);
+  }
+
+  const data = await response.json();
+  cachedAccessToken = data.access_token;
+  // Token expires in data.expires_in seconds, cache until 60s before expiry
+  tokenExpiresAt = Date.now() + (data.expires_in - 60) * 1000;
+
+  return data.access_token;
+}
+
+/**
+ * Get a valid access token, refreshing if necessary
+ */
+async function getAccessToken(): Promise<string> {
+  if (cachedAccessToken && Date.now() < tokenExpiresAt) {
+    return cachedAccessToken;
+  }
+  return refreshAccessToken();
+}
+
+/**
+ * Make an authenticated request to the Spotify API
+ */
+async function spotifyFetch<T>(endpoint: string): Promise<T> {
+  const token = await getAccessToken();
+  const url = endpoint.startsWith("http") ? endpoint : `${SPOTIFY_API_BASE}${endpoint}`;
+
+  const response = await fetch(url, {
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  });
+
+  if (!response.ok) {
+    const error = await response.text();
+    throw new Error(`Spotify API error: ${response.status} ${error}`);
+  }
+
+  return response.json();
+}
+
+/**
+ * Get playlist details including snapshot_id
+ */
+export async function getPlaylist(playlistId?: string): Promise<PlaylistResponse> {
+  const id = playlistId || process.env.SPOTIFY_PLAYLIST_ID;
+  if (!id) {
+    throw new Error("Missing SPOTIFY_PLAYLIST_ID");
+  }
+
+  return spotifyFetch<PlaylistResponse>(`/playlists/${id}?fields=snapshot_id,tracks(items(added_at,track(id,name,artists(name),album(name))),total,next)`);
+}
+
+/**
+ * Get all tracks from a playlist (handles pagination)
+ */
+export async function getAllPlaylistTracks(playlistId?: string): Promise<PlaylistTrack[]> {
+  const id = playlistId || process.env.SPOTIFY_PLAYLIST_ID;
+  if (!id) {
+    throw new Error("Missing SPOTIFY_PLAYLIST_ID");
+  }
+
+  interface TracksResponse {
+    items: PlaylistTrack[];
+    next: string | null;
+  }
+
+  const tracks: PlaylistTrack[] = [];
+  let nextUrl: string | null = `/playlists/${id}/tracks?fields=items(added_at,track(id,name,artists(name),album(name))),next&limit=50`;
+
+  while (nextUrl) {
+    const response: TracksResponse = await spotifyFetch<TracksResponse>(nextUrl);
+    tracks.push(...response.items);
+    nextUrl = response.next;
+  }
+
+  return tracks;
+}
+
+/**
+ * Get the current snapshot_id of a playlist
+ * Useful for checking if playlist has changed without fetching all tracks
+ */
+export async function getPlaylistSnapshotId(playlistId?: string): Promise<string> {
+  const id = playlistId || process.env.SPOTIFY_PLAYLIST_ID;
+  if (!id) {
+    throw new Error("Missing SPOTIFY_PLAYLIST_ID");
+  }
+
+  const response = await spotifyFetch<{ snapshot_id: string }>(
+    `/playlists/${id}?fields=snapshot_id`
+  );
+  return response.snapshot_id;
+}

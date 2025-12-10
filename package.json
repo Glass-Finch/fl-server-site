@@ -1,0 +1,31 @@
+{
+  "name": "fl-server-site",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "next lint",
+    "disable-domain": "tsx scripts/disable-domain.ts",
+    "enable-domain": "tsx scripts/enable-domain.ts",
+    "redirect-domain": "tsx scripts/redirect-domain.ts",
+    "list-domains": "tsx scripts/list-domains.ts"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.45.0",
+    "dotenv": "^17.2.3",
+    "next": "14.2.5",
+    "react": "^18",
+    "react-dom": "^18"
+  },
+  "devDependencies": {
+    "@types/node": "^20",
+    "@types/react": "^18",
+    "@types/react-dom": "^18",
+    "eslint": "^8",
+    "eslint-config-next": "14.2.5",
+    "tsx": "^4.16.0",
+    "typescript": "^5"
+  }
+}

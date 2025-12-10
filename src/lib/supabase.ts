@@ -1,0 +1,268 @@
+/**
+ * Supabase Client and Database Operations
+ *
+ * Required env vars:
+ * - SUPABASE_URL
+ * - SUPABASE_SERVICE_ROLE_KEY
+ */
+
+import { createClient, SupabaseClient } from "@supabase/supabase-js";
+
+// Types for our database tables
+export interface Domain {
+  id: string;
+  domain: string;
+  label: string;
+  tld: string;
+  cost_usd: number;
+  track_id: string;
+  track_name: string;
+  disabled: boolean;
+  redirect_to: string | null;
+  vercel_domain_added: boolean;
+  vercel_verified: boolean;
+  vercel_nameservers_set: boolean;
+  verification_txt_host: string | null;
+  verification_txt_value: string | null;
+  verification_attempts: number;
+  last_error: string | null;
+  created_at: string;
+}
+
+export interface SyncState {
+  id: number;
+  last_sync_at: string | null;
+  last_snapshot_id: string | null;
+}
+
+export interface DailySpend {
+  date: string;
+  total_cost_usd: number;
+  domain_count: number;
+}
+
+// Singleton client
+let supabase: SupabaseClient | null = null;
+
+export function getSupabaseClient(): SupabaseClient {
+  if (supabase) return supabase;
+
+  const url = process.env.SUPABASE_URL;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+
+  if (!url || !key) {
+    throw new Error("Missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY");
+  }
+
+  supabase = createClient(url, key);
+  return supabase;
+}
+
+// -----------------------------------------------------------------------------
+// Domain operations
+// -----------------------------------------------------------------------------
+
+export async function getDomainByTrackId(
+  trackId: string
+): Promise<Domain | null> {
+  const client = getSupabaseClient();
+  const { data, error } = await client
+    .from("domains")
+    .select("*")
+    .eq("track_id", trackId)
+    .single();
+
+  if (error && error.code !== "PGRST116") {
+    // PGRST116 = no rows returned
+    throw error;
+  }
+  return data;
+}
+
+export async function getAllProcessedTrackIds(): Promise<Set<string>> {
+  const client = getSupabaseClient();
+  const { data, error } = await client.from("domains").select("track_id");
+
+  if (error) throw error;
+  return new Set(data?.map((d) => d.track_id) || []);
+}
+
+export async function insertDomain(
+  domain: Omit<Domain, "id" | "created_at">
+): Promise<Domain> {
+  const client = getSupabaseClient();
+  const { data, error } = await client
+    .from("domains")
+    .insert(domain)
+    .select()
+    .single();
+
+  if (error) throw error;
+  return data;
+}
+
+export async function updateDomain(
+  domainName: string,
+  updates: Partial<Domain>
+): Promise<Domain> {
+  const client = getSupabaseClient();
+  const { data, error } = await client
+    .from("domains")
+    .update(updates)
+    .eq("domain", domainName)
+    .select()
+    .single();
+
+  if (error) throw error;
+  return data;
+}
+
+export async function getDomainsNeedingVercelSetup(): Promise<Domain[]> {
+  const client = getSupabaseClient();
+  const { data, error } = await client
+    .from("domains")
+    .select("*")
+    .eq("vercel_domain_added", false);
+
+  if (error) throw error;
+  return data || [];
+}
+
+export async function getDomainsNeedingVerification(): Promise<Domain[]> {
+  const client = getSupabaseClient();
+  const { data, error } = await client
+    .from("domains")
+    .select("*")
+    .eq("vercel_domain_added", true)
+    .eq("vercel_verified", false)
+    .lt("verification_attempts", 10); // Max 10 attempts
+
+  if (error) throw error;
+  return data || [];
+}
+
+export async function getDomainsNeedingNameservers(): Promise<Domain[]> {
+  const client = getSupabaseClient();
+  const { data, error } = await client
+    .from("domains")
+    .select("*")
+    .eq("vercel_verified", true)
+    .eq("vercel_nameservers_set", false);
+
+  if (error) throw error;
+  return data || [];
+}
+
+export async function getAllDomains(): Promise<Domain[]> {
+  const client = getSupabaseClient();
+  const { data, error } = await client
+    .from("domains")
+    .select("*")
+    .order("created_at", { ascending: false });
+
+  if (error) throw error;
+  return data || [];
+}
+
+export async function getDomainByName(
+  domainName: string
+): Promise<Domain | null> {
+  const client = getSupabaseClient();
+  const { data, error } = await client
+    .from("domains")
+    .select("*")
+    .eq("domain", domainName)
+    .single();
+
+  if (error && error.code !== "PGRST116") {
+    throw error;
+  }
+  return data;
+}
+
+// -----------------------------------------------------------------------------
+// Sync state operations
+// -----------------------------------------------------------------------------
+
+export async function getSyncState(): Promise<SyncState | null> {
+  const client = getSupabaseClient();
+  const { data, error } = await client
+    .from("sync_state")
+    .select("*")
+    .eq("id", 1)
+    .single();
+
+  if (error && error.code !== "PGRST116") {
+    throw error;
+  }
+  return data;
+}
+
+export async function updateSyncState(
+  snapshotId: string | null
+): Promise<void> {
+  const client = getSupabaseClient();
+  const { error } = await client
+    .from("sync_state")
+    .upsert({
+      id: 1,
+      last_sync_at: new Date().toISOString(),
+      last_snapshot_id: snapshotId,
+    })
+    .eq("id", 1);
+
+  if (error) throw error;
+}
+
+// -----------------------------------------------------------------------------
+// Daily spend operations
+// -----------------------------------------------------------------------------
+
+export async function getTodaySpend(): Promise<DailySpend> {
+  const client = getSupabaseClient();
+  const today = new Date().toISOString().split("T")[0]; // YYYY-MM-DD
+
+  const { data, error } = await client
+    .from("daily_spend")
+    .select("*")
+    .eq("date", today)
+    .single();
+
+  if (error && error.code !== "PGRST116") {
+    throw error;
+  }
+
+  return data || { date: today, total_cost_usd: 0, domain_count: 0 };
+}
+
+export async function incrementDailySpend(cost: number): Promise<void> {
+  const client = getSupabaseClient();
+  const today = new Date().toISOString().split("T")[0];
+
+  // Try to update existing row
+  const { data: existing } = await client
+    .from("daily_spend")
+    .select("*")
+    .eq("date", today)
+    .single();
+
+  if (existing) {
+    const { error } = await client
+      .from("daily_spend")
+      .update({
+        total_cost_usd: existing.total_cost_usd + cost,
+        domain_count: existing.domain_count + 1,
+      })
+      .eq("date", today);
+
+    if (error) throw error;
+  } else {
+    const { error } = await client.from("daily_spend").insert({
+      date: today,
+      total_cost_usd: cost,
+      domain_count: 1,
+    });
+
+    if (error) throw error;
+  }
+}
