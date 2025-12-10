@@ -1,6 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import WaveformVisualizer from "./components/WaveformVisualizer";
+import LogPanel, { generateLogsFromDomains, LogEntry } from "./components/LogPanel";
+import DomainTable from "./components/DomainTable";
 
 interface Track {
   name: string;
@@ -32,138 +35,33 @@ interface Props {
   playlistId: string;
 }
 
-function formatDate(iso: string, includeTime = false): string {
-  const options: Intl.DateTimeFormatOptions = {
-    month: "short",
-    day: "numeric",
-  };
-  if (includeTime) {
-    options.hour = "numeric";
-    options.minute = "2-digit";
-  }
-  return new Date(iso).toLocaleDateString("en-US", options);
-}
-
-function getDomainState(domain: Domain, hasLiveChecks: boolean): "exists" | "trying" | "resting" {
-  if (hasLiveChecks) {
-    if (domain.httpOk) return "exists";
-    if (domain.dnsOk) return "trying";
-    return "resting";
-  }
-  if (domain.verified && domain.dnsConfigured) return "exists";
-  if (domain.vercelAdded) return "trying";
-  return "resting";
-}
-
-function DomainRow({ domain, expanded, onToggle }: { domain: Domain; expanded: boolean; onToggle: () => void }) {
-  const hasLiveChecks = domain.httpOk !== undefined;
-  const state = getDomainState(domain, hasLiveChecks);
-
-  const stateColor = {
-    exists: "bg-[var(--green)]",
-    trying: "bg-[var(--orange)]",
-    resting: "bg-[var(--pink)]",
-  }[state];
-
-  const stateText = {
-    exists: "This domain exists",
-    trying: "This domain is trying",
-    resting: "This domain is resting",
-  }[state];
-
-  return (
-    <div className="border-b border-[var(--bg-elevated)] last:border-0">
-      <div
-        className="flex items-center gap-4 px-5 py-4 cursor-pointer hover:bg-[var(--bg-elevated)] transition-colors duration-150"
-        onClick={onToggle}
-      >
-        <span className={`w-2 h-2 rounded-full flex-shrink-0 ${stateColor}`} />
-
-        <a
-          href={`https://${domain.domain}`}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="font-mono text-[var(--cyan)] hover:underline"
-          onClick={(e) => e.stopPropagation()}
-        >
-          {domain.domain}
-        </a>
-
-        <span className="text-[var(--text-muted)] truncate flex-1">
-          {domain.trackName}
-        </span>
-
-        <span className="text-[var(--text-muted)] font-mono">
-          ${domain.costUsd.toFixed(2)}
-        </span>
-
-        <span className={`text-[var(--text-muted)] text-xs transition-transform duration-150 ${expanded ? "rotate-180" : ""}`}>
-          ▼
-        </span>
-      </div>
-
-      {expanded && (
-        <div className="px-5 pb-5 pt-2">
-          <div className="flex gap-5">
-            <a
-              href={`https://${domain.domain}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="w-72 h-48 rounded border border-[var(--bg-elevated)] overflow-hidden flex-shrink-0 block hover:border-[var(--purple)] transition-all duration-150"
-            >
-              <iframe
-                src={`https://${domain.domain}`}
-                className="w-full h-full pointer-events-none"
-                loading="lazy"
-                title={`Preview of ${domain.domain}`}
-              />
-            </a>
-
-            <div className="flex-1 space-y-4">
-              <p className="text-[var(--text-primary)] italic">
-                {stateText}
-              </p>
-
-              <div className="flex flex-wrap gap-2 text-xs">
-                <span className={`px-2 py-1 rounded ${domain.registered ? "bg-[var(--green)]/20 text-[var(--green)]" : "bg-[var(--bg-elevated)] text-[var(--text-muted)]"}`}>
-                  Registered
-                </span>
-                <span className={`px-2 py-1 rounded ${domain.vercelAdded ? "bg-[var(--green)]/20 text-[var(--green)]" : "bg-[var(--bg-elevated)] text-[var(--text-muted)]"}`}>
-                  Vercel
-                </span>
-                <span className={`px-2 py-1 rounded ${domain.verified ? "bg-[var(--green)]/20 text-[var(--green)]" : "bg-[var(--bg-elevated)] text-[var(--text-muted)]"}`}>
-                  Verified
-                </span>
-                <span className={`px-2 py-1 rounded ${(hasLiveChecks ? domain.dnsOk : domain.dnsConfigured) ? "bg-[var(--green)]/20 text-[var(--green)]" : "bg-[var(--bg-elevated)] text-[var(--text-muted)]"}`}>
-                  DNS {domain.dnsIp && `· ${domain.dnsIp}`}
-                </span>
-                <span className={`px-2 py-1 rounded ${domain.httpOk ? "bg-[var(--green)]/20 text-[var(--green)]" : hasLiveChecks ? "bg-[var(--pink)]/20 text-[var(--pink)]" : "bg-[var(--bg-elevated)] text-[var(--text-muted)]"}`}>
-                  HTTP {domain.httpStatus && `· ${domain.httpStatus}`}
-                </span>
-              </div>
-
-              <p className="text-[var(--text-muted)] text-sm">
-                Came into being {formatDate(domain.createdAt)}
-              </p>
-
-              {domain.error && (
-                <p className="text-[var(--pink)] text-sm bg-[var(--pink)]/10 px-3 py-2 rounded">
-                  {domain.error}
-                </p>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
-    </div>
-  );
+function formatTimeSince(date: Date): string {
+  const seconds = Math.floor((Date.now() - date.getTime()) / 1000);
+  if (seconds < 60) return `${seconds}s ago`;
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 60) return `${minutes}m ago`;
+  const hours = Math.floor(minutes / 60);
+  return `${hours}h ago`;
 }
 
 export default function Dashboard({ initialTracks, initialDomains, playlistId }: Props) {
   const [domains, setDomains] = useState(initialDomains);
   const [checking, setChecking] = useState(false);
-  const [lastChecked, setLastChecked] = useState<string | null>(null);
-  const [expandedDomain, setExpandedDomain] = useState<string | null>(null);
+  const [lastSync, setLastSync] = useState<Date | null>(null);
+  const [logs, setLogs] = useState<LogEntry[]>([]);
+
+  // Generate logs from domain data on mount and when domains change
+  useEffect(() => {
+    const domainLogs = generateLogsFromDomains(domains);
+    setLogs(domainLogs);
+  }, [domains]);
+
+  // Update last sync time display
+  const [, forceUpdate] = useState({});
+  useEffect(() => {
+    const interval = setInterval(() => forceUpdate({}), 1000);
+    return () => clearInterval(interval);
+  }, []);
 
   async function checkStatus() {
     setChecking(true);
@@ -171,163 +69,212 @@ export default function Dashboard({ initialTracks, initialDomains, playlistId }:
       const res = await fetch("/api/status?check=true");
       const data = await res.json();
       setDomains(data.domains);
-      setLastChecked(new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }));
+      setLastSync(new Date());
+
+      setLogs((prev) => [
+        ...prev,
+        {
+          timestamp: new Date().toLocaleTimeString("en-US", {
+            hour: "2-digit",
+            minute: "2-digit",
+            second: "2-digit",
+            hour12: false,
+          }),
+          level: "info",
+          message: "Status check completed. All systems nominal.",
+        },
+      ]);
     } catch (err) {
       console.error("Check failed:", err);
+      setLogs((prev) => [
+        ...prev,
+        {
+          timestamp: new Date().toLocaleTimeString("en-US", {
+            hour: "2-digit",
+            minute: "2-digit",
+            second: "2-digit",
+            hour12: false,
+          }),
+          level: "error",
+          message: "Status check failed. The void stares back.",
+        },
+      ]);
     } finally {
       setChecking(false);
     }
   }
 
-  const hasLiveChecks = domains.some((d) => d.httpOk !== undefined);
-  const workingCount = domains.filter((d) => getDomainState(d, hasLiveChecks) === "exists").length;
-  const experiencingCount = domains.filter((d) => getDomainState(d, hasLiveChecks) !== "exists").length;
-
-  const statusText = hasLiveChecks
-    ? workingCount === domains.length
-      ? "All systems believe they are operational"
-      : `${experiencingCount} domain${experiencingCount !== 1 ? "s" : ""} ${experiencingCount !== 1 ? "are" : "is"} having an experience`
-    : `${domains.length} domain${domains.length !== 1 ? "s" : ""} await perception`;
+  const workingCount = domains.filter(
+    (d) => d.verified && d.dnsConfigured
+  ).length;
 
   return (
     <div className="min-h-screen bg-[var(--bg-primary)] text-[var(--text-primary)]">
-      <div className="flex">
-        {/* Sidebar */}
-        <div className="w-96 flex-shrink-0 border-r border-[var(--bg-elevated)] p-8 sticky top-0 h-screen flex flex-col">
-          <div className="mb-8">
-            <h1 className="text-2xl font-semibold tracking-tight text-[var(--text-primary)]">
-              Domain Roulette
-            </h1>
-            <p className="text-sm text-[var(--text-muted)] mt-1">
-              Songs become domains become websites
-            </p>
+      {/* Header */}
+      <header className="border-b border-[var(--copper-border)] px-6 py-2 flex items-center justify-between">
+        <div className="flex items-center gap-3">
+          <h1 className="text-sm font-medium tracking-wide">
+            <span className="text-[var(--copper-light)]">AUDIOSCAPER</span>
+            <span className="text-[var(--text-muted)]">_SYSTEMS</span>
+            <span className="text-[var(--text-muted)] text-xs ml-2 font-normal opacity-60">
+              v1.0
+            </span>
+          </h1>
+        </div>
+        <div className="flex items-center gap-2">
+          <span className="text-[var(--copper)] text-lg">✦</span>
+        </div>
+      </header>
+
+      {/* Main content with waveform spanning between panels */}
+      <div className="flex h-[calc(100vh-41px)]">
+        {/* Left Panel: SOURCE // AUDIO INPUT */}
+        <div className="w-[380px] flex-shrink-0 flex flex-col bg-[var(--bg-panel)] border-r border-[var(--copper-border)]">
+          {/* Section header */}
+          <div className="px-5 py-3 border-b border-[var(--copper-border)]">
+            <h2 className="text-xs font-medium tracking-wider text-[var(--text-muted)]">
+              SOURCE{" "}
+              <span className="text-[var(--copper)]">{"//"}</span>{" "}
+              AUDIO INPUT
+            </h2>
           </div>
 
-          <a
-            href={`https://open.spotify.com/playlist/${playlistId}`}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-sm text-[var(--green)] hover:text-[var(--yellow)] transition-colors mb-4 inline-block"
-          >
-            Open in Spotify →
-          </a>
+          {/* Spotify embed container */}
+          <div className="px-5 py-4 flex-shrink-0">
+            <div className="rounded border border-[var(--copper-border)] overflow-hidden">
+              <iframe
+                src={`https://open.spotify.com/embed/playlist/${playlistId}?utm_source=generator&theme=0`}
+                width="100%"
+                height="352"
+                frameBorder="0"
+                allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+                loading="lazy"
+              />
+            </div>
+          </div>
 
-          <iframe
-            src={`https://open.spotify.com/embed/playlist/${playlistId}?utm_source=generator&theme=0`}
-            width="100%"
-            height="420"
-            frameBorder="0"
-            allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
-            loading="lazy"
-            className="rounded"
-          />
+          {/* Audio Visualizer label */}
+          <div className="px-5 py-2">
+            <span className="text-[10px] font-medium tracking-wider text-[var(--text-muted)] uppercase">
+              Audio Visualizer
+            </span>
+          </div>
 
-          <div className="mt-auto pt-8">
-            <p className="text-sm text-[var(--text-muted)] italic leading-relaxed">
-              This playlist is being watched.
-            </p>
+          {/* Spacer */}
+          <div className="flex-1" />
+
+          {/* Status footer */}
+          <div className="px-5 py-4 border-t border-[var(--copper-border)]">
+            <div className="flex items-center justify-between text-[10px] mb-3">
+              <div className="flex items-center gap-2">
+                <span
+                  className="w-1.5 h-1.5 rounded-full bg-[var(--status-live)]"
+                  style={{ animation: "status-pulse 2s ease-in-out infinite" }}
+                />
+                <span className="text-[var(--text-muted)] uppercase tracking-wider">
+                  Monitoring:{" "}
+                  <span className="text-[var(--text-primary)]">Active</span>
+                </span>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between text-[10px] mb-4">
+              <span className="text-[var(--text-muted)] uppercase tracking-wider">
+                Last Sync:{" "}
+                <span className="text-[var(--text-primary)]">
+                  {lastSync ? formatTimeSince(lastSync) : "—"}
+                </span>
+              </span>
+            </div>
+
+            {/* Status box */}
+            <div className="border border-[var(--copper-border)] rounded p-3 bg-[var(--bg-elevated)]">
+              <div className="text-[10px] text-[var(--text-muted)] uppercase tracking-wider mb-1">
+                Status
+              </div>
+              <div className="text-xs text-[var(--copper-light)] font-mono">
+                {domains.length > 0
+                  ? `${workingCount}/${domains.length} DOMAINS LIVE`
+                  : "AWAITING SIGNAL"
+                }
+              </div>
+            </div>
           </div>
         </div>
 
-        {/* Main */}
-        <div className="flex-1 p-8">
-          {/* Domains */}
-          <section className="mb-12">
-            <div className="flex items-center justify-between mb-6">
-              <div>
-                <h2 className="text-xl font-medium">Domains</h2>
-                <p className="text-[var(--text-muted)] mt-1">
-                  {statusText}
-                </p>
-              </div>
-
-              <div className="flex items-center gap-4">
-                {lastChecked && (
-                  <span className="text-sm text-[var(--text-muted)]">
-                    Perceived at {lastChecked}
-                  </span>
-                )}
-                <button
-                  onClick={checkStatus}
-                  disabled={checking}
-                  className="px-5 py-2.5 bg-[var(--cyan)] text-[var(--bg-primary)] rounded font-medium hover:bg-[var(--cyan)]/90 disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-150"
-                >
-                  {checking ? "Perceiving..." : "Perceive"}
-                </button>
-              </div>
+        {/* Center Waveform Bridge */}
+        <div className="w-[100px] flex-shrink-0 flex flex-col items-center justify-center relative bg-[var(--bg-primary)]">
+          {/* Top copper connector */}
+          <div className="absolute top-[200px] left-0 right-0 flex items-center justify-center">
+            <div className="w-8 h-8 rounded-full border-2 border-[var(--copper)] bg-[var(--bg-primary)] flex items-center justify-center">
+              <div className="w-4 h-4 rounded-full bg-[var(--copper-dark)]" />
             </div>
+          </div>
 
-            <div className="bg-[var(--bg-secondary)] rounded border border-[var(--bg-elevated)]">
-              {domains.length === 0 ? (
-                <div className="px-5 py-12 text-center">
-                  <p className="text-[var(--text-muted)] italic">
-                    No domains yet.
-                  </p>
-                  <p className="text-[var(--text-muted)] text-sm mt-2">
-                    This space is full of potential and nothing else.
-                  </p>
-                </div>
-              ) : (
-                domains.map((domain) => (
-                  <DomainRow
-                    key={domain.domain}
-                    domain={domain}
-                    expanded={expandedDomain === domain.domain}
-                    onToggle={() => setExpandedDomain(
-                      expandedDomain === domain.domain ? null : domain.domain
-                    )}
-                  />
-                ))
-              )}
+          {/* Vertical waveform */}
+          <div className="flex-1 flex items-center">
+            <WaveformVisualizer isActive={true} barCount={32} orientation="vertical" />
+          </div>
+
+          {/* Bottom copper connector */}
+          <div className="absolute bottom-[200px] left-0 right-0 flex items-center justify-center">
+            <div className="w-8 h-8 rounded-full border-2 border-[var(--copper)] bg-[var(--bg-primary)] flex items-center justify-center">
+              <div className="w-4 h-4 rounded-full bg-[var(--copper-dark)]" />
             </div>
-          </section>
+          </div>
 
-          {/* Recent Tracks */}
-          <section>
-            <h2 className="text-xl font-medium mb-4">Recent Tracks</h2>
-
-            <div className="bg-[var(--bg-secondary)] rounded border border-[var(--bg-elevated)]">
-              {initialTracks.length === 0 ? (
-                <div className="px-5 py-12 text-center">
-                  <p className="text-[var(--text-muted)] italic">
-                    The playlist is silent.
-                  </p>
-                  <p className="text-[var(--text-muted)] text-sm mt-2">
-                    This is also a kind of music.
-                  </p>
-                </div>
-              ) : (
-                initialTracks.map((track, i) => (
-                  <div
-                    key={i}
-                    className="flex items-center gap-4 px-5 py-4 border-b border-[var(--bg-elevated)] last:border-0 hover:bg-[var(--bg-elevated)]/50 transition-colors duration-150"
-                  >
-                    <span className="text-[var(--text-muted)] w-8 font-mono">
-                      {i + 1}
-                    </span>
-                    <div className="flex-1 min-w-0">
-                      <div className="font-medium truncate text-[var(--text-primary)]">{track.name}</div>
-                      <div className="text-[var(--text-muted)] truncate">{track.artists}</div>
-                    </div>
-                    {track.spotifyUrl && (
-                      <a
-                        href={track.spotifyUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-[var(--green)] hover:text-[var(--yellow)] transition-colors"
-                      >
-                        Play
-                      </a>
-                    )}
-                    <span className="text-[var(--text-muted)]">
-                      {formatDate(track.addedAt, true)}
-                    </span>
-                  </div>
-                ))
-              )}
-            </div>
-          </section>
+          {/* Connecting lines */}
+          <div className="absolute top-[232px] bottom-[232px] left-1/2 w-[2px] bg-gradient-to-b from-[var(--copper)] via-[var(--copper-glow)] to-[var(--copper)] -translate-x-1/2" />
         </div>
+
+        {/* Right Panel: MACHINERY // DOMAIN REGISTRY */}
+        <div className="flex-1 flex flex-col min-w-0 bg-[var(--bg-panel)] border-l border-[var(--copper-border)]">
+          {/* Section header */}
+          <div className="px-5 py-3 border-b border-[var(--copper-border)] flex items-center justify-between">
+            <h2 className="text-xs font-medium tracking-wider text-[var(--text-muted)]">
+              MACHINERY{" "}
+              <span className="text-[var(--copper)]">{"//"}</span>{" "}
+              DOMAIN REGISTRY & DEPLOYMENT
+            </h2>
+            <button
+              onClick={checkStatus}
+              disabled={checking}
+              className="px-3 py-1 text-[10px] uppercase tracking-wider bg-[var(--bg-elevated)] border border-[var(--copper-border)] rounded text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:border-[var(--copper)] disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200"
+            >
+              {checking ? "Checking..." : "Refresh"}
+            </button>
+          </div>
+
+          {/* Domain table */}
+          <div className="flex-1 p-5 overflow-hidden flex flex-col gap-4">
+            <DomainTable domains={domains} />
+
+            {/* Log panel */}
+            <LogPanel logs={logs} maxHeight="140px" />
+          </div>
+        </div>
+      </div>
+
+      {/* Decorative corner elements */}
+      <div className="fixed top-0 left-0 w-12 h-12 pointer-events-none">
+        <svg viewBox="0 0 48 48" className="w-full h-full opacity-40">
+          <path d="M0 16 L0 0 L16 0" stroke="var(--copper)" strokeWidth="1" fill="none" />
+        </svg>
+      </div>
+      <div className="fixed top-0 right-0 w-12 h-12 pointer-events-none">
+        <svg viewBox="0 0 48 48" className="w-full h-full opacity-40">
+          <path d="M48 16 L48 0 L32 0" stroke="var(--copper)" strokeWidth="1" fill="none" />
+        </svg>
+      </div>
+      <div className="fixed bottom-0 left-0 w-12 h-12 pointer-events-none">
+        <svg viewBox="0 0 48 48" className="w-full h-full opacity-40">
+          <path d="M0 32 L0 48 L16 48" stroke="var(--copper)" strokeWidth="1" fill="none" />
+        </svg>
+      </div>
+      <div className="fixed bottom-0 right-0 w-12 h-12 pointer-events-none">
+        <svg viewBox="0 0 48 48" className="w-full h-full opacity-40">
+          <path d="M48 32 L48 48 L32 48" stroke="var(--copper)" strokeWidth="1" fill="none" />
+        </svg>
       </div>
     </div>
   );
