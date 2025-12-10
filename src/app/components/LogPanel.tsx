@@ -1,15 +1,21 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+import {
+  getRecentLogsClient,
+  subscribeToLogs,
+  SyncLog,
+  LogLevel,
+} from "@/lib/supabase-client";
 
 export interface LogEntry {
   timestamp: string;
-  level: "info" | "warn" | "error" | "success";
+  level: LogLevel;
   message: string;
 }
 
 interface LogPanelProps {
-  logs: LogEntry[];
+  logs?: LogEntry[]; // Legacy prop for backwards compatibility
   maxHeight?: string;
 }
 
@@ -27,15 +33,76 @@ const levelPrefixes = {
   success: "",
 };
 
-export default function LogPanel({ logs, maxHeight = "180px" }: LogPanelProps) {
+function formatTimestamp(isoString: string): string {
+  const date = new Date(isoString);
+  return date.toLocaleTimeString("en-US", {
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: false,
+  });
+}
+
+function syncLogToLogEntry(log: SyncLog): LogEntry {
+  return {
+    timestamp: formatTimestamp(log.timestamp),
+    level: log.level,
+    message: log.message,
+  };
+}
+
+export default function LogPanel({ logs: legacyLogs, maxHeight = "180px" }: LogPanelProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
+  const [logs, setLogs] = useState<LogEntry[]>([]);
+  const [isConnected, setIsConnected] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
+
+  // Fetch initial logs and subscribe to realtime updates
+  useEffect(() => {
+    let unsubscribe: (() => void) | null = null;
+
+    async function initLogs() {
+      setIsLoading(true);
+
+      try {
+        // Fetch initial logs
+        const initialLogs = await getRecentLogsClient(50);
+        const entries = initialLogs.map(syncLogToLogEntry);
+        setLogs(entries);
+
+        // Subscribe to new logs
+        unsubscribe = subscribeToLogs((newLog) => {
+          const entry = syncLogToLogEntry(newLog);
+          setLogs((prev) => [...prev.slice(-99), entry]); // Keep last 100 logs
+        });
+
+        setIsConnected(true);
+      } catch (err) {
+        console.error("Failed to initialize logs:", err);
+        setIsConnected(false);
+      } finally {
+        setIsLoading(false);
+      }
+    }
+
+    initLogs();
+
+    return () => {
+      if (unsubscribe) {
+        unsubscribe();
+      }
+    };
+  }, []);
+
+  // Use legacy logs if provided and no realtime logs yet
+  const displayLogs = logs.length > 0 ? logs : (legacyLogs || []);
 
   // Auto-scroll to bottom when new logs arrive
   useEffect(() => {
     if (scrollRef.current) {
       scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
     }
-  }, [logs]);
+  }, [displayLogs]);
 
   return (
     <div
@@ -46,11 +113,22 @@ export default function LogPanel({ logs, maxHeight = "180px" }: LogPanelProps) {
     >
       {/* Header */}
       <div className="flex items-center justify-between px-3 py-1.5 border-b border-[var(--copper-border)] bg-[var(--bg-elevated)]">
-        <span className="text-[10px] font-mono uppercase tracking-wider text-[var(--text-muted)]">
-          LOG:
-        </span>
+        <div className="flex items-center gap-2">
+          <span className="text-[10px] font-mono uppercase tracking-wider text-[var(--text-muted)]">
+            LOG:
+          </span>
+          {/* Connection indicator */}
+          <span
+            className="w-1.5 h-1.5 rounded-full"
+            style={{
+              backgroundColor: isConnected ? "var(--status-live)" : "var(--status-failed)",
+              animation: isConnected ? "status-pulse 2s ease-in-out infinite" : "none",
+            }}
+            title={isConnected ? "Connected to realtime" : "Disconnected"}
+          />
+        </div>
         <span className="text-[10px] font-mono text-[var(--copper)]">
-          {logs.length} entries
+          {displayLogs.length} entries
         </span>
       </div>
 
@@ -60,13 +138,20 @@ export default function LogPanel({ logs, maxHeight = "180px" }: LogPanelProps) {
         className="overflow-y-auto p-3 font-mono text-[11px] leading-relaxed"
         style={{ maxHeight }}
       >
-        {logs.length === 0 ? (
+        {isLoading ? (
+          <div className="text-[var(--text-muted)] italic text-center py-4">
+            Connecting to system logs...
+          </div>
+        ) : displayLogs.length === 0 ? (
           <div className="text-[var(--text-muted)] italic text-center py-4">
             The silence before the first event...
           </div>
         ) : (
-          logs.map((log, i) => (
-            <div key={i} className="flex gap-2 hover:bg-[var(--bg-elevated)]/30 -mx-1 px-1 rounded">
+          displayLogs.map((log, i) => (
+            <div
+              key={i}
+              className="flex gap-2 hover:bg-[var(--bg-elevated)]/30 -mx-1 px-1 rounded animate-fade-in"
+            >
               <span className="text-[var(--copper-dark)] flex-shrink-0 select-none">
                 [{log.timestamp}]
               </span>
@@ -82,7 +167,7 @@ export default function LogPanel({ logs, maxHeight = "180px" }: LogPanelProps) {
   );
 }
 
-// Helper function to generate logs from domain data
+// Helper function to generate logs from domain data (for initial/fallback display)
 export function generateLogsFromDomains(domains: Array<{
   domain: string;
   trackName: string;

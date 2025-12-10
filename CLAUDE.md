@@ -189,3 +189,121 @@ npm run test:ci    # Single run with coverage
 2. **Module import order**: Use dynamic imports in tests
 3. **Rate limiter state**: Reset modules between tests
 4. **Coverage thresholds**: Start at 0%, increase after tests exist
+
+---
+
+## Dashboard Enhancement Plan (Current Work)
+
+### Overview
+
+Enhance the AUDIOSCAPER_SYSTEMS dashboard with:
+1. **Waveform connecting panels** - Horizontal bridge with audio-reactive animation
+2. **Lyrics display** - Genius API integration below Spotify player
+3. **Real-time logs** - Supabase `sync_logs` table with live updates
+4. **Custom typography** - Inter + JetBrains Mono fonts
+5. **Spotify OAuth** (optional) - For real audio visualization (Premium required)
+
+### New Environment Variables
+
+```env
+GENIUS_CLIENT_ID=...
+GENIUS_CLIENT_SECRET=...
+GENIUS_ACCESS_TOKEN=...
+```
+
+### New Files to Create
+
+| File | Purpose |
+|------|---------|
+| `src/lib/genius.ts` | Genius API client for lyrics |
+| `src/app/components/LyricsPanel.tsx` | Lyrics display component |
+| `src/app/api/lyrics/route.ts` | Genius lyrics proxy API |
+| `supabase/migrations/*_create_sync_logs.sql` | Logs table migration |
+
+### Files to Modify
+
+| File | Changes |
+|------|---------|
+| `src/app/globals.css` | Custom fonts, enhanced animations |
+| `src/app/layout.tsx` | Font imports (Inter, JetBrains Mono) |
+| `src/app/Dashboard.tsx` | Add lyrics panel, refine layout |
+| `src/app/components/WaveformVisualizer.tsx` | Sophisticated audio-reactive animation |
+| `src/app/components/LogPanel.tsx` | Real-time Supabase subscription |
+| `src/lib/supabase.ts` | Add log functions (insertLog, getRecentLogs) |
+| `src/app/api/sync/route.ts` | Write to sync_logs table |
+
+### Database Changes
+
+New table `sync_logs`:
+```sql
+CREATE TABLE sync_logs (
+  id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+  timestamp TIMESTAMPTZ DEFAULT NOW(),
+  level TEXT NOT NULL CHECK (level IN ('info', 'warn', 'error', 'success')),
+  message TEXT NOT NULL,
+  metadata JSONB DEFAULT '{}'::jsonb
+);
+```
+
+### Execution Order
+
+1. Add custom fonts (Inter + JetBrains Mono) to layout.tsx
+2. Update globals.css with font variables and enhanced animations
+3. Create Supabase migration for sync_logs table
+4. Add log functions to supabase.ts
+5. Update sync route to write logs
+6. Update LogPanel with real-time Supabase subscription
+7. Refactor WaveformVisualizer for sophisticated animation
+8. Create Genius API client and lyrics route
+9. Create LyricsPanel component
+10. Update Dashboard layout with lyrics panel
+
+### Audio Visualization Strategy
+
+**Hybrid approach:**
+- Default: Sophisticated algorithmic animation (bass/mid/treble simulation with Perlin-like noise)
+- Optional: Spotify OAuth + Web Playback SDK for real audio data (Premium required)
+
+The sophisticated fallback uses multiple sine waves at different frequencies to simulate audio-reactive behavior without requiring user authentication.
+
+### Current Progress (Todo List)
+
+| # | Task | Status |
+|---|------|--------|
+| 1 | Add custom fonts (Inter + JetBrains Mono) | ✅ DONE |
+| 2 | Update globals.css with enhanced animations | ✅ DONE |
+| 3 | Create Supabase migration for sync_logs | ✅ DONE |
+| 4 | Add log functions to supabase.ts | ✅ DONE |
+| 5 | Update sync route to write logs | ✅ DONE |
+| 6 | Update LogPanel with real-time subscription | ✅ DONE |
+| 7 | Create Genius API client and lyrics route | ✅ DONE |
+| 8 | Create LyricsPanel component | ✅ DONE |
+| 9 | Update Dashboard layout with lyrics panel | ✅ DONE |
+| 10 | Deploy secrets to Vercel/GitHub | ✅ DONE |
+
+### Completed Changes (Dashboard Enhancement - December 2025)
+
+1. **layout.tsx** - Added Inter and JetBrains Mono fonts via next/font/google
+2. **globals.css** - Added font variables, enhanced animations, fade-in for logs
+3. **supabase/migrations/20251210000001_add_sync_logs.sql** - Created sync_logs table with Realtime enabled
+4. **src/lib/supabase.ts** - Added `insertLog()`, `getRecentLogs()`, `createLogsChannel()` functions
+5. **src/lib/supabase-client.ts** - NEW: Client-side Supabase client for browser Realtime subscriptions
+6. **src/app/api/sync/route.ts** - Comprehensive logging throughout sync process
+7. **src/app/components/LogPanel.tsx** - Refactored to use Supabase Realtime (live log streaming)
+8. **src/lib/genius.ts** - NEW: Genius API client with search and lyrics scraping
+9. **src/app/api/lyrics/route.ts** - NEW: Lyrics API endpoint
+10. **src/app/components/LyricsPanel.tsx** - NEW: Lyrics display component with song metadata
+11. **src/app/Dashboard.tsx** - Updated with LyricsPanel below Spotify embed
+
+### Environment Variables Added
+
+**Genius API:**
+- `GENIUS_CLIENT_ID` = szl7T1wvHLWnGWz6qVA7ApoQlxHbim36aVvExs6L2PJJ-2c4A6CMA3jMsGmSSPXV
+- `GENIUS_CLIENT_SECRET` = qq9ubaEO6PvEFz2YczcAToD_Pb4grzJLBWl18Vsmbcksv9npKD-XpMwPQuvFAZGYXYV6rD9j90Y83WVRCzD3zA
+- `GENIUS_ACCESS_TOKEN` = Hj9SjcHjiZ7IIfrNv5dKVq0s8_nLKoMe44A3jNzYMVZchRm4acqQJLlBM7WNvLOu
+
+**Public Supabase (for client-side Realtime):**
+- `NEXT_PUBLIC_SUPABASE_URL` = https://qgyxffmvtnjgwdnrpvaz.supabase.co
+- `NEXT_PUBLIC_SUPABASE_ANON_KEY` = eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+
+All secrets deployed to both Vercel (production) and GitHub (CI)
