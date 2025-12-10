@@ -1,5 +1,5 @@
 import { getAllDomains } from "@/lib/supabase";
-import { getAllPlaylistTracks } from "@/lib/spotify";
+import { getAllPlaylistTracks, getPlaylistId } from "@/lib/spotify";
 import Dashboard from "./Dashboard";
 
 export const dynamic = "force-dynamic";
@@ -16,6 +16,7 @@ export default async function Home() {
     name: t.track?.name || "Unknown",
     artists: t.track?.artists.map((a) => a.name).join(", ") || "Unknown",
     addedAt: t.added_at,
+    spotifyUrl: t.track?.external_urls?.spotify || null,
   }));
 
   const domainData = domains.map((d) => ({
@@ -35,6 +36,7 @@ export default async function Home() {
     <Dashboard
       initialTracks={recentTracks}
       initialDomains={domainData}
+      playlistId={getPlaylistId()}
     />
   );
 }

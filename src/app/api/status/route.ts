@@ -7,7 +7,7 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { getAllDomains } from "@/lib/supabase";
-import { getAllPlaylistTracks } from "@/lib/spotify";
+import { getAllPlaylistTracks, getPlaylistId } from "@/lib/spotify";
 
 // Vercel's IP address for DNS verification
 const VERCEL_IP = "76.76.21.21";
@@ -71,6 +71,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       name: t.track?.name || "Unknown",
       artists: t.track?.artists.map((a) => a.name).join(", ") || "Unknown",
       addedAt: t.added_at,
+      spotifyUrl: t.track?.external_urls?.spotify || null,
     }));
 
     // Format domains with optional live checks
@@ -123,6 +124,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
 
     return NextResponse.json({
       timestamp: new Date().toISOString(),
+      playlistId: getPlaylistId(),
       tracks: recentTracks,
       domains: domainStatuses,
       summary,

@@ -20,6 +20,7 @@ export interface SpotifyTrack {
   name: string;
   artists: Array<{ name: string }>;
   album: { name: string };
+  external_urls: { spotify: string };
 }
 
 export interface PlaylistTrack {
@@ -115,7 +116,7 @@ export async function getPlaylist(playlistId?: string): Promise<PlaylistResponse
     throw new Error("Missing SPOTIFY_PLAYLIST_ID");
   }
 
-  return spotifyFetch<PlaylistResponse>(`/playlists/${id}?fields=snapshot_id,tracks(items(added_at,track(id,name,artists(name),album(name))),total,next)`);
+  return spotifyFetch<PlaylistResponse>(`/playlists/${id}?fields=snapshot_id,tracks(items(added_at,track(id,name,artists(name),album(name),external_urls)),total,next)`);
 }
 
 /**
@@ -134,7 +135,7 @@ export async function getAllPlaylistTracks(playlistId?: string): Promise<Playlis
   }
 
   const tracks: PlaylistTrack[] = [];
-  let nextUrl: string | null = `/playlists/${id}/tracks?fields=items(added_at,track(id,name,artists(name),album(name))),next&limit=50`;
+  let nextUrl: string | null = `/playlists/${id}/tracks?fields=items(added_at,track(id,name,artists(name),album(name),external_urls)),next&limit=50`;
 
   while (nextUrl) {
     const response: TracksResponse = await spotifyFetch<TracksResponse>(nextUrl);
@@ -166,4 +167,15 @@ export async function getPlaylistSnapshotId(playlistId?: string): Promise<string
     `/playlists/${id}?fields=snapshot_id`
   );
   return response.snapshot_id;
+}
+
+/**
+ * Get the configured playlist ID
+ */
+export function getPlaylistId(): string {
+  const id = process.env.SPOTIFY_PLAYLIST_ID;
+  if (!id) {
+    throw new Error("Missing SPOTIFY_PLAYLIST_ID");
+  }
+  return id;
 }
