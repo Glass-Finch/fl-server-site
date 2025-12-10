@@ -1,0 +1,64 @@
+name: Test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+  # Allow manual trigger from GitHub UI
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Type check
+        run: npx tsc --noEmit
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Run tests
+        run: npm run test:ci
+        env:
+          # Safety: Always run tests in dry run mode
+          DRY_RUN: "true"
+          NODE_ENV: "test"
+          # Budget limits for tests
+          MAX_COST_PER_DOMAIN_USD: "5"
+          MAX_DAILY_SPEND_USD: "20"
+          MAX_DAILY_DOMAINS: "10"
+          # TLD configuration
+          TLDS: "online"
+          # Mock credentials (tests mock API calls)
+          NAMESILO_API_KEY: "test-api-key"
+          VERCEL_TOKEN: "test-vercel-token"
+          TARGET_PROJECT_ID: "test-project-id"
+          SUPABASE_URL: "https://test.supabase.co"
+          SUPABASE_SERVICE_ROLE_KEY: "test-service-role-key"
+          SPOTIFY_CLIENT_ID: "test-client-id"
+          SPOTIFY_CLIENT_SECRET: "test-client-secret"
+          SPOTIFY_REFRESH_TOKEN: "test-refresh-token"
+          SPOTIFY_PLAYLIST_ID: "test-playlist-id"
+          SYNC_SECRET: "test-sync-secret"
+
+      - name: Upload coverage
+        uses: codecov/codecov-action@v4
+        if: always()
+        with:
+          fail_ci_if_error: false
+        continue-on-error: true

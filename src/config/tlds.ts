@@ -11,8 +11,8 @@
 export function getTlds(): string[] {
   const tldsEnv = process.env.TLDS;
   if (!tldsEnv) {
-    // Default to cheap TLDs
-    return ["online", "site"];
+    // Default to .online only (avoid accidental registrations on other TLDs)
+    return ["online"];
   }
 
   return tldsEnv

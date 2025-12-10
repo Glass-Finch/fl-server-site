@@ -68,7 +68,7 @@ All config is via environment variables (set in Vercel):
 | `MAX_COST_PER_DOMAIN_USD` | Max price per domain (default: $5) |
 | `MAX_DAILY_SPEND_USD` | Daily budget limit (default: $20) |
 | `MAX_DAILY_DOMAINS` | Max domains per day (default: 10) |
-| `TLDS` | TLD to use (default: `online`) |
+| `TLDS` | TLD to use (default: `online` - DO NOT add others without careful consideration) |
 
 ## Domain Registration Flow
 
@@ -117,3 +117,75 @@ If token expires, re-authorize via OAuth flow and update `SPOTIFY_REFRESH_TOKEN`
 ## Target Project Setup
 
 The target project (separate repo) must implement blocking middleware. See `templates/middleware-blocking.ts` for a template.
+
+---
+
+## Testing Plan (Comprehensive)
+
+### Philosophy
+- Test real APIs for read-only operations (catches API format changes)
+- Only mock operations that cost money or modify production state
+
+### What's Real vs Mocked
+
+| Operation | Test Type | Reason |
+|-----------|-----------|--------|
+| Spotify playlist fetch | REAL | Read-only |
+| NameSilo availability check | REAL | Read-only |
+| NameSilo registerDomain | MOCK | Costs $1-5 |
+| NameSilo DNS records | MOCK | Modifies DNS |
+| Vercel addDomain/verify | MOCK | Don't pollute project |
+| Vercel getDomainStatus | REAL | Read-only on existing |
+| Supabase | REAL | Use production DB |
+
+### Test Files
+
+| File | Purpose |
+|------|---------|
+| `vitest.config.ts` | Test configuration |
+| `src/test/setup.ts` | Global setup, env vars |
+| `src/test/helpers.ts` | Test utilities (createTestRequest) |
+| `src/lib/*.test.ts` | Unit tests for each lib |
+| `src/lib/*.integration.test.ts` | Real API tests |
+| `src/app/api/sync/route.test.ts` | Integration tests |
+| `.github/workflows/test.yml` | CI pipeline |
+
+### CI Secrets Needed
+
+Add to GitHub repo settings → Secrets:
+- `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET`, `SPOTIFY_REFRESH_TOKEN`
+- `SPOTIFY_PLAYLIST_ID`, `NAMESILO_API_KEY`
+- `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`
+
+### Running Tests
+
+```bash
+npm test           # Watch mode
+npm run test:ci    # Single run with coverage
+```
+
+### Key Edge Cases to Test
+
+| Scenario | Expected Behavior |
+|----------|-------------------|
+| Track names < 3 chars | Return empty candidates, skip registration |
+| Names with only special chars | Return empty candidates, skip registration |
+| Both base and base9 unavailable | Return null, log error, skip |
+| Domain becomes premium mid-check | Pre-registration check rejects |
+| Budget at exact limit | Deny registration |
+| Concurrent sync attempts | Second request gets 409 |
+| Registration success + DB failure | Log error, don't double-register |
+
+### Critical Money Protection
+
+1. **`registerDomain()`** - ALWAYS mocked in tests
+2. **Budget checks** - Must be tested at exact limits
+3. **Premium domain filtering** - Must verify `premium === 0` check
+4. **Sync lock** - Must prevent concurrent registrations
+
+### Potential Issues & Solutions
+
+1. **Supabase singleton**: Use `vi.resetModules()` before importing
+2. **Module import order**: Use dynamic imports in tests
+3. **Rate limiter state**: Reset modules between tests
+4. **Coverage thresholds**: Start at 0%, increase after tests exist
