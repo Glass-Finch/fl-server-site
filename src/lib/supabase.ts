@@ -33,6 +33,7 @@ export interface SyncState {
   id: number;
   last_sync_at: string | null;
   last_snapshot_id: string | null;
+  last_track_added_at: string | null;
 }
 
 export interface DailySpend {
@@ -199,16 +200,25 @@ export async function getSyncState(): Promise<SyncState | null> {
 }
 
 export async function updateSyncState(
-  snapshotId: string | null
+  snapshotId: string | null,
+  lastTrackAddedAt?: string | null
 ): Promise<void> {
   const client = getSupabaseClient();
+
+  const updates: Record<string, unknown> = {
+    id: 1,
+    last_sync_at: new Date().toISOString(),
+    last_snapshot_id: snapshotId,
+  };
+
+  // Only update last_track_added_at if provided
+  if (lastTrackAddedAt !== undefined) {
+    updates.last_track_added_at = lastTrackAddedAt;
+  }
+
   const { error } = await client
     .from("sync_state")
-    .upsert({
-      id: 1,
-      last_sync_at: new Date().toISOString(),
-      last_snapshot_id: snapshotId,
-    })
+    .upsert(updates)
     .eq("id", 1);
 
   if (error) throw error;

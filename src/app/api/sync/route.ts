@@ -18,13 +18,12 @@ import {
   findAvailableDomain,
   registerDomain,
   addDnsRecord,
-  changeNameServers,
+  setVercelARecord,
 } from "@/lib/namesilo";
 import {
   addDomainToProject,
   verifyDomain,
   parseVerificationInfo,
-  VERCEL_NAMESERVERS,
 } from "@/lib/vercel";
 import {
   getAllProcessedTrackIds,
@@ -34,7 +33,6 @@ import {
   getDomainsNeedingVerification,
   getDomainsNeedingNameservers,
   updateSyncState,
-  Domain,
 } from "@/lib/supabase";
 import { checkBudget, recordDomainCost, isDryRun, getBudgetLimits } from "@/lib/budget";
 
@@ -83,10 +81,10 @@ function verifyAuth(request: NextRequest): boolean {
 }
 
 // -----------------------------------------------------------------------------
-// Phase A: Process new tracks
+// Phase A: Process the SINGLE most recent track only
 // -----------------------------------------------------------------------------
 
-async function processNewTracks(
+async function processMostRecentTrack(
   tracks: PlaylistTrack[],
   result: SyncResult
 ): Promise<void> {
@@ -94,111 +92,112 @@ async function processNewTracks(
   const limits = getBudgetLimits();
   const dryRun = isDryRun();
 
-  // Filter to new tracks only (excluding local files)
-  const newTracks = tracks.filter(
-    (t) => t.track && t.track.id && !processedTrackIds.has(t.track.id)
-  );
+  // Get the SINGLE most recent track (tracks are sorted by added_at DESC)
+  const mostRecent = tracks.find((t) => t.track && t.track.id);
 
-  result.newTracks = newTracks.length;
-
-  if (newTracks.length === 0) {
-    console.log("No new tracks to process");
+  if (!mostRecent || !mostRecent.track) {
+    console.log("No tracks in playlist");
+    result.newTracks = 0;
     return;
   }
 
-  console.log(`Found ${newTracks.length} new track(s) to process`);
+  const track = mostRecent.track;
+  const trackId = track.id;
+  const trackName = track.name;
 
-  for (const { track } of newTracks) {
-    if (!track) continue;
+  // If the most recent track is already processed, we're done - nothing to do
+  if (processedTrackIds.has(trackId)) {
+    console.log(`Most recent track "${trackName}" already processed - nothing to do`);
+    result.newTracks = 0;
+    return;
+  }
 
-    const trackId = track.id;
-    const trackName = track.name;
+  // We have ONE new track to process
+  result.newTracks = 1;
+  console.log(`Processing most recent track: "${trackName}" (${trackId})`);
 
-    console.log(`Processing track: "${trackName}" (${trackId})`);
+  // Check budget
+  const budget = await checkBudget();
+  if (!budget.canRegister) {
+    const reason = `Budget exceeded: $${budget.today.total_cost_usd} spent, ${budget.today.domain_count} domains today`;
+    console.log(reason);
+    result.errors.push(reason);
+    result.details.skipped.push(`${trackName}: ${reason}`);
+    return;
+  }
 
-    // Check budget
-    const budget = await checkBudget();
-    if (!budget.canRegister) {
-      const reason = `Budget exceeded: $${budget.today.total_cost_usd} spent, ${budget.today.domain_count} domains today`;
+  // Generate domain candidates
+  const candidates = generateDomainCandidates(trackName);
+  if (candidates.length === 0) {
+    const reason = `Track name too short: "${trackName}"`;
+    console.log(reason);
+    result.details.skipped.push(reason);
+    return;
+  }
+
+  if (dryRun) {
+    console.log(`[DRY RUN] Would check availability for: ${candidates.slice(0, 5).join(", ")}...`);
+    result.details.skipped.push(`${trackName}: DRY_RUN mode`);
+    return;
+  }
+
+  try {
+    // Find available domain
+    const available = await findAvailableDomain(candidates, limits.maxCostPerDomain);
+
+    if (!available) {
+      const reason = `No available domain found for "${trackName}"`;
       console.log(reason);
       result.errors.push(reason);
-      result.details.skipped.push(`${trackName}: ${reason}`);
-      break; // Stop processing more tracks
-    }
-
-    // Generate domain candidates
-    const candidates = generateDomainCandidates(trackName);
-    if (candidates.length === 0) {
-      const reason = `Track name too short: "${trackName}"`;
-      console.log(reason);
       result.details.skipped.push(reason);
-      continue;
+      return;
     }
 
-    if (dryRun) {
-      console.log(`[DRY RUN] Would check availability for: ${candidates.slice(0, 5).join(", ")}...`);
-      result.details.skipped.push(`${trackName}: DRY_RUN mode`);
-      continue;
+    console.log(`Found available domain: ${available.domain} ($${available.price})`);
+
+    // Register domain
+    const registration = await registerDomain(available.domain);
+
+    if (registration.code !== "300" && registration.code !== "301") {
+      const reason = `Failed to register ${available.domain}: ${registration.detail}`;
+      console.error(reason);
+      result.errors.push(reason);
+      return;
     }
 
-    try {
-      // Find available domain
-      const available = await findAvailableDomain(candidates, limits.maxCostPerDomain);
+    console.log(`Registered domain: ${available.domain}`);
 
-      if (!available) {
-        const reason = `No available domain found for "${trackName}"`;
-        console.log(reason);
-        result.errors.push(reason);
-        result.details.skipped.push(reason);
-        continue;
-      }
+    // Parse domain parts
+    const { label, tld } = parseDomain(available.domain);
 
-      console.log(`Found available domain: ${available.domain} ($${available.price})`);
+    // Store in database
+    await insertDomain({
+      domain: available.domain,
+      label,
+      tld,
+      cost_usd: available.price,
+      track_id: trackId,
+      track_name: trackName,
+      disabled: false,
+      redirect_to: null,
+      vercel_domain_added: false,
+      vercel_verified: false,
+      vercel_nameservers_set: false,
+      verification_txt_host: null,
+      verification_txt_value: null,
+      verification_attempts: 0,
+      last_error: null,
+    });
 
-      // Register domain
-      const registration = await registerDomain(available.domain);
+    // Record cost
+    await recordDomainCost(available.price);
 
-      if (registration.code !== "300" && registration.code !== "301") {
-        const reason = `Failed to register ${available.domain}: ${registration.detail}`;
-        console.error(reason);
-        result.errors.push(reason);
-        continue;
-      }
-
-      console.log(`Registered domain: ${available.domain}`);
-
-      // Parse domain parts
-      const { label, tld } = parseDomain(available.domain);
-
-      // Store in database
-      await insertDomain({
-        domain: available.domain,
-        label,
-        tld,
-        cost_usd: available.price,
-        track_id: trackId,
-        track_name: trackName,
-        disabled: false,
-        redirect_to: null,
-        vercel_domain_added: false,
-        vercel_verified: false,
-        vercel_nameservers_set: false,
-        verification_txt_host: null,
-        verification_txt_value: null,
-        verification_attempts: 0,
-        last_error: null,
-      });
-
-      // Record cost
-      await recordDomainCost(available.price);
-
-      result.domainsRegistered++;
-      result.details.registered.push(`${available.domain} ($${available.price})`);
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      console.error(`Error processing track "${trackName}":`, message);
-      result.errors.push(`${trackName}: ${message}`);
-    }
+    result.domainsRegistered++;
+    result.details.registered.push(`${available.domain} ($${available.price})`);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    console.error(`Error processing track "${trackName}":`, message);
+    result.errors.push(`${trackName}: ${message}`);
   }
 }
 
@@ -300,33 +299,33 @@ async function setupVercelDomains(result: SyncResult): Promise<void> {
     }
   }
 
-  // Step 3: Update nameservers for verified domains
-  const domainsNeedingNameservers = await getDomainsNeedingNameservers();
+  // Step 3: Set A record for verified domains to point to Vercel
+  const domainsNeedingDnsSetup = await getDomainsNeedingNameservers();
 
-  for (const domain of domainsNeedingNameservers) {
-    console.log(`Updating nameservers for: ${domain.domain}`);
+  for (const domain of domainsNeedingDnsSetup) {
+    console.log(`Setting A record for: ${domain.domain}`);
 
     if (dryRun) {
-      console.log(`[DRY RUN] Would change nameservers for ${domain.domain}`);
+      console.log(`[DRY RUN] Would set A record for ${domain.domain}`);
       continue;
     }
 
     try {
-      await changeNameServers(domain.domain, VERCEL_NAMESERVERS);
+      await setVercelARecord(domain.domain);
 
       await updateDomain(domain.domain, {
-        vercel_nameservers_set: true,
+        vercel_nameservers_set: true,  // Reusing this field to mean "DNS configured"
         last_error: null,
       });
 
-      console.log(`Nameservers updated: ${domain.domain}`);
+      console.log(`A record set: ${domain.domain}`);
       result.nameserversUpdated++;
       result.details.nameserversSet.push(domain.domain);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      console.error(`Error updating nameservers for ${domain.domain}:`, message);
+      console.error(`Error setting A record for ${domain.domain}:`, message);
       await updateDomain(domain.domain, { last_error: message });
-      result.errors.push(`Nameservers ${domain.domain}: ${message}`);
+      result.errors.push(`DNS setup ${domain.domain}: ${message}`);
     }
   }
 }
@@ -364,17 +363,17 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     console.log("Starting sync...");
     console.log(`DRY_RUN: ${result.dryRun}`);
 
-    // Get playlist tracks
+    // Get playlist tracks (sorted by added_at DESC - most recent first)
     const tracks = await getAllPlaylistTracks();
     console.log(`Fetched ${tracks.length} tracks from playlist`);
 
-    // Phase A: Process new tracks
-    await processNewTracks(tracks, result);
+    // Phase A: Process ONLY the single most recent track (if not already processed)
+    await processMostRecentTrack(tracks, result);
 
-    // Phase B: Vercel integration
+    // Phase B: Vercel integration for any pending domains
     await setupVercelDomains(result);
 
-    // Update sync state
+    // Update sync state timestamp
     const snapshotId = await getPlaylistSnapshotId();
     await updateSyncState(snapshotId);
 
@@ -402,7 +401,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 }
 
 // Also support GET for manual testing
-export async function GET(request: NextRequest): Promise<NextResponse> {
+export async function GET(_request: NextRequest): Promise<NextResponse> {
   return NextResponse.json({
     message: "Use POST to trigger sync",
     dryRun: isDryRun(),

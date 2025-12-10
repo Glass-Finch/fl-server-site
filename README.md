@@ -10,12 +10,19 @@ A system that monitors a Spotify playlist for new tracks, automatically register
 
 ## How It Works
 
+**CRITICAL - Single Track Only**: Each sync processes ONLY the most recent track. If it's already registered, nothing happens. Older unprocessed tracks are NEVER processed.
+
 1. **GitHub Actions** triggers a sync every 5 minutes
-2. **Spotify API** is polled for new tracks in the playlist
-3. For each new track, a **domain is generated** (first 5 chars + TLD)
-4. **NameSilo API** checks availability and registers the domain
-5. **Vercel API** attaches the domain to the target project
-6. Domain state is stored in **Supabase**
+2. **Spotify API** returns the playlist (sorted by added_at, most recent first)
+3. System checks if the **single most recent track** is already in the database
+4. If already processed → sync ends (nothing to do)
+5. If new → a **domain is generated** (first 5 chars + .online, or +9 as fallback)
+6. **NameSilo API** checks availability and registers the domain
+7. **Vercel API** attaches the domain to the target project
+8. **NameSilo DNS** A record is set to point to Vercel (76.76.21.21)
+9. Domain state is stored in **Supabase**
+
+**Example**: Frank adds "Fatha Fig Ya" to the playlist → system generates `fatha.online`.
 
 ## Architecture
 
@@ -59,7 +66,7 @@ MAX_DAILY_DOMAINS=10        # Stop after this many domains/day
 ### TLDs
 
 ```bash
-TLDS=online,site            # Comma-separated, tried in order
+TLDS=online                 # TLD to use for domains
 ```
 
 ### Dry Run Mode

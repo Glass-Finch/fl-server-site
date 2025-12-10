@@ -267,10 +267,98 @@ export async function changeNameServers(
 
   const data: NameSiloResponse = await response.json();
 
-  if (data.reply.code !== "300") {
+  if (String(data.reply.code) !== "300") {
     throw new Error(
       `NameSilo nameserver error ${data.reply.code}: ${data.reply.detail}`
     );
+  }
+}
+
+/**
+ * Update the A record for a domain to point to Vercel's IP
+ * This is the preferred method (instead of changing nameservers)
+ */
+export async function setVercelARecord(domain: string): Promise<void> {
+  const VERCEL_IP = "76.76.21.21";
+  const apiKey = getApiKey();
+
+  // First, get existing DNS records
+  const listUrl = `${NAMESILO_API_BASE}/dnsListRecords?version=1&type=json&key=${apiKey}&domain=${encodeURIComponent(domain)}`;
+  const listResponse = await rateLimitedFetch(listUrl);
+
+  if (!listResponse.ok) {
+    throw new Error(`NameSilo DNS list error: ${listResponse.status}`);
+  }
+
+  interface DnsRecord {
+    record_id: string;
+    type: string;
+    host: string;
+    value: string;
+  }
+
+  interface DnsListResponse {
+    reply: {
+      code: string | number;
+      detail: string;
+      resource_record?: DnsRecord[];
+    };
+  }
+
+  const listData: DnsListResponse = await listResponse.json();
+
+  if (String(listData.reply.code) !== "300") {
+    throw new Error(
+      `NameSilo DNS list error ${listData.reply.code}: ${listData.reply.detail}`
+    );
+  }
+
+  // Find and delete any existing root A records (not pointing to Vercel)
+  const records = listData.reply.resource_record || [];
+  for (const record of records) {
+    if (
+      record.type === "A" &&
+      record.host === domain &&
+      record.value !== VERCEL_IP
+    ) {
+      console.log(`Deleting old A record: ${record.value}`);
+      const deleteUrl = `${NAMESILO_API_BASE}/dnsDeleteRecord?version=1&type=json&key=${apiKey}&domain=${encodeURIComponent(domain)}&rrid=${record.record_id}`;
+      await rateLimitedFetch(deleteUrl);
+    }
+  }
+
+  // Check if Vercel A record already exists
+  const hasVercelRecord = records.some(
+    (r) => r.type === "A" && r.host === domain && r.value === VERCEL_IP
+  );
+
+  if (!hasVercelRecord) {
+    // Add new A record pointing to Vercel
+    const addUrl =
+      `${NAMESILO_API_BASE}/dnsAddRecord?version=1&type=json&key=${apiKey}` +
+      `&domain=${encodeURIComponent(domain)}` +
+      `&rrtype=A` +
+      `&rrhost=` +
+      `&rrvalue=${VERCEL_IP}` +
+      `&rrttl=3600`;
+
+    const addResponse = await rateLimitedFetch(addUrl);
+
+    if (!addResponse.ok) {
+      throw new Error(`NameSilo DNS add error: ${addResponse.status}`);
+    }
+
+    const addData: NameSiloResponse = await addResponse.json();
+
+    if (String(addData.reply.code) !== "300") {
+      throw new Error(
+        `NameSilo DNS add error ${addData.reply.code}: ${addData.reply.detail}`
+      );
+    }
+
+    console.log(`Added A record: ${domain} -> ${VERCEL_IP}`);
+  } else {
+    console.log(`A record already points to Vercel: ${domain}`);
   }
 }
 

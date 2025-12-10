@@ -30,12 +30,14 @@ CREATE TABLE IF NOT EXISTS sync_state (
   id INTEGER PRIMARY KEY DEFAULT 1,
   last_sync_at TIMESTAMPTZ,
   last_snapshot_id TEXT,
+  last_track_added_at TIMESTAMPTZ,  -- Only process tracks added AFTER this timestamp
   CONSTRAINT single_row CHECK (id = 1)
 );
 
 -- Initialize sync_state with a single row
-INSERT INTO sync_state (id, last_sync_at, last_snapshot_id)
-VALUES (1, NULL, NULL)
+-- Set last_track_added_at to NOW() to ignore all existing tracks
+INSERT INTO sync_state (id, last_sync_at, last_snapshot_id, last_track_added_at)
+VALUES (1, NULL, NULL, NOW())
 ON CONFLICT (id) DO NOTHING;
 
 -- Daily spend tracking (for budget limits)

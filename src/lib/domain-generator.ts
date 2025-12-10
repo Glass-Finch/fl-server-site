@@ -28,9 +28,16 @@ export function normalizeTrackName(trackName: string): string {
  * @param tlds - Optional array of TLDs (defaults to env var TLDS)
  * @returns Array of domain candidates to try, in order of preference
  *
+ * Strategy:
+ * 1. Try base (first 5 chars) - e.g., "happy.online"
+ * 2. If unavailable, try base9 as fallback - e.g., "happy9.online"
+ *
+ * The 9 suffix should always be available on .online TLD.
+ * If it's not, an error will be logged.
+ *
  * Example:
  * generateDomainCandidates("Happy Birthday")
- * => ["happy.online", "happy.site", "happy1.online", "happy1.site", ...]
+ * => ["happy.online", "happy9.online"]
  */
 export function generateDomainCandidates(
   trackName: string,
@@ -50,9 +57,10 @@ export function generateDomainCandidates(
   const base = normalized.slice(0, 5);
   const tldList = tlds || getTlds();
 
-  // Generate candidates: base, base1, base2, ... base9 for each TLD
+  // Generate candidates: base, then base9 as fallback
+  // The 9 suffix should always be available on .online
   const candidates: string[] = [];
-  const suffixes = ["", "1", "2", "3", "4", "5", "6", "7", "8", "9"];
+  const suffixes = ["", "9"];
 
   for (const suffix of suffixes) {
     for (const tld of tldList) {
