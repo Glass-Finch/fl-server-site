@@ -8,6 +8,7 @@ import SyncedLyrics from "./components/SyncedLyrics";
 import SpotifyPlayer from "./components/SpotifyPlayer";
 import { useSimulatedAudio } from "../hooks/useAudioAnalyser";
 import { useSpotifyPlayer } from "../hooks/useSpotifyPlayer";
+import { formatRelativeTime } from "../lib/format";
 
 interface Track {
   name: string;
@@ -42,15 +43,6 @@ interface Domain {
 interface Props {
   initialTracks: Track[];
   initialDomains: Domain[];
-}
-
-function formatTimeSince(date: Date): string {
-  const seconds = Math.floor((Date.now() - date.getTime()) / 1000);
-  if (seconds < 60) return `${seconds}s ago`;
-  const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return `${minutes}m ago`;
-  const hours = Math.floor(minutes / 60);
-  return `${hours}h ago`;
 }
 
 export default function Dashboard({ initialTracks, initialDomains }: Props) {
@@ -124,7 +116,7 @@ export default function Dashboard({ initialTracks, initialDomains }: Props) {
     return () => clearInterval(interval);
   }, []);
 
-  // Poll for domain status every 30 seconds
+  // Poll for domain status every 5 minutes (#70 - reduce API calls)
   useEffect(() => {
     const pollDomains = async () => {
       try {
@@ -141,7 +133,7 @@ export default function Dashboard({ initialTracks, initialDomains }: Props) {
     };
 
     pollDomains();
-    const pollInterval = setInterval(pollDomains, 30000);
+    const pollInterval = setInterval(pollDomains, 300000); // 5 minutes
     return () => clearInterval(pollInterval);
   }, []);
 
@@ -203,6 +195,7 @@ export default function Dashboard({ initialTracks, initialDomains }: Props) {
                 name: t.name,
                 artists: t.artists,
                 trackId: t.trackId,
+                addedAt: t.addedAt,
               }))}
               onPlayTrack={playerControls.playTrack}
             />
@@ -238,7 +231,7 @@ export default function Dashboard({ initialTracks, initialDomains }: Props) {
               <span className="text-[var(--text-muted)] uppercase tracking-wider">
                 Sync:{" "}
                 <span className="text-[var(--text-primary)]">
-                  {lastSync ? formatTimeSince(lastSync) : "—"}
+                  {lastSync ? formatRelativeTime(lastSync) : "—"}
                 </span>
               </span>
             </div>

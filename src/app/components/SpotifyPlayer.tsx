@@ -11,12 +11,14 @@
 
 import { useCallback } from "react";
 import type { PlaybackState, PlayerControls } from "@/hooks/useSpotifyPlayer";
+import { formatRelativeTime, formatFullTimestamp } from "@/lib/format";
 
 interface PlaylistTrack {
   name: string;
   artists: string;
   trackId?: string;
   duration?: number;
+  addedAt?: string; // ISO timestamp for display
 }
 
 interface SpotifyPlayerProps {
@@ -316,6 +318,16 @@ export default function SpotifyPlayer({
                       {track.artists}
                     </p>
                   </div>
+
+                  {/* Added timestamp */}
+                  {track.addedAt && (
+                    <span
+                      className="text-xs text-[var(--text-muted)] opacity-60 flex-shrink-0"
+                      title={formatFullTimestamp(track.addedAt)}
+                    >
+                      {formatRelativeTime(track.addedAt)}
+                    </span>
+                  )}
                 </button>
               );
             })}
