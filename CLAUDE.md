@@ -1,5 +1,192 @@
 # Audio Queendom (Domain Roulette Control Plane)
 
+## CRITICAL - AI Assistant Rules (READ FIRST)
+
+**THE USER IS THE AUTHORITY. PERIOD.**
+
+This is a personal project. The user is the only developer and the only user. When working with an AI assistant:
+
+### DO NOT
+
+- **Argue about technical choices** - If the user wants to use a different library, API, or approach, DO IT. Don't defend your previous choices.
+- **Keep trying to fix the same bug** - If a fix doesn't work after 1-2 attempts, STOP. Ask the user if they want to try a different approach or scrap it entirely.
+- **Say "definitely fixed" or "this will work"** - You don't know that. Be honest about uncertainty.
+- **Push back when user wants to switch approaches** - Their project, their decision.
+- **Create PRs or merge without explicit permission** - Always ask first.
+- **Waste tokens defending code you wrote** - Delete it if the user wants it gone.
+
+### DO
+
+- **Fail fast** - If something isn't working, say so and offer alternatives
+- **Listen to feedback** - When the user says it's not working, believe them
+- **Offer to scrap and start over** - Sometimes that's the right call
+- **Ask before making big changes** - Especially commits, PRs, merges
+- **Respect the user's time and money** - Tokens cost money. Don't waste them arguing.
+
+### December 2025 Incident - Lyrics Feature
+
+**What happened:** AI assistant spent 5+ hours trying to fix lyrics display bugs (#50, #51, #52) with repeated "fixes" that didn't work. User repeatedly asked to try a different approach (react-karaoke-lyric). AI kept pushing back and defending LRCLIB implementation.
+
+**Result:** Wasted hours of user time, significant token costs, massive frustration. All lyrics code was ultimately deleted.
+
+**Lesson:** When something isn't working and the user wants to try something else, JUST DO IT. Don't argue. Don't defend your code. The user decides what goes in their project.
+
+---
+
+## Code Review Standards
+
+All code must meet these standards before being considered complete.
+
+### Readability and Simplicity
+
+- **Simplest solution wins** - Don't be clever. Be clear.
+- **If you can't explain it simply, rewrite it** - Complex code is a bug waiting to happen
+- **Vertical whitespace matters** - Group related code, separate concerns with blank lines
+- **Comments explain WHY, not WHAT** - Code should be self-documenting for what it does
+- **Short functions** - If it doesn't fit on screen, it's too long
+- **Early returns** - Reduce nesting, exit early for edge cases
+- **Consistent patterns** - Same problem, same solution across codebase
+
+### Avoid Over-Engineering
+
+- **YAGNI** - You Aren't Gonna Need It. Don't build for hypothetical futures.
+- **No premature abstraction** - Three similar things before you abstract
+- **No unnecessary layers** - Don't add indirection without clear benefit
+- **No gold plating** - Solve the actual problem, not problems you imagine
+- **Scope creep is failure** - If it's not in the issue, it's not in the PR
+- **Simple > Perfect** - A working simple solution beats a broken complex one
+
+### Definition of Done Checklist
+
+Before any PR is created, verify:
+
+1. **Issue requirements met** - Re-read the linked issue, check every acceptance criterion
+2. **No extra features** - Only what was asked for, nothing more
+3. **Build passes** - `npm run build` with no errors
+4. **Manually tested** - Actually use the feature in the browser
+5. **Console clean** - No errors, no warnings related to changes
+6. **Code reviewed against standards** - This entire section
+7. **User approval** - Ask before creating PR, ask before merging
+
+### DRY (Don't Repeat Yourself)
+
+- Extract repeated code into reusable functions/components
+- Use constants for magic numbers and strings
+- Create shared utilities for common operations
+- If you copy-paste code, you're doing it wrong
+
+### Single Responsibility
+
+- Each function does ONE thing
+- Each component has ONE purpose
+- Each file has ONE clear reason to exist
+- If a function needs "and" in its description, split it
+
+### Naming Conventions
+
+- Variables: descriptive, camelCase (`currentTrackId`, not `id` or `x`)
+- Functions: verb + noun (`fetchLyrics`, `updatePlaybackState`)
+- Components: PascalCase, noun-based (`LyricsDisplay`, `PlaylistItem`)
+- Booleans: `is`, `has`, `should` prefix (`isPlaying`, `hasError`)
+- Constants: SCREAMING_SNAKE_CASE (`MAX_RETRY_COUNT`)
+
+### Code Aesthetics
+
+- **Consistent indentation** - 2 spaces, no tabs
+- **Line length** - Max 100 characters
+- **Imports organized** - React, external libs, internal modules, types, styles
+- **No dead code** - Delete commented-out code (git has history)
+- **Logical grouping** - Related code together, blank lines between groups
+- **Symmetry** - Similar things should look similar
+
+### React Best Practices
+
+- Hooks at top of component, in consistent order
+- No inline function definitions in JSX (extract to useCallback or outside)
+- Use TypeScript interfaces for all props
+- Destructure props at function signature
+- Avoid prop drilling - use context or composition
+- No useEffect without cleanup for subscriptions/timers
+
+### State Management
+
+- Minimize state - derive what you can
+- Colocate state with where it's used
+- useReducer for complex state with multiple sub-values
+- Never mutate state directly
+- Initialize state correctly (null vs undefined vs empty)
+
+### Error Handling
+
+- Always handle loading, error, and empty states
+- Use try/catch for async operations
+- Log errors with context
+- Show user-friendly error messages
+- AbortController for cancelable requests
+
+### TypeScript
+
+- No `any` type (use `unknown` if truly unknown)
+- Define interfaces for all data shapes
+- Use union types for finite options
+- Export types from a central location
+
+---
+
+## Front-End Design Aesthetic
+
+This project uses a specific visual language. All UI must follow these principles.
+
+### Color Palette
+
+- **Primary background**: `--bg-primary` (dark)
+- **Panel background**: `--bg-panel` (slightly lighter)
+- **Elevated elements**: `--bg-elevated` (buttons, cards)
+- **Accent color**: `--copper` family (copper, copper-light, copper-dark, copper-glow)
+- **Text**: `--text-primary`, `--text-muted`
+- **Status**: `--status-live` (green pulse for active indicators)
+
+### Typography
+
+- **Font**: System monospace for technical feel
+- **Sizes**: Small (text-xs, text-sm) - this is a dashboard, not a blog
+- **Tracking**: Wide letter-spacing for headers (`tracking-wider`, `tracking-wide`)
+- **Case**: UPPERCASE for labels and headers
+- **Weight**: Medium for headers, normal for body
+
+### Visual Language
+
+- **Industrial/technical aesthetic** - Like a control room or audio equipment
+- **Copper accents** - Warm metallic tone as highlight color
+- **Border-based structure** - `border-[var(--copper-border)]` defines sections
+- **Minimal decoration** - Function over form
+- **Corner brackets** - Decorative SVG corners suggest "targeting" or "framing"
+- **Pulse animations** - Subtle status-pulse for live indicators (2s ease-in-out)
+
+### Layout Principles
+
+- **Three-panel layout** - Left (source), Center (waveform bridge), Right (registry)
+- **Dense information display** - Dashboard, not landing page
+- **Responsive** - Stack vertically on mobile, horizontal on desktop
+- **Fixed widths where appropriate** - Left panel 380px, center 140px
+- **Overflow handling** - Scrollable sections, not expanding containers
+
+### Component Patterns
+
+- **Section headers**: `text-xs font-medium tracking-wider text-[var(--text-muted)]` with `//` copper separator
+- **Buttons**: Small, uppercase, bordered, subtle hover states
+- **Status indicators**: Small dots with pulse animation
+- **Tables**: Minimal, no heavy borders, alternating subtle backgrounds
+
+### Animation Guidelines
+
+- **Subtle over flashy** - 2s duration for ambient animations
+- **Ease-in-out** - Smooth transitions, no jarring
+- **Purpose-driven** - Animation indicates state (playing, live, syncing)
+- **No unnecessary motion** - If it doesn't communicate something, don't animate it
+
+---
+
 ## Quick Reference
 
 **Production URL:** https://fl-server-site.vercel.app
@@ -192,133 +379,44 @@ npm run test:ci    # Single run with coverage
 
 ---
 
-## Current Work: Lyrics System Rewrite (December 2025)
+## Current Status (December 2025)
 
-### Status: Full Rewrite of Lyrics Components
+**Lyrics:** REMOVED - placeholder only. User will implement their own solution using react-karaoke-lyric (#61).
 
-**Production:** https://fl-server-site.vercel.app
-**Branch:** `dev` (implementing rewrite)
+All lyrics-related code has been deleted:
 
-### Issues Being Fixed
+- `src/app/components/Lyrics.tsx` - DELETED
+- `src/hooks/useLyrics.ts` - DELETED
+- `src/hooks/useFetchLyrics.ts` - DELETED
+- `src/hooks/useLyricSync.ts` - DELETED
+- `src/app/components/SyncedLyrics.tsx` - DELETED
+- `src/app/components/LyricsPanel.tsx` - DELETED
+- `src/lib/lrclib.ts` - DELETED
+- `src/lib/genius.ts` - DELETED
+- `src/app/api/lyrics/` - DELETED (entire folder)
+- All lyrics tests - DELETED
 
-| # | Priority | Description | Status |
-|---|----------|-------------|--------|
-| **#50** | CRITICAL | Lyrics boxes overlapping/stacked incorrectly | In Progress |
-| **#51** | CRITICAL | Lyrics don't update when song changes | In Progress |
-| **#52** | CRITICAL | Synced lyrics not highlighting current line | In Progress |
-| **#56** | HIGH | Playlist tracks not responsive when clicked | Pending |
+Dashboard now shows "placeholder" text where lyrics will go.
 
-### Root Causes Identified
+---
 
-1. **Component key causing remounts** - `key={trackName}` on SyncedLyrics forces unmount/remount cycle
-2. **Object reference instability** - Dashboard effect triggers on every playerState change
-3. **Query deduplication using track name** - Not unique enough (remixes, live versions)
-4. **CSS transitions causing visual lag** - 300ms transitions on lyric lines
+## Open Issues
 
-### New Architecture
+| # | Priority | Description |
+|---|----------|-------------|
+| **#61** | HIGH | Implement lyrics using react-karaoke-lyric |
+| **#62** | MEDIUM | audio-features API returns 404 |
+| **#56** | HIGH | Playlist tracks not responsive when clicked |
+| **#44** | MEDIUM | Invalid Spotify token scopes |
+| **#42** | LOW | Rebrand: Change site name to Audio Queendom |
+| **#25** | MEDIUM | Manual domain management |
 
-**State machine with explicit transitions:**
-```
-idle → loading → synced | plain | instrumental | not_found | error
-  ↑______|________|_________|_________________|
-       (track change resets to loading)
-```
+---
 
-**Single `useLyrics` hook** replaces useFetchLyrics + useLyricSync:
-- useReducer for atomic state updates
-- trackId-based deduplication (falls back to name)
-- AbortController cancels stale requests
-- Separate effect for high-frequency position updates
-
-### Open Source Research
-
-Checked GitHub for existing solutions:
-- [react-karaoke-lyric](https://github.com/chentsulin/react-karaoke-lyric) - Single line only, not suitable
-- [synced-lyrics topic](https://github.com/topics/synced-lyrics) - Mostly Python/Go backends
-- [muhadif/sprt](https://github.com/muhadif/sprt) - Go CLI, not React
-- [leshicodes/lrclib-fetcher-ts](https://github.com/leshicodes/lrclib-fetcher-ts) - Fetch only, no display
-
-**Conclusion:** Build our own - not complex enough for external dependency
-
-### Files Changed
-
-| Action | File |
-|--------|------|
-| CREATE | `src/types/lyrics.ts` |
-| CREATE | `src/hooks/useLyrics.ts` |
-| CREATE | `src/app/components/Lyrics.tsx` |
-| MODIFY | `src/app/Dashboard.tsx` |
-| DELETE | `src/hooks/useFetchLyrics.ts` |
-| DELETE | `src/hooks/useLyricSync.ts` |
-| DELETE | `src/app/components/SyncedLyrics.tsx` |
-| DELETE | `src/app/components/LyricsPanel.tsx` |
-
-### Commands
+## Commands
 
 ```bash
 npm run build          # Build and check for errors
 npm run test:ci        # Run tests
 npm run dev            # Local development
 ```
-
----
-
-## Code Review Checklist
-
-Before merging any PR, verify:
-
-### Build & Lint
-- [ ] `npm run build` passes with no errors
-- [ ] No TypeScript errors in changed files
-- [ ] ESLint warnings reviewed
-
-### State Management
-- [ ] No stale closures in useEffect
-- [ ] Dependencies array is complete and correct
-- [ ] AbortController used for async operations
-- [ ] State updates are atomic (useReducer for complex state)
-
-### React Patterns
-- [ ] No unnecessary re-renders
-- [ ] Keys are stable (no index-based keys)
-- [ ] Component keys only when truly needed
-
-### API/Network
-- [ ] Loading states handled
-- [ ] Error states handled
-- [ ] Requests cancelled on unmount
-- [ ] No race conditions
-
----
-
-## Other Open Issues
-
-| # | Priority | Description |
-|---|----------|-------------|
-| **#42** | LOW | Rebrand: Change site name to Audio Queendom |
-| **#44** | MEDIUM | Invalid Spotify token scopes |
-| **#28** | MEDIUM | Fix lyrics API route tests |
-| **#25** | MEDIUM | Manual domain management |
-
----
-
-## Dashboard Enhancement History (December 2025)
-
-### Issues Fixed
-
-| Issue | Problem | Solution |
-|-------|---------|----------|
-| #20-24 | Various dashboard bugs | All fixed |
-| #23 | Logs empty | Invalid anon key - regenerated |
-| #22 | Lyrics not showing | Genius blocked by Cloudflare - switched to LRCLIB |
-| #24 | Last sync shows "--" | Now updates on each poll |
-| #21 | Waveform not animating | Simplified for 80px container |
-| #20 | Song not syncing | Immediate poll on mount |
-
-### Key Learnings
-
-1. **Always verify API keys** - Just because code compiles doesn't mean features work
-2. **Test on production** - Local dev can mask env var issues
-3. **Genius blocks server-side scraping** - Cloudflare returns "Just a moment..." page
-4. **LRCLIB is great** - Free, no auth, returns synced lyrics with timestamps
-5. **Spotify SDK limitations** - Audio stream is DRM protected, no direct FFT access
