@@ -57,18 +57,14 @@ export default function SyncedLyrics({
   // No track selected
   if (!trackName) {
     return (
-      <div
-        className="lyrics-container border border-[var(--copper-border)] rounded-sm overflow-hidden"
-        style={{ boxShadow: "inset 0 1px 3px rgba(0, 0, 0, 0.3)" }}
-      >
-        <div className="px-3 py-1.5 border-b border-[var(--copper-border)] bg-[var(--bg-elevated)]">
+      <div className="lyrics-container flex flex-col h-full overflow-hidden">
+        <div className="px-4 py-2">
           <span className="text-xs font-mono uppercase tracking-wider text-[var(--text-muted)]">
-            LYRICS:
+            LYRICS
           </span>
         </div>
         <div
-          className="p-4 text-center text-[var(--text-muted)] italic text-sm"
-          style={{ maxHeight }}
+          className="flex-1 px-4 pb-4 flex items-center justify-center text-[var(--text-muted)] italic text-sm"
         >
           Select a track to view lyrics...
         </div>
@@ -77,39 +73,28 @@ export default function SyncedLyrics({
   }
 
   return (
-    <div
-      className="lyrics-container border border-[var(--copper-border)] rounded-sm overflow-hidden"
-      style={{ boxShadow: "inset 0 1px 3px rgba(0, 0, 0, 0.3)" }}
-    >
+    <div className="lyrics-container flex flex-col h-full overflow-hidden">
       {/* Header */}
-      <div className="flex items-center justify-between px-3 py-1.5 border-b border-[var(--copper-border)] bg-[var(--bg-elevated)]">
+      <div className="flex items-center justify-between px-4 py-2">
         <div className="flex items-center gap-2 min-w-0">
           <span className="text-xs font-mono uppercase tracking-wider text-[var(--text-muted)] flex-shrink-0">
-            LYRICS:
+            LYRICS
           </span>
-          {lyricsData?.trackName && (
-            <span className="text-xs text-[var(--copper)] truncate">
-              {lyricsData.trackName}
-            </span>
-          )}
-        </div>
-        <div className="flex items-center gap-2">
           {hasSyncedLyrics && (
             <span className="text-xs text-[var(--status-live)] opacity-80">
               SYNC
             </span>
           )}
-          <span className="text-xs text-[var(--text-muted)] opacity-50 flex-shrink-0">
-            LRCLIB
-          </span>
         </div>
+        <span className="text-xs text-[var(--text-muted)] opacity-50 flex-shrink-0">
+          LRCLIB
+        </span>
       </div>
 
       {/* Content */}
       <div
         ref={containerRef}
-        className="overflow-y-auto p-4"
-        style={{ maxHeight }}
+        className="flex-1 overflow-y-auto px-4 pb-4"
       >
         {isLoading ? (
           <div className="flex items-center justify-center py-8">

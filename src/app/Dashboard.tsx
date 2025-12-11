@@ -201,9 +201,10 @@ export default function Dashboard({ initialTracks, initialDomains }: Props) {
       <div className="flex flex-col md:flex-row h-[calc(100vh-41px)]">
         {/* Left Panel: SOURCE // AUDIO INPUT */}
         {/* Issue #36: Full width on mobile, fixed width on tablet+ */}
+        {/* Issue #48: Clean three-section vertical layout */}
         <div className="w-full md:w-[380px] md:flex-shrink-0 flex flex-col bg-[var(--bg-panel)] border-r border-[var(--copper-border)]">
           {/* Section header */}
-          <div className="px-5 py-3 border-b border-[var(--copper-border)]">
+          <div className="px-4 py-3 border-b border-[var(--copper-border)]">
             <h2 className="text-xs font-medium tracking-wider text-[var(--text-muted)]">
               SOURCE{" "}
               <span className="text-[var(--copper)]">{"//"}</span>{" "}
@@ -211,8 +212,8 @@ export default function Dashboard({ initialTracks, initialDomains }: Props) {
             </h2>
           </div>
 
-          {/* Custom Spotify Player (Issue #26 - replaces iframe) */}
-          <div className="px-5 py-4 flex-shrink-0">
+          {/* Section 1: Player */}
+          <div className="flex-shrink-0 border-b border-[var(--copper-border)]">
             <SpotifyPlayer
               state={playerState}
               controls={playerControls}
@@ -225,52 +226,38 @@ export default function Dashboard({ initialTracks, initialDomains }: Props) {
             />
           </div>
 
-          {/* Synced Lyrics Panel (Issue #26.2) */}
-          <div className="px-5 py-2 flex-1 min-h-0 flex flex-col">
+          {/* Section 2: Lyrics */}
+          <div className="flex-1 min-h-0 border-b border-[var(--copper-border)]">
             <SyncedLyrics
               trackName={currentTrack?.name || null}
               artistName={currentTrack?.artists || null}
               position={playerState.position}
               isPlaying={playerState.isPlaying}
-              maxHeight="calc(100% - 8px)"
             />
           </div>
 
-          {/* Status footer */}
-          <div className="px-5 py-4 border-t border-[var(--copper-border)]">
-            <div className="flex items-center justify-between text-xs mb-3">
+          {/* Section 3: Status */}
+          <div className="px-4 py-3 flex-shrink-0">
+            <div className="flex items-center gap-4 text-xs">
               <div className="flex items-center gap-2">
                 <span
                   className="w-1.5 h-1.5 rounded-full bg-[var(--status-live)]"
                   style={{ animation: "status-pulse 2s ease-in-out infinite" }}
                 />
                 <span className="text-[var(--text-muted)] uppercase tracking-wider">
-                  Monitoring:{" "}
-                  <span className="text-[var(--text-primary)]">Active</span>
+                  {domains.length > 0
+                    ? `${workingCount}/${domains.length} LIVE`
+                    : "AWAITING"
+                  }
                 </span>
               </div>
-            </div>
-
-            <div className="flex items-center justify-between text-xs mb-4">
+              <span className="text-[var(--copper-border)]">|</span>
               <span className="text-[var(--text-muted)] uppercase tracking-wider">
-                Last Sync:{" "}
+                Sync:{" "}
                 <span className="text-[var(--text-primary)]">
                   {lastSync ? formatTimeSince(lastSync) : "—"}
                 </span>
               </span>
-            </div>
-
-            {/* Status box */}
-            <div className="border border-[var(--copper-border)] rounded p-3 bg-[var(--bg-elevated)]">
-              <div className="text-xs text-[var(--text-muted)] uppercase tracking-wider mb-1">
-                Status
-              </div>
-              <div className="text-xs text-[var(--copper-light)] font-mono">
-                {domains.length > 0
-                  ? `${workingCount}/${domains.length} DOMAINS LIVE`
-                  : "AWAITING SIGNAL"
-                }
-              </div>
             </div>
           </div>
         </div>
@@ -278,11 +265,6 @@ export default function Dashboard({ initialTracks, initialDomains }: Props) {
         {/* Center Waveform Bridge - Horizontal Audio Pipeline */}
         {/* Issue #36: Hidden on mobile, visible on tablet+ */}
         <div className="hidden md:flex md:w-[140px] md:flex-shrink-0 flex-col items-center justify-center relative bg-[var(--bg-primary)]">
-          {/* Pipeline label */}
-          <div className="absolute top-3 left-1/2 -translate-x-1/2 text-[10px] text-[var(--text-muted)] uppercase tracking-widest opacity-60">
-            SIGNAL
-          </div>
-
           {/* Left connection point */}
           <div className="absolute left-0 top-1/2 -translate-y-1/2 flex items-center">
             <div className="w-3 h-3 rounded-full bg-[var(--copper-dark)] border-2 border-[var(--copper)]" />
@@ -301,26 +283,10 @@ export default function Dashboard({ initialTracks, initialDomains }: Props) {
             />
           </div>
 
-          {/* Right connection point with arrow */}
+          {/* Right connection point */}
           <div className="absolute right-0 top-1/2 -translate-y-1/2 flex items-center">
             <div className="w-4 h-[2px] bg-gradient-to-l from-[var(--copper)] to-transparent" />
-            <div className="w-3 h-3 rounded-full bg-[var(--copper-dark)] border-2 border-[var(--copper)] relative">
-              {/* Arrow indicator */}
-              <svg
-                className="absolute -right-3 top-1/2 -translate-y-1/2 w-2 h-2 text-[var(--copper)]"
-                fill="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path d="M8 5v14l11-7z" />
-              </svg>
-            </div>
-          </div>
-
-          {/* Flow direction indicators */}
-          <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex items-center gap-1 text-[var(--copper-dark)]">
-            <span className="text-xs">›</span>
-            <span className="text-xs">›</span>
-            <span className="text-xs">›</span>
+            <div className="w-3 h-3 rounded-full bg-[var(--copper-dark)] border-2 border-[var(--copper)]" />
           </div>
         </div>
 

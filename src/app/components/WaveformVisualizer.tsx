@@ -155,7 +155,7 @@ export default function WaveformVisualizer({
 
       {/* Waveform container - simplified for narrow widths */}
       <div
-        className="flex items-center justify-center gap-[1px] h-32 w-full"
+        className="flex items-center justify-center gap-[1px] h-16 w-full"
         style={{
           background: "linear-gradient(180deg, transparent 0%, rgba(184, 115, 51, 0.08) 50%, transparent 100%)",
         }}

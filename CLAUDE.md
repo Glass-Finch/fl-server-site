@@ -192,55 +192,63 @@ npm run test:ci    # Single run with coverage
 
 ---
 
-## Current Work: Pre-Merge Code Review Fixes (December 2025)
+## Current Work: Post-Merge Bug Fixes (December 2025)
 
-### Status: Implementation Complete, Fixing Issues Before PR
+### Status: Merged to Main, Fixing Production Bugs
 
 **Production:** https://fl-server-site.vercel.app
-**Branch:** `feature/spotify-player` (ready for fixes, then PR to main)
+**Branch:** `dev` (working on bug fixes)
 
 ### What's Working
 
 | Feature | Status | Notes |
 |---------|--------|-------|
-| Custom Spotify Player | ✅ Implemented | SDK wrapper, controls, playlist |
-| Synced Lyrics | ✅ Implemented | Karaoke-style with auto-scroll |
-| Waveform | ✅ Implemented | Position-aware beat simulation |
+| Custom Spotify Player | ⚠️ UI works | "Listen here" blocked by token scope issue |
+| Synced Lyrics | ✅ Working | Karaoke-style with auto-scroll |
+| Waveform | ⚠️ Needs fixes | Too tall, decorations confusing, idle too fast |
 | Logs | ✅ Working | Real-time via Supabase |
-| Layout | ✅ Working | 140px center pipeline |
+| Layout | ⚠️ Needs cleanup | Left panel has too many nested boxes |
 
-### Open GitHub Issues
+### Active Bug Fixes
 
-#### Code Fixes (Sub-issues of #26)
-| # | Priority | Description |
-|---|----------|-------------|
-| **#29** | HIGH | Token caching for Spotify API calls |
-| **#30** | HIGH | Position interpolation bug on pause/resume |
-| **#31** | MEDIUM | Waveform animates when playback is paused |
-| **#32** | MEDIUM | Album art shows broken image for empty string |
-| **#33** | MEDIUM | Extract shared useFetchLyrics hook |
-| **#34** | MEDIUM | Add ARIA labels to SpotifyPlayer controls |
-| **#35** | LOW | Standardize animation timing to 2s |
-| **#36** | MEDIUM | Add responsive layout for mobile/tablet |
+| # | Priority | Description | Status |
+|---|----------|-------------|--------|
+| **#44** | CRITICAL | Invalid Spotify token scopes - "Listen here" blocked | Pending (needs re-auth) |
+| **#45** | HIGH | Visualizer bars too tall (128px → 64px) | Pending |
+| **#46** | HIGH | Remove SIGNAL label and flow arrows | Pending |
+| **#47** | HIGH | Idle animation too fast (needs subtle breathing) | Pending |
+| **#48** | HIGH | Left panel UI cleanup (too many nested boxes) | Pending |
 
-#### Test Coverage (Sub-issues of #17)
+### Token Scope Issue (#44)
+
+The Spotify refresh token is missing required scopes:
+- `streaming` - Required for Web Playback SDK
+- `user-modify-playback-state` - Required for play/pause/seek
+- `user-read-playback-state` - Required for reading playback
+
+**Fix:** Re-authorize via OAuth flow with correct scopes, update `SPOTIFY_REFRESH_TOKEN` in Vercel.
+
+### Previously Completed Issues
+
+#### Merged from feature/spotify-player
 | # | Description |
 |---|-------------|
-| **#37** | Test: useSpotifyPlayer hook |
-| **#38** | Test: useLyricSync hook |
-| **#39** | Test: useFetchLyrics hook |
-| **#40** | Test: SpotifyPlayer component |
-| **#41** | Test: SyncedLyrics component |
+| **#29** | ✅ Token caching for Spotify API calls |
+| **#30** | ✅ Position interpolation bug on pause/resume |
+| **#31** | ✅ Waveform respects isPlaying state |
+| **#32** | ✅ Album art empty string check |
+| **#33** | ✅ Extract shared useFetchLyrics hook |
+| **#34** | ✅ Add ARIA labels to SpotifyPlayer controls |
+| **#35** | ✅ Standardize animation timing to 2s |
+| **#36** | ✅ Add responsive layout for mobile/tablet |
 
 #### Other Open Issues
 | # | Priority | Description |
 |---|----------|-------------|
 | **#42** | LOW | Rebrand: Change site name to Audio Queendom |
 | **#28** | MEDIUM | Fix lyrics API route tests |
-| **#26** | - | Parent: Custom Spotify player (sub-issues above) |
 | **#25** | MEDIUM | Manual domain management with interactive log panel |
 | **#18** | LOW | Audio visualization research (Spotify API deprecated) |
-| **#17** | - | Parent: Test coverage (sub-issues above) |
 
 ### New Components Created (#26)
 

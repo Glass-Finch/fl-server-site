@@ -60,16 +60,14 @@ export default function SpotifyPlayer({
   // Connecting state
   if (isConnecting) {
     return (
-      <div className="border border-[var(--copper-border)] rounded-sm bg-[var(--bg-panel)]">
-        <div className="px-4 py-8 flex flex-col items-center justify-center gap-3">
-          <div
-            className="w-3 h-3 rounded-full bg-[var(--copper)]"
-            style={{ animation: "status-pulse 2s ease-in-out infinite" }}
-          />
-          <span className="text-sm text-[var(--text-muted)]">
-            Connecting to Spotify...
-          </span>
-        </div>
+      <div className="px-4 py-8 flex flex-col items-center justify-center gap-3">
+        <div
+          className="w-3 h-3 rounded-full bg-[var(--copper)]"
+          style={{ animation: "status-pulse 2s ease-in-out infinite" }}
+        />
+        <span className="text-sm text-[var(--text-muted)]">
+          Connecting to Spotify...
+        </span>
       </div>
     );
   }
@@ -77,17 +75,15 @@ export default function SpotifyPlayer({
   // Error state
   if (error) {
     return (
-      <div className="border border-[var(--copper-border)] rounded-sm bg-[var(--bg-panel)]">
-        <div className="px-4 py-8 flex flex-col items-center justify-center gap-3">
-          <span className="text-sm text-[var(--status-failed)]">
-            {error}
+      <div className="px-4 py-8 flex flex-col items-center justify-center gap-3">
+        <span className="text-sm text-[var(--status-failed)]">
+          {error}
+        </span>
+        {error.includes("Premium") && (
+          <span className="text-xs text-[var(--text-muted)]">
+            Spotify Premium is required for playback
           </span>
-          {error.includes("Premium") && (
-            <span className="text-xs text-[var(--text-muted)]">
-              Spotify Premium is required for playback
-            </span>
-          )}
-        </div>
+        )}
       </div>
     );
   }
@@ -95,32 +91,30 @@ export default function SpotifyPlayer({
   // Connected but nothing playing
   if (isReady && !currentTrack) {
     return (
-      <div className="border border-[var(--copper-border)] rounded-sm bg-[var(--bg-panel)]">
-        <div className="px-4 py-8 flex flex-col items-center justify-center gap-3">
-          <span className="text-sm text-[var(--text-muted)]">
-            No track playing
-          </span>
-          {deviceId && (
-            <button
-              onClick={controls.transferPlayback}
-              className="px-4 py-2 text-xs uppercase tracking-wider bg-[var(--bg-elevated)] border border-[var(--copper-border)] rounded text-[var(--copper)] hover:text-[var(--copper-light)] hover:border-[var(--copper)] transition-all duration-200"
-            >
-              Listen Here
-            </button>
-          )}
-          <span className="text-xs text-[var(--text-muted)] opacity-60">
-            Start playback from Spotify app
-          </span>
-        </div>
+      <div className="px-4 py-8 flex flex-col items-center justify-center gap-3">
+        <span className="text-sm text-[var(--text-muted)]">
+          No track playing
+        </span>
+        {deviceId && (
+          <button
+            onClick={controls.transferPlayback}
+            className="px-4 py-2 text-xs uppercase tracking-wider bg-[var(--bg-elevated)] border border-[var(--copper-border)] text-[var(--copper)] hover:text-[var(--copper-light)] hover:border-[var(--copper)] transition-all duration-200"
+          >
+            Listen Here
+          </button>
+        )}
+        <span className="text-xs text-[var(--text-muted)] opacity-60">
+          Start playback from Spotify app
+        </span>
       </div>
     );
   }
 
   // Playing state
   return (
-    <div className="border border-[var(--copper-border)] rounded-sm bg-[var(--bg-panel)] overflow-hidden">
+    <div className="overflow-hidden">
       {/* Track info row */}
-      <div className="p-4 flex gap-4">
+      <div className="px-4 pt-2 pb-3 flex gap-4">
         {/* Album art - Issue #32: Check for empty string (truthy but shows broken image) */}
         {currentTrack?.albumArt && currentTrack.albumArt.length > 0 ? (
           <img
@@ -275,13 +269,13 @@ export default function SpotifyPlayer({
 
       {/* Mini Playlist */}
       {playlist.length > 0 && (
-        <div className="border-t border-[var(--copper-border)]">
-          <div className="px-3 py-1.5 bg-[var(--bg-elevated)] border-b border-[var(--copper-border)]">
+        <div className="mt-2 pt-2 border-t border-[var(--copper-border)]">
+          <div className="px-4 pb-1">
             <span className="text-xs font-mono uppercase tracking-wider text-[var(--text-muted)]">
               QUEUE
             </span>
           </div>
-          <div className="max-h-[120px] overflow-y-auto">
+          <div className="max-h-[100px] overflow-y-auto">
             {playlist.map((track, index) => {
               const isCurrentTrack = currentTrack?.id === track.trackId;
               return (
