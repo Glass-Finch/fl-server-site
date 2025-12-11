@@ -1,15 +1,14 @@
+/**
+ * LyricsPanel Component
+ *
+ * Basic lyrics display panel without position-based syncing.
+ *
+ * Issue #33: Uses shared useFetchLyrics hook
+ */
+
 "use client";
 
-import { useEffect, useState } from "react";
-
-interface LyricsData {
-  trackName: string;
-  artistName: string;
-  albumName: string | null;
-  lyrics: string | null;
-  syncedLyrics: string | null;
-  instrumental: boolean;
-}
+import { useFetchLyrics } from "@/hooks/useFetchLyrics";
 
 interface LyricsPanelProps {
   trackName: string | null;
@@ -22,66 +21,8 @@ export default function LyricsPanel({
   artistName,
   maxHeight = "300px",
 }: LyricsPanelProps) {
-  const [lyricsData, setLyricsData] = useState<LyricsData | null>(null);
-  const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [lastQuery, setLastQuery] = useState<string>("");
-
-  useEffect(() => {
-    async function fetchLyrics() {
-      if (!trackName) {
-        setLyricsData(null);
-        setError(null);
-        return;
-      }
-
-      // Avoid re-fetching same song
-      const query = `${trackName}|${artistName || ""}`;
-      if (query === lastQuery) {
-        return;
-      }
-
-      setIsLoading(true);
-      setError(null);
-      setLastQuery(query);
-
-      try {
-        const params = new URLSearchParams({ title: trackName });
-        if (artistName) {
-          params.set("artist", artistName);
-        }
-
-        const response = await fetch(`/api/lyrics?${params}`);
-
-        // Handle non-JSON responses gracefully
-        let data;
-        try {
-          data = await response.json();
-        } catch {
-          // Response wasn't JSON (e.g., 500 HTML error page)
-          setError("Server error - please try again");
-          setLyricsData(null);
-          return;
-        }
-
-        if (!response.ok) {
-          setError(data?.error || "Failed to fetch lyrics");
-          setLyricsData(null);
-        } else {
-          setLyricsData(data);
-          setError(null);
-        }
-      } catch (err) {
-        console.error("Error fetching lyrics:", err);
-        setError("Failed to connect to lyrics service");
-        setLyricsData(null);
-      } finally {
-        setIsLoading(false);
-      }
-    }
-
-    fetchLyrics();
-  }, [trackName, artistName, lastQuery]);
+  // Fetch lyrics using shared hook (Issue #33)
+  const { lyricsData, isLoading, error } = useFetchLyrics(trackName, artistName);
 
   // If no track selected, show placeholder
   if (!trackName) {

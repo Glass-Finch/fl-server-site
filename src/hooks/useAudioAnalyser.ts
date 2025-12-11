@@ -112,17 +112,20 @@ export function useAudioAnalyser(
  * Used as fallback when real audio analysis is unavailable.
  *
  * Issue #14: Implement fallback audio animation
+ * Issue #26.4: Added position-based beat sync
  *
  * @param tempo - Track BPM (default: 120)
  * @param energy - Track energy 0-1 (default: 0.5)
  * @param isPlaying - Whether audio is currently playing
  * @param binCount - Number of frequency bins to simulate
+ * @param position - Optional playback position in ms for beat sync
  */
 export function useSimulatedAudio(
   tempo: number = 120,
   energy: number = 0.5,
   isPlaying: boolean = true,
-  binCount: number = 48
+  binCount: number = 48,
+  position?: number
 ): FrequencyBands {
   const [frequencyBands, setFrequencyBands] = useState<FrequencyBands>(DEFAULT_BANDS);
   const animationRef = useRef<number | null>(null);
@@ -147,7 +150,8 @@ export function useSimulatedAudio(
 
     const update = () => {
       const now = Date.now();
-      const elapsed = now - startTimeRef.current;
+      // Use external position if provided, otherwise use internal timing
+      const elapsed = position !== undefined ? position : (now - startTimeRef.current);
 
       // Beat phase (0-1 for each beat)
       const beatPhase = (elapsed % beatDuration) / beatDuration;
@@ -217,7 +221,7 @@ export function useSimulatedAudio(
         cancelAnimationFrame(animationRef.current);
       }
     };
-  }, [tempo, energy, isPlaying, binCount]);
+  }, [tempo, energy, isPlaying, binCount, position]);
 
   return frequencyBands;
 }
