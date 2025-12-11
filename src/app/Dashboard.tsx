@@ -4,7 +4,7 @@ import { useState, useEffect } from "react";
 import WaveformVisualizer from "./components/WaveformVisualizer";
 import LogPanel from "./components/LogPanel";
 import DomainTable from "./components/DomainTable";
-import SyncedLyrics from "./components/SyncedLyrics";
+import { Lyrics } from "./components/Lyrics";
 import SpotifyPlayer from "./components/SpotifyPlayer";
 import { useSimulatedAudio } from "../hooks/useAudioAnalyser";
 import { useSpotifyPlayer } from "../hooks/useSpotifyPlayer";
@@ -73,6 +73,7 @@ export default function Dashboard({ initialTracks, initialDomains }: Props) {
   });
 
   // Sync current track from Spotify SDK when available (Issue #26, #27)
+  // Issue #50: Use track ID as dependency to avoid unnecessary re-renders
   useEffect(() => {
     if (playerState.currentTrack) {
       setCurrentTrack({
@@ -83,7 +84,7 @@ export default function Dashboard({ initialTracks, initialDomains }: Props) {
         trackId: playerState.currentTrack.id,
       });
     }
-  }, [playerState.currentTrack]);
+  }, [playerState.currentTrack?.id]);
 
   // Simulated audio visualization based on track's audio features
   // Falls back to defaults when no features available
@@ -227,12 +228,13 @@ export default function Dashboard({ initialTracks, initialDomains }: Props) {
           </div>
 
           {/* Section 2: Lyrics */}
+          {/* Issue #50, #51, #52: New Lyrics component with proper state management */}
           <div className="flex-1 min-h-0 border-b border-[var(--copper-border)]">
-            <SyncedLyrics
+            <Lyrics
+              trackId={currentTrack?.trackId || null}
               trackName={currentTrack?.name || null}
               artistName={currentTrack?.artists || null}
               position={playerState.position}
-              isPlaying={playerState.isPlaying}
             />
           </div>
 

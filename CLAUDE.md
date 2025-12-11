@@ -192,73 +192,66 @@ npm run test:ci    # Single run with coverage
 
 ---
 
-## Current Work: Post-Merge Bug Fixes (December 2025)
+## Current Work: Lyrics System Rewrite (December 2025)
 
-### Status: Merged to Main, Fixing Production Bugs
+### Status: Full Rewrite of Lyrics Components
 
 **Production:** https://fl-server-site.vercel.app
-**Branch:** `dev` (working on bug fixes)
+**Branch:** `dev` (implementing rewrite)
 
-### What's Working
-
-| Feature | Status | Notes |
-|---------|--------|-------|
-| Custom Spotify Player | ⚠️ UI works | "Listen here" blocked by token scope issue |
-| Synced Lyrics | ✅ Working | Karaoke-style with auto-scroll |
-| Waveform | ⚠️ Needs fixes | Too tall, decorations confusing, idle too fast |
-| Logs | ✅ Working | Real-time via Supabase |
-| Layout | ⚠️ Needs cleanup | Left panel has too many nested boxes |
-
-### Active Bug Fixes
+### Issues Being Fixed
 
 | # | Priority | Description | Status |
 |---|----------|-------------|--------|
-| **#44** | CRITICAL | Invalid Spotify token scopes - "Listen here" blocked | Pending (needs re-auth) |
-| **#45** | HIGH | Visualizer bars too tall (128px → 64px) | Pending |
-| **#46** | HIGH | Remove SIGNAL label and flow arrows | Pending |
-| **#47** | HIGH | Idle animation too fast (needs subtle breathing) | Pending |
-| **#48** | HIGH | Left panel UI cleanup (too many nested boxes) | Pending |
+| **#50** | CRITICAL | Lyrics boxes overlapping/stacked incorrectly | In Progress |
+| **#51** | CRITICAL | Lyrics don't update when song changes | In Progress |
+| **#52** | CRITICAL | Synced lyrics not highlighting current line | In Progress |
+| **#56** | HIGH | Playlist tracks not responsive when clicked | Pending |
 
-### Token Scope Issue (#44)
+### Root Causes Identified
 
-The Spotify refresh token is missing required scopes:
-- `streaming` - Required for Web Playback SDK
-- `user-modify-playback-state` - Required for play/pause/seek
-- `user-read-playback-state` - Required for reading playback
+1. **Component key causing remounts** - `key={trackName}` on SyncedLyrics forces unmount/remount cycle
+2. **Object reference instability** - Dashboard effect triggers on every playerState change
+3. **Query deduplication using track name** - Not unique enough (remixes, live versions)
+4. **CSS transitions causing visual lag** - 300ms transitions on lyric lines
 
-**Fix:** Re-authorize via OAuth flow with correct scopes, update `SPOTIFY_REFRESH_TOKEN` in Vercel.
+### New Architecture
 
-### Previously Completed Issues
+**State machine with explicit transitions:**
+```
+idle → loading → synced | plain | instrumental | not_found | error
+  ↑______|________|_________|_________________|
+       (track change resets to loading)
+```
 
-#### Merged from feature/spotify-player
-| # | Description |
-|---|-------------|
-| **#29** | ✅ Token caching for Spotify API calls |
-| **#30** | ✅ Position interpolation bug on pause/resume |
-| **#31** | ✅ Waveform respects isPlaying state |
-| **#32** | ✅ Album art empty string check |
-| **#33** | ✅ Extract shared useFetchLyrics hook |
-| **#34** | ✅ Add ARIA labels to SpotifyPlayer controls |
-| **#35** | ✅ Standardize animation timing to 2s |
-| **#36** | ✅ Add responsive layout for mobile/tablet |
+**Single `useLyrics` hook** replaces useFetchLyrics + useLyricSync:
+- useReducer for atomic state updates
+- trackId-based deduplication (falls back to name)
+- AbortController cancels stale requests
+- Separate effect for high-frequency position updates
 
-#### Other Open Issues
-| # | Priority | Description |
-|---|----------|-------------|
-| **#42** | LOW | Rebrand: Change site name to Audio Queendom |
-| **#28** | MEDIUM | Fix lyrics API route tests |
-| **#25** | MEDIUM | Manual domain management with interactive log panel |
-| **#18** | LOW | Audio visualization research (Spotify API deprecated) |
+### Open Source Research
 
-### New Components Created (#26)
+Checked GitHub for existing solutions:
+- [react-karaoke-lyric](https://github.com/chentsulin/react-karaoke-lyric) - Single line only, not suitable
+- [synced-lyrics topic](https://github.com/topics/synced-lyrics) - Mostly Python/Go backends
+- [muhadif/sprt](https://github.com/muhadif/sprt) - Go CLI, not React
+- [leshicodes/lrclib-fetcher-ts](https://github.com/leshicodes/lrclib-fetcher-ts) - Fetch only, no display
 
-| File | Purpose |
-|------|---------|
-| `src/hooks/useSpotifyPlayer.ts` | SDK wrapper with position interpolation |
-| `src/hooks/useLyricSync.ts` | Binary search for lyric line matching |
-| `src/hooks/useBeatSync.ts` | Beat phase calculation from position + BPM |
-| `src/app/components/SpotifyPlayer.tsx` | Custom player UI with playlist |
-| `src/app/components/SyncedLyrics.tsx` | Karaoke lyrics with highlighting |
+**Conclusion:** Build our own - not complex enough for external dependency
+
+### Files Changed
+
+| Action | File |
+|--------|------|
+| CREATE | `src/types/lyrics.ts` |
+| CREATE | `src/hooks/useLyrics.ts` |
+| CREATE | `src/app/components/Lyrics.tsx` |
+| MODIFY | `src/app/Dashboard.tsx` |
+| DELETE | `src/hooks/useFetchLyrics.ts` |
+| DELETE | `src/hooks/useLyricSync.ts` |
+| DELETE | `src/app/components/SyncedLyrics.tsx` |
+| DELETE | `src/app/components/LyricsPanel.tsx` |
 
 ### Commands
 
@@ -267,6 +260,45 @@ npm run build          # Build and check for errors
 npm run test:ci        # Run tests
 npm run dev            # Local development
 ```
+
+---
+
+## Code Review Checklist
+
+Before merging any PR, verify:
+
+### Build & Lint
+- [ ] `npm run build` passes with no errors
+- [ ] No TypeScript errors in changed files
+- [ ] ESLint warnings reviewed
+
+### State Management
+- [ ] No stale closures in useEffect
+- [ ] Dependencies array is complete and correct
+- [ ] AbortController used for async operations
+- [ ] State updates are atomic (useReducer for complex state)
+
+### React Patterns
+- [ ] No unnecessary re-renders
+- [ ] Keys are stable (no index-based keys)
+- [ ] Component keys only when truly needed
+
+### API/Network
+- [ ] Loading states handled
+- [ ] Error states handled
+- [ ] Requests cancelled on unmount
+- [ ] No race conditions
+
+---
+
+## Other Open Issues
+
+| # | Priority | Description |
+|---|----------|-------------|
+| **#42** | LOW | Rebrand: Change site name to Audio Queendom |
+| **#44** | MEDIUM | Invalid Spotify token scopes |
+| **#28** | MEDIUM | Fix lyrics API route tests |
+| **#25** | MEDIUM | Manual domain management |
 
 ---
 
