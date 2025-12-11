@@ -192,102 +192,139 @@ npm run test:ci    # Single run with coverage
 
 ---
 
-## Dashboard Enhancement - BROKEN (December 2025)
+## Current Work: Custom Spotify Player + Synced Lyrics (December 2025)
 
-### ⚠️ CRITICAL: Features Not Working in Production
+### Status: ✅ Dashboard Working, Next Feature in Progress
 
-**Status: Code was committed but features are NOT functional on production site.**
+**Production:** https://fl-server-site.vercel.app - All basic features working
 
-The following issues were "fixed" in PR #19 but are **still broken** on https://fl-server-site.vercel.app:
+### What's Working
 
-| Feature | Expected | Actual | Root Cause | GitHub Issue |
-|---------|----------|--------|------------|--------------|
-| Logs | Real-time log panel | ✅ FIXED | Invalid anon key | #23 |
-| Lyrics | Display lyrics | ✅ FIXED | Switched to LRCLIB API | #22 |
-| Last sync | Shows timestamp | ✅ FIXED | Now updates on poll | #24 |
-| Waveform | Animated bars | ✅ FIXED | Simplified for 80px width | #21 |
-| Layout | Panels close | ✅ FIXED | Reduced to 80px | NEW |
-| Song sync | Track updates | ✅ FIXED | Immediate poll on mount | #20 |
+| Feature | Status | Notes |
+|---------|--------|-------|
+| Logs | ✅ Working | Real-time via Supabase |
+| Lyrics | ✅ Working | LRCLIB API (free, no auth) |
+| Last sync | ✅ Working | Updates every 30s poll |
+| Waveform | ✅ Working | Simulated animation (SIM mode) |
+| Layout | ✅ Working | 80px center column |
 
-### Root Cause: INVALID ANON KEY (FIXED Dec 2025)
+### Open GitHub Issues
 
-**Browser console errors revealed:**
+| # | Priority | Description |
+|---|----------|-------------|
+| **#26** | HIGH | Custom Spotify player with synced lyrics (karaoke-style) |
+| **#27** | HIGH | Lyrics don't sync with currently playing song (blocked by #26) |
+| **#25** | MEDIUM | Manual domain management with interactive log panel |
+| **#18** | LOW | Audio visualization research (Spotify API deprecated) |
+| **#17** | LOW | Tests should catch dashboard bugs |
 
+### Next Feature: Custom Spotify Player (#26)
+
+Replace Spotify embed iframe with custom player using Web Playback SDK.
+
+**Why:** The iframe doesn't expose playback state - we can't sync lyrics to what's playing.
+
+**Layout (player top, lyrics bottom):**
 ```
-401 on /rest/v1/sync_logs - UNAUTHORIZED
-WebSocket connection failed - Realtime blocked
-404 on /api/audio-features - Spotify API deprecated
+┌─────────────────────────────────────────────┐
+│ SOURCE // AUDIO INPUT                        │
+├─────────────────────────────────────────────┤
+│  [Album Art]  Track Name                    │
+│               Artist • Album                │
+│      ◁◁     ▶ / ❚❚     ▷▷      🔊━━━━━     │
+│   ━━━━━━━━━━━━━━●━━━━━━━━━━━━━━━━━━━━━━━━   │
+├─────────────────────────────────────────────┤
+│ LYRICS: Track Name                  LRCLIB │
+├─────────────────────────────────────────────┤
+│   Previous line (dim)                       │
+│   ▶ Current line (highlighted + glow) ◀    │
+│   Next line (dim)                           │
+└─────────────────────────────────────────────┘
 ```
 
-**The Supabase anon key was INVALID/STALE.**
+**Key Features:**
+- Spotify Web Playback SDK for controls + position tracking
+- Synced lyrics with auto-scroll and highlighting
+- Position-aware waveform (beat simulation using BPM + position)
 
-**FIXED:** Updated anon key in `.env.local` and Vercel, redeployed.
+**Technical Notes:**
+- User has Spotify Premium ✅
+- LRCLIB returns synced lyrics in LRC format with timestamps
+- `src/lib/lrclib.ts` has `parseSyncedLyrics()` function ready
+- `src/lib/spotify-player.ts` has partial SDK wrapper
 
-**Remaining issues:**
-- `/api/audio-features` returns 404 - Spotify deprecated Audio Features API Nov 2024. See #18.
+**Waveform Audio Reactivity:**
+- Spotify SDK doesn't expose audio stream (DRM protected)
+- Solution: Position-aware beat simulation
+  - Get BPM from third-party API (SoundNet or ReccoBeats)
+  - Get playback position from SDK
+  - Calculate beat phase: `position % (60000 / bpm)`
+  - Pulse waveform on calculated beats
 
-**Resolved in Dec 2025:**
-- ✅ Anon key was stale - regenerated and updated in Vercel
-- ✅ Genius lyrics blocked by Cloudflare - replaced with LRCLIB (free, no auth)
-- ✅ lastSync only updated on manual refresh - now updates every poll
-- ✅ Waveform too wide for 80px container - simplified layout
-- ✅ Center column 180px too wide - reduced to 80px
+### Key Files
 
-### Files Changed (May Need Re-Investigation)
+| File | Purpose |
+|------|---------|
+| `src/lib/lrclib.ts` | LRCLIB API client - `searchLyrics()`, `parseSyncedLyrics()` |
+| `src/lib/spotify-player.ts` | Spotify SDK wrapper (needs completion) |
+| `src/app/components/LyricsPanel.tsx` | Current lyrics display (needs sync upgrade) |
+| `src/app/components/WaveformVisualizer.tsx` | Waveform (needs position-aware beats) |
+| `src/hooks/useAudioAnalyser.ts` | `useSimulatedAudio()` hook |
+| `src/app/api/spotify-token/route.ts` | Token endpoint for SDK |
 
-| File | Purpose | Status |
-|------|---------|--------|
-| `src/app/Dashboard.tsx` | Main dashboard with polling | ❓ VERIFY |
-| `src/app/components/WaveformVisualizer.tsx` | Waveform animation | ❓ VERIFY |
-| `src/app/components/LyricsPanel.tsx` | Lyrics display | ❓ VERIFY |
-| `src/app/components/LogPanel.tsx` | Log panel with Realtime | ❓ VERIFY |
-| `src/hooks/useAudioAnalyser.ts` | Audio simulation hooks | ❓ VERIFY |
-| `src/lib/supabase-client.ts` | Client-side Supabase | ❓ VERIFY |
-| `src/app/api/lyrics/route.ts` | Lyrics API | ❓ VERIFY |
-| `src/app/api/audio-features/route.ts` | Audio features API | ❓ VERIFY |
-| `supabase/migrations/20251210000003_add_sync_logs_rls.sql` | RLS policies | ❓ VERIFY |
+### Environment Variables
 
-### Environment Variables Required
-
-**Genius API:**
+**Required for Spotify SDK:**
 ```env
-GENIUS_CLIENT_ID=...
-GENIUS_CLIENT_SECRET=...
-GENIUS_ACCESS_TOKEN=...
+SPOTIFY_CLIENT_ID=...
+SPOTIFY_CLIENT_SECRET=...
+SPOTIFY_REFRESH_TOKEN=...
 ```
 
-**Public Supabase (for client-side Realtime):**
+**Required for Lyrics (LRCLIB - no auth needed):**
+- None! LRCLIB is free with no API key
+
+**Required for Supabase:**
 ```env
 NEXT_PUBLIC_SUPABASE_URL=https://qgyxffmvtnjgwdnrpvaz.supabase.co
 NEXT_PUBLIC_SUPABASE_ANON_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
 ```
 
-### Typography Changes (May Be Working)
+### Commands
 
-- Font changed from Inter to IBM Plex Sans
-- Minimum font size increased to 12px (`text-xs`)
+```bash
+npm run build          # Build and check for errors
+npm run test:ci        # Run tests
+npm run dev            # Local development
+```
 
-### Commits in PR #19 (All Need Verification)
+### Recent Commits (Dec 2025)
 
-| Commit | Issue | Description |
-|--------|-------|-------------|
-| `fd873dc` | #9 | RLS policies for sync_logs |
-| `65d61fc` | #5 | Nested div parsing in lyrics |
-| `d74005e` | #4 | Track polling + trackId |
-| `c26a71a` | #7, #15, #16 | Horizontal waveform |
-| `0458c6c` | #6, #11, #12, #14 | Audio-reactive SDK |
-| `a667316` | #8 | Font sizes |
-| `9c57e22` | #10 | IBM Plex Sans |
+| Commit | Description |
+|--------|-------------|
+| `2e8eb3e` | Update CLAUDE.md: All dashboard issues resolved |
+| `5d1e112` | Replace Genius with LRCLIB, fix waveform/layout |
+| `a4c2c5e` | Document Genius Cloudflare blocking |
 
-### Debugging Steps
+---
 
-1. **Check browser console** for JavaScript errors
-2. **Check Network tab** for failed API calls
-3. **Verify Vercel env vars** are set correctly
-4. **Test API endpoints** directly:
-   ```bash
-   curl https://fl-server-site.vercel.app/api/status
-   curl https://fl-server-site.vercel.app/api/lyrics?title=Test&artist=Test
-   curl https://fl-server-site.vercel.app/api/audio-features?trackId=xxx
-   ```
-5. **Check Supabase** for RLS policy status and sync_logs table data
+## Dashboard Enhancement History (December 2025)
+
+### Issues Fixed
+
+| Issue | Problem | Solution |
+|-------|---------|----------|
+| #20-24 | Various dashboard bugs | All fixed |
+| #23 | Logs empty | Invalid anon key - regenerated |
+| #22 | Lyrics not showing | Genius blocked by Cloudflare - switched to LRCLIB |
+| #24 | Last sync shows "--" | Now updates on each poll |
+| #21 | Waveform not animating | Simplified for 80px container |
+| #20 | Song not syncing | Immediate poll on mount |
+
+### Key Learnings
+
+1. **Always verify API keys** - Just because code compiles doesn't mean features work
+2. **Test on production** - Local dev can mask env var issues
+3. **Genius blocks server-side scraping** - Cloudflare returns "Just a moment..." page
+4. **LRCLIB is great** - Free, no auth, returns synced lyrics with timestamps
+5. **Spotify SDK limitations** - Audio stream is DRM protected, no direct FFT access
