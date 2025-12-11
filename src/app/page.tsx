@@ -34,13 +34,10 @@ export default async function Home() {
     error: d.last_error,
   }));
 
-  const playlistId = process.env.SPOTIFY_PLAYLIST_ID || "";
-
   return (
     <Dashboard
       initialTracks={recentTracks}
       initialDomains={domainData}
-      playlistId={playlistId}
     />
   );
 }

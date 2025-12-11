@@ -1,8 +1,8 @@
 /**
- * Lyrics API - fetches plain text lyrics from LRCLIB
+ * Lyrics API - fetches lyrics from LRCLIB
  *
  * GET /api/lyrics?title=Song%20Name&artist=Artist%20Name
- * Returns plain text lyrics (not synced)
+ * Returns both plain and synced lyrics
  */
 
 import { NextRequest, NextResponse } from "next/server";
@@ -13,7 +13,7 @@ interface LrclibResponse {
   id: number;
   trackName: string;
   artistName: string;
-  albumName: string;
+  albumName: string | null;
   duration: number;
   instrumental: boolean;
   plainLyrics: string | null;
@@ -45,7 +45,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
 
     if (response.status === 404) {
       return NextResponse.json(
-        { error: "Lyrics not found", lyrics: null },
+        { error: "Lyrics not found", lyrics: null, syncedLyrics: null },
         { status: 404 }
       );
     }
@@ -63,13 +63,20 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       return NextResponse.json({
         instrumental: true,
         lyrics: null,
+        syncedLyrics: null,
+        trackName: data.trackName,
+        artistName: data.artistName,
+        albumName: data.albumName,
       });
     }
 
     return NextResponse.json({
       lyrics: data.plainLyrics || null,
+      syncedLyrics: data.syncedLyrics || null,
       trackName: data.trackName,
       artistName: data.artistName,
+      albumName: data.albumName,
+      instrumental: false,
     });
   } catch (error) {
     console.error("Lyrics fetch error:", error);

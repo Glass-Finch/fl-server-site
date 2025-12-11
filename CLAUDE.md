@@ -384,45 +384,45 @@ npm run test:ci    # Single run with coverage
 
 ## Current Status (December 2025)
 
-### Reverted to Embedded Spotify Player
+### Custom Spotify Player Restored
 
-The custom Spotify Web Playback SDK player has been removed and replaced with the standard Spotify embedded iframe player. This decision was made because:
+After testing embedded iframe player, reverted to custom Web Playback SDK player because:
+- Embedded player is sandboxed - can't detect track changes
+- Need playback position for synced lyrics
+- Need isPlaying state for waveform sync
 
-1. Web Playback SDK requires Spotify Premium
-2. Token scope issues were blocking the "Listen Here" button
-3. Complex state management wasn't providing enough value
-4. Embedded player "just works" without authentication headaches
+**Requirements:**
+- Spotify Premium account
+- Token with `streaming`, `user-modify-playback-state`, `user-read-playback-state` scopes
 
-**Spotify API access is kept** for potential static lyrics display in the future.
+### Lyrics System Rewritten
 
-### Files Deleted
+Original lyrics had "kept loading" bug due to flawed query deduplication.
 
-**Custom Spotify Player:**
-- `src/app/components/SpotifyPlayer.tsx` - DELETED
-- `src/hooks/useSpotifyPlayer.ts` - DELETED
-- `src/lib/spotify-player.ts` - DELETED
+**New implementation:**
+- State machine with discriminated union types
+- AbortController for request cancellation
+- No query deduplication (React handles re-renders)
+- Proper loading/error/success states
 
-**Synced Lyrics (from earlier cleanup - replaced with static):**
-- `src/app/components/Lyrics.tsx` - DELETED (replaced with StaticLyrics)
-- `src/hooks/useLyrics.ts` - DELETED
-- `src/hooks/useFetchLyrics.ts` - DELETED
-- `src/hooks/useLyricSync.ts` - DELETED
-- `src/app/components/SyncedLyrics.tsx` - DELETED
-- `src/app/components/LyricsPanel.tsx` - DELETED
-- `src/lib/lrclib.ts` - DELETED (API now in route.ts)
-- `src/lib/genius.ts` - DELETED
-- All lyrics tests - DELETED
+### Active Files
 
-**New Static Lyrics:**
-- `src/app/api/lyrics/route.ts` - LRCLIB API endpoint (recreated)
-- `src/app/components/StaticLyrics.tsx` - Simple text display component
+| File | Purpose |
+|------|---------|
+| `src/app/components/SpotifyPlayer.tsx` | Custom player UI |
+| `src/hooks/useSpotifyPlayer.ts` | Web Playback SDK hook |
+| `src/lib/spotify-player.ts` | SDK wrapper |
+| `src/app/components/SyncedLyrics.tsx` | Karaoke lyrics display |
+| `src/hooks/useFetchLyrics.ts` | Lyrics fetch hook (rewritten) |
+| `src/hooks/useLyricSync.ts` | Position-to-line sync |
+| `src/lib/lrclib.ts` | LRCLIB API client + LRC parser |
+| `src/app/api/lyrics/route.ts` | Lyrics API endpoint |
 
 ### Dashboard Current State
 
-- Left panel: Embedded Spotify playlist iframe (352px height)
-- Lyrics section: Static lyrics display from LRCLIB API (plain text, not synced)
-- Lyrics sync: Uses `/api/currently-playing` to poll Spotify's currently-playing API every 5 seconds
-- Waveform: Simple pulsing copper line connecting left and right panels
+- Left panel: Custom Spotify player with playlist
+- Lyrics section: Synced karaoke-style lyrics from LRCLIB
+- Waveform: Simple pulsing copper line, synced to playback
 - Right panel: Domain registry and logs unchanged
 
 ---
