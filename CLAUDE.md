@@ -14,6 +14,7 @@ This is a personal project. The user is the only developer and the only user. Wh
 - **Push back when user wants to switch approaches** - Their project, their decision.
 - **Create PRs or merge without explicit permission** - Always ask first.
 - **Waste tokens defending code you wrote** - Delete it if the user wants it gone.
+- **Say something is "impossible" without searching first** - Always do a thorough web search before claiming something can't be done. APIs exist for almost everything.
 
 ### DO
 
@@ -228,6 +229,8 @@ GitHub Actions (5 min cron)
 |------|---------|
 | `src/app/api/sync/route.ts` | Main sync endpoint - polls Spotify, registers domains |
 | `src/app/api/health/route.ts` | Health check endpoint |
+| `src/app/api/currently-playing/route.ts` | Currently playing track from Spotify |
+| `src/app/api/lyrics/route.ts` | Lyrics from LRCLIB API |
 | `src/lib/spotify.ts` | Spotify API client with token refresh |
 | `src/lib/namesilo.ts` | Domain registration, DNS records, A record setup |
 | `src/lib/vercel.ts` | Add/verify domains on Vercel project |
@@ -381,22 +384,46 @@ npm run test:ci    # Single run with coverage
 
 ## Current Status (December 2025)
 
-**Lyrics:** REMOVED - placeholder only. User will implement their own solution using react-karaoke-lyric (#61).
+### Custom Spotify Player Restored
 
-All lyrics-related code has been deleted:
+After testing embedded iframe player, reverted to custom Web Playback SDK player because:
+- Embedded player is sandboxed - can't detect track changes
+- Need playback position for synced lyrics
+- Need isPlaying state for waveform sync
 
-- `src/app/components/Lyrics.tsx` - DELETED
-- `src/hooks/useLyrics.ts` - DELETED
-- `src/hooks/useFetchLyrics.ts` - DELETED
-- `src/hooks/useLyricSync.ts` - DELETED
-- `src/app/components/SyncedLyrics.tsx` - DELETED
-- `src/app/components/LyricsPanel.tsx` - DELETED
-- `src/lib/lrclib.ts` - DELETED
-- `src/lib/genius.ts` - DELETED
-- `src/app/api/lyrics/` - DELETED (entire folder)
-- All lyrics tests - DELETED
+**Requirements:**
+- Spotify Premium account
+- Token with `streaming`, `user-modify-playback-state`, `user-read-playback-state` scopes
 
-Dashboard now shows "placeholder" text where lyrics will go.
+### Lyrics System Rewritten
+
+Original lyrics had "kept loading" bug due to flawed query deduplication.
+
+**New implementation:**
+- State machine with discriminated union types
+- AbortController for request cancellation
+- No query deduplication (React handles re-renders)
+- Proper loading/error/success states
+
+### Active Files
+
+| File | Purpose |
+|------|---------|
+| `src/app/components/SpotifyPlayer.tsx` | Custom player UI |
+| `src/hooks/useSpotifyPlayer.ts` | Web Playback SDK hook |
+| `src/lib/spotify-player.ts` | SDK wrapper |
+| `src/app/components/SyncedLyrics.tsx` | Karaoke lyrics display |
+| `src/hooks/useFetchLyrics.ts` | Lyrics fetch hook (rewritten) |
+| `src/hooks/useLyricSync.ts` | Position-to-line sync |
+| `src/lib/lrclib.ts` | LRCLIB API client + LRC parser |
+| `src/app/api/lyrics/route.ts` | Lyrics API endpoint |
+
+### Dashboard Current State
+
+- Left panel: Custom Spotify player with playlist
+- Lyrics section: Synced karaoke-style lyrics from LRCLIB
+- Waveform: Simple pulsing copper line, synced to playback
+- Right panel: Domain registry and logs unchanged
 
 ---
 
@@ -404,10 +431,9 @@ Dashboard now shows "placeholder" text where lyrics will go.
 
 | # | Priority | Description |
 |---|----------|-------------|
-| **#61** | HIGH | Implement lyrics using react-karaoke-lyric |
+| **#64** | LOW | BPM-driven waveform animation using Spotify audio features |
 | **#62** | MEDIUM | audio-features API returns 404 |
-| **#56** | HIGH | Playlist tracks not responsive when clicked |
-| **#44** | MEDIUM | Invalid Spotify token scopes |
+| **#61** | LOW | Implement highlighted lyrics using react-karaoke-lyric (optional enhancement) |
 | **#42** | LOW | Rebrand: Change site name to Audio Queendom |
 | **#25** | MEDIUM | Manual domain management |
 

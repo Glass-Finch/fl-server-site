@@ -225,3 +225,54 @@ export async function getAudioFeatures(trackId: string): Promise<AudioFeatures |
     return null;
   }
 }
+
+/**
+ * Currently playing track info
+ */
+export interface CurrentlyPlaying {
+  track: SpotifyTrack;
+  isPlaying: boolean;
+  progressMs: number;
+}
+
+/**
+ * Get the currently playing track from the user's Spotify
+ * Returns null if nothing is playing or on error
+ *
+ * Requires scope: user-read-currently-playing
+ */
+export async function getCurrentlyPlaying(): Promise<CurrentlyPlaying | null> {
+  try {
+    const token = await getAccessToken();
+    const response = await fetch(`${SPOTIFY_API_BASE}/me/player/currently-playing`, {
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    });
+
+    // 204 = nothing playing
+    if (response.status === 204) {
+      return null;
+    }
+
+    if (!response.ok) {
+      console.error("getCurrentlyPlaying error:", response.status);
+      return null;
+    }
+
+    const data = await response.json();
+
+    if (!data?.item) {
+      return null;
+    }
+
+    return {
+      track: data.item as SpotifyTrack,
+      isPlaying: data.is_playing,
+      progressMs: data.progress_ms,
+    };
+  } catch (error) {
+    console.error("Failed to get currently playing:", error);
+    return null;
+  }
+}
