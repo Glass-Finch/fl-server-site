@@ -4,9 +4,8 @@ import { useState, useEffect } from "react";
 import WaveformVisualizer from "./components/WaveformVisualizer";
 import LogPanel from "./components/LogPanel";
 import DomainTable from "./components/DomainTable";
-import SpotifyPlayer from "./components/SpotifyPlayer";
+import StaticLyrics from "./components/StaticLyrics";
 import { useSimulatedAudio } from "../hooks/useAudioAnalyser";
-import { useSpotifyPlayer } from "../hooks/useSpotifyPlayer";
 
 interface Track {
   name: string;
@@ -41,6 +40,7 @@ interface Domain {
 interface Props {
   initialTracks: Track[];
   initialDomains: Domain[];
+  playlistId: string;
 }
 
 function formatTimeSince(date: Date): string {
@@ -52,16 +52,15 @@ function formatTimeSince(date: Date): string {
   return `${hours}h ago`;
 }
 
-export default function Dashboard({ initialTracks, initialDomains }: Props) {
+export default function Dashboard({ initialTracks, initialDomains, playlistId }: Props) {
   const [domains, setDomains] = useState(initialDomains);
   const [checking, setChecking] = useState(false);
   const [lastSync, setLastSync] = useState<Date | null>(null);
 
-  // Spotify Web Playback SDK integration (Issue #26)
-  const { state: playerState, controls: playerControls } = useSpotifyPlayer();
-
-  // Current track for lyrics - only set when actually playing
-  const [currentTrack, setCurrentTrack] = useState<Track | null>(null);
+  // Current track from latest playlist item
+  const [currentTrack, setCurrentTrack] = useState<Track | null>(
+    initialTracks.length > 0 ? initialTracks[0] : null
+  );
 
   // Audio features for waveform animation (Issue #6, #14)
   const [audioFeatures, setAudioFeatures] = useState<AudioFeatures>({
@@ -69,30 +68,13 @@ export default function Dashboard({ initialTracks, initialDomains }: Props) {
     energy: 0.5,
   });
 
-  // Sync current track from Spotify SDK when available (Issue #26, #27)
-  // Issue #50: Use track ID as dependency to avoid unnecessary re-renders
-  useEffect(() => {
-    if (playerState.currentTrack) {
-      setCurrentTrack({
-        name: playerState.currentTrack.name,
-        artists: playerState.currentTrack.artists,
-        addedAt: new Date().toISOString(),
-        spotifyUrl: null,
-        trackId: playerState.currentTrack.id,
-      });
-    }
-  }, [playerState.currentTrack?.id]);
-
   // Simulated audio visualization based on track's audio features
-  // Falls back to defaults when no features available
-  // Issue #26.4: Now synced to actual playback position when playing
-  // Issue #31: Use actual isPlaying state so waveform stops when paused
+  // Embedded player doesn't give us playback state, so just animate continuously
   const frequencyData = useSimulatedAudio(
     audioFeatures.tempo,
     audioFeatures.energy,
-    playerState.isPlaying, // Issue #31: Was hardcoded true, now respects pause
-    24,   // barCount - reduced for narrow center column
-    playerState.isPlaying ? playerState.position : undefined  // Sync to playback when playing
+    true,  // Always animate
+    24     // barCount
   );
 
   // Fetch audio features when track changes (Issue #14)
@@ -124,39 +106,65 @@ export default function Dashboard({ initialTracks, initialDomains }: Props) {
     return () => clearInterval(interval);
   }, []);
 
-  // Poll for track changes every 30 seconds (fixes #4: lyrics not syncing)
+  // Poll for currently playing track every 5 seconds
+  // Uses Spotify's currently-playing API to get actual playback
   useEffect(() => {
-    const pollTracks = async () => {
+    const pollCurrentlyPlaying = async () => {
       try {
-        const res = await fetch("/api/status");
+        const res = await fetch("/api/currently-playing");
         if (!res.ok) return;
         const data = await res.json();
-        if (data.tracks && data.tracks.length > 0) {
-          const newTrack = data.tracks[0] as Track;
+
+        if (data.track) {
           // Only update if track name changed
-          if (newTrack.name !== currentTrack?.name) {
-            setCurrentTrack(newTrack);
+          if (data.track.name !== currentTrack?.name) {
+            setCurrentTrack({
+              name: data.track.name,
+              artists: data.track.artists,
+              trackId: data.track.trackId,
+              spotifyUrl: data.track.spotifyUrl,
+              addedAt: new Date().toISOString(),
+            });
           }
-          // Also update domains
-          if (data.domains) {
-            setDomains(data.domains);
-          }
-          // Update last sync time on each successful poll
-          setLastSync(new Date());
         }
       } catch (err) {
-        console.error("Failed to poll tracks:", err);
+        console.error("Failed to poll currently playing:", err);
       }
     };
 
     // Initial poll on mount
-    pollTracks();
+    pollCurrentlyPlaying();
 
-    // Poll every 30 seconds
-    const pollInterval = setInterval(pollTracks, 30000);
+    // Poll every 5 seconds for responsive track changes
+    const pollInterval = setInterval(pollCurrentlyPlaying, 5000);
 
     return () => clearInterval(pollInterval);
   }, [currentTrack?.name]);
+
+  // Poll for domain status every 30 seconds
+  useEffect(() => {
+    const pollDomains = async () => {
+      try {
+        const res = await fetch("/api/status");
+        if (!res.ok) return;
+        const data = await res.json();
+        if (data.domains) {
+          setDomains(data.domains);
+        }
+        setLastSync(new Date());
+      } catch (err) {
+        console.error("Failed to poll domains:", err);
+      }
+    };
+
+    // Initial poll on mount
+    pollDomains();
+
+    // Poll every 30 seconds
+    const pollInterval = setInterval(pollDomains, 30000);
+
+    return () => clearInterval(pollInterval);
+  }, []);
 
   async function checkStatus() {
     setChecking(true);
@@ -200,7 +208,7 @@ export default function Dashboard({ initialTracks, initialDomains }: Props) {
         {/* Left Panel: SOURCE // AUDIO INPUT */}
         {/* Issue #36: Full width on mobile, fixed width on tablet+ */}
         {/* Issue #48: Clean three-section vertical layout */}
-        <div className="w-full md:w-[380px] md:flex-shrink-0 flex flex-col bg-[var(--bg-panel)] border-r border-[var(--copper-border)]">
+        <div className="w-full md:w-[380px] md:flex-shrink-0 flex flex-col bg-[var(--bg-panel)]">
           {/* Section header */}
           <div className="px-4 py-3 border-b border-[var(--copper-border)]">
             <h2 className="text-xs font-medium tracking-wider text-[var(--text-muted)]">
@@ -210,23 +218,27 @@ export default function Dashboard({ initialTracks, initialDomains }: Props) {
             </h2>
           </div>
 
-          {/* Section 1: Player */}
+          {/* Section 1: Embedded Spotify Player */}
           <div className="flex-shrink-0 border-b border-[var(--copper-border)]">
-            <SpotifyPlayer
-              state={playerState}
-              controls={playerControls}
-              playlist={initialTracks.map(t => ({
-                name: t.name,
-                artists: t.artists,
-                trackId: t.trackId,
-              }))}
-              onPlayTrack={playerControls.playTrack}
-            />
+            <div className="rounded overflow-hidden">
+              <iframe
+                src={`https://open.spotify.com/embed/playlist/${playlistId}?utm_source=generator&theme=0`}
+                width="100%"
+                height="352"
+                frameBorder="0"
+                allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+                loading="lazy"
+                title="Spotify Playlist"
+              />
+            </div>
           </div>
 
-          {/* Section 2: Lyrics placeholder */}
-          <div className="flex-1 min-h-0 border-b border-[var(--copper-border)] flex items-center justify-center">
-            <span className="text-[var(--text-muted)] text-sm">placeholder</span>
+          {/* Section 2: Static Lyrics */}
+          <div className="flex-1 min-h-0 border-b border-[var(--copper-border)]">
+            <StaticLyrics
+              trackName={currentTrack?.name || null}
+              artistName={currentTrack?.artists || null}
+            />
           </div>
 
           {/* Section 3: Status */}
@@ -255,36 +267,24 @@ export default function Dashboard({ initialTracks, initialDomains }: Props) {
           </div>
         </div>
 
-        {/* Center Waveform Bridge - Horizontal Audio Pipeline */}
+        {/* Center Waveform Bridge - pipeline connecting music to domains */}
         {/* Issue #36: Hidden on mobile, visible on tablet+ */}
-        <div className="hidden md:flex md:w-[140px] md:flex-shrink-0 flex-col items-center justify-center relative bg-[var(--bg-primary)]">
-          {/* Left connection point */}
-          <div className="absolute left-0 top-1/2 -translate-y-1/2 flex items-center">
-            <div className="w-3 h-3 rounded-full bg-[var(--copper-dark)] border-2 border-[var(--copper)]" />
-            <div className="w-4 h-[2px] bg-gradient-to-r from-[var(--copper)] to-transparent" />
-          </div>
-
-          {/* Horizontal waveform - flows left to right like audio signal */}
-          {/* Issue #6: Uses simulated audio driven by track's tempo/energy */}
-          <div className="w-full px-6">
+        {/* Aligns with the bottom of the Spotify player section */}
+        <div className="hidden md:block md:w-[140px] md:flex-shrink-0 bg-[var(--bg-primary)] relative">
+          <div
+            className="absolute left-0 right-0"
+            style={{ top: "calc(45px + 352px - 2px)" }}
+          >
             <WaveformVisualizer
               isActive={true}
-              barCount={32}
               orientation="horizontal"
               frequencyData={frequencyData}
-              showAudioIndicator={true}
             />
-          </div>
-
-          {/* Right connection point */}
-          <div className="absolute right-0 top-1/2 -translate-y-1/2 flex items-center">
-            <div className="w-4 h-[2px] bg-gradient-to-l from-[var(--copper)] to-transparent" />
-            <div className="w-3 h-3 rounded-full bg-[var(--copper-dark)] border-2 border-[var(--copper)]" />
           </div>
         </div>
 
         {/* Right Panel: MACHINERY // DOMAIN REGISTRY */}
-        <div className="flex-1 flex flex-col min-w-0 bg-[var(--bg-panel)] border-l border-[var(--copper-border)]">
+        <div className="flex-1 flex flex-col min-w-0 bg-[var(--bg-panel)]">
           {/* Section header */}
           <div className="px-5 py-3 border-b border-[var(--copper-border)] flex items-center justify-between">
             <h2 className="text-xs font-medium tracking-wider text-[var(--text-muted)]">

@@ -14,6 +14,7 @@ This is a personal project. The user is the only developer and the only user. Wh
 - **Push back when user wants to switch approaches** - Their project, their decision.
 - **Create PRs or merge without explicit permission** - Always ask first.
 - **Waste tokens defending code you wrote** - Delete it if the user wants it gone.
+- **Say something is "impossible" without searching first** - Always do a thorough web search before claiming something can't be done. APIs exist for almost everything.
 
 ### DO
 
@@ -228,6 +229,8 @@ GitHub Actions (5 min cron)
 |------|---------|
 | `src/app/api/sync/route.ts` | Main sync endpoint - polls Spotify, registers domains |
 | `src/app/api/health/route.ts` | Health check endpoint |
+| `src/app/api/currently-playing/route.ts` | Currently playing track from Spotify |
+| `src/app/api/lyrics/route.ts` | Lyrics from LRCLIB API |
 | `src/lib/spotify.ts` | Spotify API client with token refresh |
 | `src/lib/namesilo.ts` | Domain registration, DNS records, A record setup |
 | `src/lib/vercel.ts` | Add/verify domains on Vercel project |
@@ -381,22 +384,46 @@ npm run test:ci    # Single run with coverage
 
 ## Current Status (December 2025)
 
-**Lyrics:** REMOVED - placeholder only. User will implement their own solution using react-karaoke-lyric (#61).
+### Reverted to Embedded Spotify Player
 
-All lyrics-related code has been deleted:
+The custom Spotify Web Playback SDK player has been removed and replaced with the standard Spotify embedded iframe player. This decision was made because:
 
-- `src/app/components/Lyrics.tsx` - DELETED
+1. Web Playback SDK requires Spotify Premium
+2. Token scope issues were blocking the "Listen Here" button
+3. Complex state management wasn't providing enough value
+4. Embedded player "just works" without authentication headaches
+
+**Spotify API access is kept** for potential static lyrics display in the future.
+
+### Files Deleted
+
+**Custom Spotify Player:**
+- `src/app/components/SpotifyPlayer.tsx` - DELETED
+- `src/hooks/useSpotifyPlayer.ts` - DELETED
+- `src/lib/spotify-player.ts` - DELETED
+
+**Synced Lyrics (from earlier cleanup - replaced with static):**
+- `src/app/components/Lyrics.tsx` - DELETED (replaced with StaticLyrics)
 - `src/hooks/useLyrics.ts` - DELETED
 - `src/hooks/useFetchLyrics.ts` - DELETED
 - `src/hooks/useLyricSync.ts` - DELETED
 - `src/app/components/SyncedLyrics.tsx` - DELETED
 - `src/app/components/LyricsPanel.tsx` - DELETED
-- `src/lib/lrclib.ts` - DELETED
+- `src/lib/lrclib.ts` - DELETED (API now in route.ts)
 - `src/lib/genius.ts` - DELETED
-- `src/app/api/lyrics/` - DELETED (entire folder)
 - All lyrics tests - DELETED
 
-Dashboard now shows "placeholder" text where lyrics will go.
+**New Static Lyrics:**
+- `src/app/api/lyrics/route.ts` - LRCLIB API endpoint (recreated)
+- `src/app/components/StaticLyrics.tsx` - Simple text display component
+
+### Dashboard Current State
+
+- Left panel: Embedded Spotify playlist iframe (352px height)
+- Lyrics section: Static lyrics display from LRCLIB API (plain text, not synced)
+- Lyrics sync: Uses `/api/currently-playing` to poll Spotify's currently-playing API every 5 seconds
+- Waveform: Simple pulsing copper line connecting left and right panels
+- Right panel: Domain registry and logs unchanged
 
 ---
 
@@ -404,10 +431,9 @@ Dashboard now shows "placeholder" text where lyrics will go.
 
 | # | Priority | Description |
 |---|----------|-------------|
-| **#61** | HIGH | Implement lyrics using react-karaoke-lyric |
+| **#64** | LOW | BPM-driven waveform animation using Spotify audio features |
 | **#62** | MEDIUM | audio-features API returns 404 |
-| **#56** | HIGH | Playlist tracks not responsive when clicked |
-| **#44** | MEDIUM | Invalid Spotify token scopes |
+| **#61** | LOW | Implement highlighted lyrics using react-karaoke-lyric (optional enhancement) |
 | **#42** | LOW | Rebrand: Change site name to Audio Queendom |
 | **#25** | MEDIUM | Manual domain management |
 
