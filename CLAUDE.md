@@ -208,15 +208,37 @@ The following issues were "fixed" in PR #19 but are **still broken** on https://
 | Logs | Real-time log panel | Empty/not working | #23 |
 | Last sync | Shows last sync timestamp | Not showing | #24 |
 
-### Root Cause Analysis Needed
+### Root Cause: RLS Migration NOT Applied
 
-The code changes passed build and tests but something is broken in production. Possible causes:
+**Browser console errors revealed:**
 
-1. **Environment variables** - Missing or incorrect in Vercel
-2. **Supabase RLS** - Policies may not be applied correctly
-3. **API endpoints** - May be returning errors silently
-4. **Client-side code** - React hooks may not be firing
-5. **Build artifacts** - Vercel may have cached old code
+```
+401 on /rest/v1/sync_logs - UNAUTHORIZED
+WebSocket connection failed - Realtime blocked
+404 on /api/audio-features - Spotify API deprecated
+```
+
+**The RLS migration file exists but was NEVER APPLIED to Supabase.**
+
+**Fix:** Run in Supabase SQL Editor or via CLI:
+
+```sql
+-- Enable RLS on sync_logs
+ALTER TABLE sync_logs ENABLE ROW LEVEL SECURITY;
+
+-- Allow anonymous users to read logs
+CREATE POLICY "Allow public read" ON sync_logs
+  FOR SELECT TO anon
+  USING (true);
+
+-- Service role can do everything
+CREATE POLICY "Allow service role full access" ON sync_logs
+  FOR ALL TO service_role
+  USING (true)
+  WITH CHECK (true);
+```
+
+Or run: `supabase db push`
 
 ### Files Changed (May Need Re-Investigation)
 
