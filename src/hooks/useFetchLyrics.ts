@@ -60,6 +60,8 @@ export function useFetchLyrics(
         return;
       }
 
+      // Clear old data immediately to prevent stale lyrics flash (Issue #50)
+      setLyricsData(null);
       setIsLoading(true);
       setError(null);
       lastQueryRef.current = query;
