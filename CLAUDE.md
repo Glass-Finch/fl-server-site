@@ -208,7 +208,7 @@ The following issues were "fixed" in PR #19 but are **still broken** on https://
 | Logs | Real-time log panel | Empty/not working | #23 |
 | Last sync | Shows last sync timestamp | Not showing | #24 |
 
-### Root Cause: RLS Migration NOT Applied
+### Root Cause: INVALID ANON KEY
 
 **Browser console errors revealed:**
 
@@ -218,27 +218,16 @@ WebSocket connection failed - Realtime blocked
 404 on /api/audio-features - Spotify API deprecated
 ```
 
-**The RLS migration file exists but was NEVER APPLIED to Supabase.**
+**The Supabase anon key is INVALID/STALE.**
 
-**Fix:** Run in Supabase SQL Editor or via CLI:
+Testing confirmed:
+- Service role key works ✅ (sync_logs table exists with data)
+- Anon key returns `{"message":"Invalid API key"}` ❌
 
-```sql
--- Enable RLS on sync_logs
-ALTER TABLE sync_logs ENABLE ROW LEVEL SECURITY;
-
--- Allow anonymous users to read logs
-CREATE POLICY "Allow public read" ON sync_logs
-  FOR SELECT TO anon
-  USING (true);
-
--- Service role can do everything
-CREATE POLICY "Allow service role full access" ON sync_logs
-  FOR ALL TO service_role
-  USING (true)
-  WITH CHECK (true);
-```
-
-Or run: `supabase db push`
+**Fix:** Get current anon key from Supabase dashboard:
+1. Go to https://supabase.com/dashboard/project/qgyxffmvtnjgwdnrpvaz/settings/api
+2. Copy the `anon` `public` key
+3. Update in `.env.local` AND Vercel environment variables
 
 ### Files Changed (May Need Re-Investigation)
 
