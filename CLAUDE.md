@@ -200,13 +200,14 @@ npm run test:ci    # Single run with coverage
 
 The following issues were "fixed" in PR #19 but are **still broken** on https://fl-server-site.vercel.app:
 
-| Feature | Expected | Actual | GitHub Issue |
-|---------|----------|--------|--------------|
-| Song sync | Track updates when playlist changes | Not syncing | #20 |
-| Waveform | Animated horizontal bars | No animation showing | #21 |
-| Lyrics | Display lyrics for current track | Not showing | #22 |
-| Logs | Real-time log panel | Empty/not working | #23 |
-| Last sync | Shows last sync timestamp | Not showing | #24 |
+| Feature | Expected | Actual | Root Cause | GitHub Issue |
+|---------|----------|--------|------------|--------------|
+| Logs | Real-time log panel | ✅ FIXED | Invalid anon key | #23 |
+| Lyrics | Display lyrics | ❌ BLOCKED | Genius Cloudflare protection | #22 |
+| Last sync | Shows timestamp | Shows "--" | Code bug: only set on manual refresh | #24 |
+| Waveform | Animated bars | ❓ Needs test | Unknown | #21 |
+| Layout | Panels close | Too much space | CSS: center column 180px | NEW |
+| Song sync | Track updates | ❓ Needs test | Unknown | #20 |
 
 ### Root Cause: INVALID ANON KEY (FIXED Dec 2025)
 
@@ -222,7 +223,9 @@ WebSocket connection failed - Realtime blocked
 
 **FIXED:** Updated anon key in `.env.local` and Vercel, redeployed.
 
-**Remaining issue:** `/api/audio-features` returns 404 because Spotify deprecated the Audio Features API on Nov 27, 2024. See issue #18 for alternatives.
+**Remaining issues:**
+- `/api/audio-features` returns 404 - Spotify deprecated Audio Features API Nov 2024. See #18.
+- Genius lyrics scraping blocked by Cloudflare - returns "Just a moment..." challenge page. Need alternative approach (e.g., use Genius API annotations, or different lyrics source).
 
 ### Files Changed (May Need Re-Investigation)
 
