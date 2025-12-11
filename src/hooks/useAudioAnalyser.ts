@@ -132,17 +132,49 @@ export function useSimulatedAudio(
   const startTimeRef = useRef<number>(Date.now());
 
   useEffect(() => {
+    // Issue #47: Subtle breathing animation when idle
     if (!isPlaying) {
-      // Fade out when not playing
-      setFrequencyBands((prev) => ({
-        ...prev,
-        all: prev.all.map((v) => v * 0.95),
-        average: prev.average * 0.95,
-        bassAverage: prev.bassAverage * 0.95,
-        midAverage: prev.midAverage * 0.95,
-        trebleAverage: prev.trebleAverage * 0.95,
-      }));
-      return;
+      const breathingCycle = 5000; // 5 second cycle
+
+      const breathe = () => {
+        const now = Date.now();
+        const phase = (now % breathingCycle) / breathingCycle;
+
+        // Gentle sine wave for breathing effect (0.1 to 0.25 range)
+        const breathValue = 0.15 + 0.1 * Math.sin(phase * Math.PI * 2);
+
+        // Create subtle variation across bins
+        const idleBars: number[] = [];
+        for (let i = 0; i < binCount; i++) {
+          // Slight wave across bars for organic feel
+          const waveOffset = Math.sin(i * 0.2 + phase * Math.PI * 2) * 0.03;
+          idleBars.push(Math.max(0.08, breathValue + waveOffset));
+        }
+
+        const bassEnd = Math.floor(binCount * 0.125);
+        const midEnd = Math.floor(binCount * 0.5);
+
+        setFrequencyBands({
+          bass: idleBars.slice(0, bassEnd),
+          mid: idleBars.slice(bassEnd, midEnd),
+          treble: idleBars.slice(midEnd),
+          all: idleBars,
+          average: breathValue,
+          bassAverage: breathValue,
+          midAverage: breathValue,
+          trebleAverage: breathValue,
+        });
+
+        animationRef.current = requestAnimationFrame(breathe);
+      };
+
+      breathe();
+
+      return () => {
+        if (animationRef.current !== null) {
+          cancelAnimationFrame(animationRef.current);
+        }
+      };
     }
 
     const beatDuration = 60000 / tempo; // ms per beat
