@@ -208,7 +208,7 @@ The following issues were "fixed" in PR #19 but are **still broken** on https://
 | Logs | Real-time log panel | Empty/not working | #23 |
 | Last sync | Shows last sync timestamp | Not showing | #24 |
 
-### Root Cause: INVALID ANON KEY
+### Root Cause: INVALID ANON KEY (FIXED Dec 2025)
 
 **Browser console errors revealed:**
 
@@ -218,16 +218,11 @@ WebSocket connection failed - Realtime blocked
 404 on /api/audio-features - Spotify API deprecated
 ```
 
-**The Supabase anon key is INVALID/STALE.**
+**The Supabase anon key was INVALID/STALE.**
 
-Testing confirmed:
-- Service role key works ✅ (sync_logs table exists with data)
-- Anon key returns `{"message":"Invalid API key"}` ❌
+**FIXED:** Updated anon key in `.env.local` and Vercel, redeployed.
 
-**Fix:** Get current anon key from Supabase dashboard:
-1. Go to https://supabase.com/dashboard/project/qgyxffmvtnjgwdnrpvaz/settings/api
-2. Copy the `anon` `public` key
-3. Update in `.env.local` AND Vercel environment variables
+**Remaining issue:** `/api/audio-features` returns 404 because Spotify deprecated the Audio Features API on Nov 27, 2024. See issue #18 for alternatives.
 
 ### Files Changed (May Need Re-Investigation)
 
