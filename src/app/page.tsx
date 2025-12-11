@@ -1,19 +1,27 @@
 import { getAllDomains } from "@/lib/supabase";
-import { getAllPlaylistTracks } from "@/lib/spotify";
+import { getAllPlaylistTracks, type PlaylistTrack } from "@/lib/spotify";
 import Dashboard from "./Dashboard";
 
-export const dynamic = "force-dynamic";
-export const revalidate = 0;
+// ISR: Revalidate every 5 minutes to reduce Spotify API calls (#70)
+export const revalidate = 300;
 
 export default async function Home() {
-  // Fetch data server-side
-  const [tracks, domains] = await Promise.all([
-    getAllPlaylistTracks(),
-    getAllDomains(),
-  ]);
+  // Fetch data server-side with error handling (#68)
+  let tracks: PlaylistTrack[] = [];
+  let domains: Awaited<ReturnType<typeof getAllDomains>> = [];
 
-  // Include trackId for audio features lookup (Issue #6, #14)
-  const recentTracks = tracks.slice(0, 5).map((t) => ({
+  try {
+    [tracks, domains] = await Promise.all([
+      getAllPlaylistTracks(),
+      getAllDomains(),
+    ]);
+  } catch (error) {
+    console.error("Failed to fetch initial data:", error);
+    // Page loads with empty data instead of crashing
+  }
+
+  // All tracks, newest first (#69)
+  const allTracks = tracks.map((t) => ({
     name: t.track?.name || "Unknown",
     artists: t.track?.artists.map((a) => a.name).join(", ") || "Unknown",
     addedAt: t.added_at,
@@ -36,7 +44,7 @@ export default async function Home() {
 
   return (
     <Dashboard
-      initialTracks={recentTracks}
+      initialTracks={allTracks}
       initialDomains={domainData}
     />
   );
