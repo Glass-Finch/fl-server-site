@@ -227,8 +227,10 @@ export default function Dashboard({ initialTracks, initialDomains }: Props) {
           </div>
 
           {/* Section 2: Lyrics */}
+          {/* Issue #50: Key forces clean remount on track change to prevent stale state */}
           <div className="flex-1 min-h-0 border-b border-[var(--copper-border)]">
             <SyncedLyrics
+              key={currentTrack?.name || "no-track"}
               trackName={currentTrack?.name || null}
               artistName={currentTrack?.artists || null}
               position={playerState.position}

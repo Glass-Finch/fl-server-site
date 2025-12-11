@@ -2,9 +2,10 @@
  * useFetchLyrics Hook
  *
  * Shared hook for fetching lyrics from LRCLIB API.
- * Handles loading state, errors, and query deduplication.
+ * Handles loading state, errors, and request cancellation.
  *
  * Issue #33: Extract shared lyrics fetching logic
+ * Issue #50: Fix stale fetch race condition with AbortController
  */
 
 "use client";
@@ -30,6 +31,7 @@ export interface UseFetchLyricsReturn {
  * Hook to fetch lyrics from LRCLIB API.
  *
  * Features:
+ * - Cancels in-flight requests when track changes (prevents stale data)
  * - Query deduplication (won't re-fetch same track)
  * - Loading and error states
  * - Graceful handling of non-JSON responses
@@ -47,19 +49,25 @@ export function useFetchLyrics(
   const lastQueryRef = useRef<string>("");
 
   useEffect(() => {
+    // No track selected - clear state
+    if (!trackName) {
+      setLyricsData(null);
+      setError(null);
+      setIsLoading(false);
+      lastQueryRef.current = "";
+      return;
+    }
+
+    // Query deduplication - avoid re-fetching same song
+    const query = `${trackName}|${artistName || ""}`;
+    if (query === lastQueryRef.current) {
+      return;
+    }
+
+    // Create abort controller for this request (Issue #50)
+    const abortController = new AbortController();
+
     async function fetchLyrics() {
-      if (!trackName) {
-        setLyricsData(null);
-        setError(null);
-        return;
-      }
-
-      // Query deduplication - avoid re-fetching same song
-      const query = `${trackName}|${artistName || ""}`;
-      if (query === lastQueryRef.current) {
-        return;
-      }
-
       // Clear old data immediately to prevent stale lyrics flash (Issue #50)
       setLyricsData(null);
       setIsLoading(true);
@@ -67,20 +75,36 @@ export function useFetchLyrics(
       lastQueryRef.current = query;
 
       try {
-        const params = new URLSearchParams({ title: trackName });
+        // trackName is guaranteed non-null here (checked at top of effect)
+        const params = new URLSearchParams({ title: trackName as string });
         if (artistName) {
           params.set("artist", artistName);
         }
 
-        const response = await fetch(`/api/lyrics?${params}`);
+        const response = await fetch(`/api/lyrics?${params}`, {
+          signal: abortController.signal,
+        });
+
+        // Request was aborted - don't update state
+        if (abortController.signal.aborted) {
+          return;
+        }
 
         // Handle non-JSON responses gracefully (e.g., 500 HTML error page)
         let data;
         try {
           data = await response.json();
         } catch {
-          setError("Server error - please try again");
-          setLyricsData(null);
+          if (!abortController.signal.aborted) {
+            setError("Server error - please try again");
+            setLyricsData(null);
+            setIsLoading(false);
+          }
+          return;
+        }
+
+        // Final check before setting state
+        if (abortController.signal.aborted) {
           return;
         }
 
@@ -92,15 +116,28 @@ export function useFetchLyrics(
           setError(null);
         }
       } catch (err) {
+        // Ignore abort errors - they're expected when switching tracks
+        if (err instanceof Error && err.name === "AbortError") {
+          return;
+        }
         console.error("Error fetching lyrics:", err);
-        setError("Failed to connect to lyrics service");
-        setLyricsData(null);
+        if (!abortController.signal.aborted) {
+          setError("Failed to connect to lyrics service");
+          setLyricsData(null);
+        }
       } finally {
-        setIsLoading(false);
+        if (!abortController.signal.aborted) {
+          setIsLoading(false);
+        }
       }
     }
 
     fetchLyrics();
+
+    // Cleanup: abort request if track changes before fetch completes
+    return () => {
+      abortController.abort();
+    };
   }, [trackName, artistName]);
 
   return { lyricsData, isLoading, error };
