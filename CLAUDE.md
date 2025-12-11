@@ -203,11 +203,11 @@ The following issues were "fixed" in PR #19 but are **still broken** on https://
 | Feature | Expected | Actual | Root Cause | GitHub Issue |
 |---------|----------|--------|------------|--------------|
 | Logs | Real-time log panel | ✅ FIXED | Invalid anon key | #23 |
-| Lyrics | Display lyrics | ❌ BLOCKED | Genius Cloudflare protection | #22 |
-| Last sync | Shows timestamp | Shows "--" | Code bug: only set on manual refresh | #24 |
-| Waveform | Animated bars | ❓ Needs test | Unknown | #21 |
-| Layout | Panels close | Too much space | CSS: center column 180px | NEW |
-| Song sync | Track updates | ❓ Needs test | Unknown | #20 |
+| Lyrics | Display lyrics | ✅ FIXED | Switched to LRCLIB API | #22 |
+| Last sync | Shows timestamp | ✅ FIXED | Now updates on poll | #24 |
+| Waveform | Animated bars | ✅ FIXED | Simplified for 80px width | #21 |
+| Layout | Panels close | ✅ FIXED | Reduced to 80px | NEW |
+| Song sync | Track updates | ✅ FIXED | Immediate poll on mount | #20 |
 
 ### Root Cause: INVALID ANON KEY (FIXED Dec 2025)
 
@@ -225,7 +225,13 @@ WebSocket connection failed - Realtime blocked
 
 **Remaining issues:**
 - `/api/audio-features` returns 404 - Spotify deprecated Audio Features API Nov 2024. See #18.
-- Genius lyrics scraping blocked by Cloudflare - returns "Just a moment..." challenge page. Need alternative approach (e.g., use Genius API annotations, or different lyrics source).
+
+**Resolved in Dec 2025:**
+- ✅ Anon key was stale - regenerated and updated in Vercel
+- ✅ Genius lyrics blocked by Cloudflare - replaced with LRCLIB (free, no auth)
+- ✅ lastSync only updated on manual refresh - now updates every poll
+- ✅ Waveform too wide for 80px container - simplified layout
+- ✅ Center column 180px too wide - reduced to 80px
 
 ### Files Changed (May Need Re-Investigation)
 
