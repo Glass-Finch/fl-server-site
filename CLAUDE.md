@@ -1,4 +1,4 @@
-# Domain Roulette Control Plane
+# Audio Queendom (Domain Roulette Control Plane)
 
 ## Quick Reference
 
@@ -192,103 +192,65 @@ npm run test:ci    # Single run with coverage
 
 ---
 
-## Current Work: Custom Spotify Player + Synced Lyrics (December 2025)
+## Current Work: Pre-Merge Code Review Fixes (December 2025)
 
-### Status: ✅ Dashboard Working, Next Feature in Progress
+### Status: Implementation Complete, Fixing Issues Before PR
 
-**Production:** https://fl-server-site.vercel.app - All basic features working
+**Production:** https://fl-server-site.vercel.app
+**Branch:** `feature/spotify-player` (ready for fixes, then PR to main)
 
 ### What's Working
 
 | Feature | Status | Notes |
 |---------|--------|-------|
+| Custom Spotify Player | ✅ Implemented | SDK wrapper, controls, playlist |
+| Synced Lyrics | ✅ Implemented | Karaoke-style with auto-scroll |
+| Waveform | ✅ Implemented | Position-aware beat simulation |
 | Logs | ✅ Working | Real-time via Supabase |
-| Lyrics | ✅ Working | LRCLIB API (free, no auth) |
-| Last sync | ✅ Working | Updates every 30s poll |
-| Waveform | ✅ Working | Simulated animation (SIM mode) |
-| Layout | ✅ Working | 80px center column |
+| Layout | ✅ Working | 140px center pipeline |
 
 ### Open GitHub Issues
 
+#### Code Fixes (Sub-issues of #26)
 | # | Priority | Description |
 |---|----------|-------------|
-| **#26** | HIGH | Custom Spotify player with synced lyrics (karaoke-style) |
-| **#27** | HIGH | Lyrics don't sync with currently playing song (blocked by #26) |
+| **#29** | HIGH | Token caching for Spotify API calls |
+| **#30** | HIGH | Position interpolation bug on pause/resume |
+| **#31** | MEDIUM | Waveform animates when playback is paused |
+| **#32** | MEDIUM | Album art shows broken image for empty string |
+| **#33** | MEDIUM | Extract shared useFetchLyrics hook |
+| **#34** | MEDIUM | Add ARIA labels to SpotifyPlayer controls |
+| **#35** | LOW | Standardize animation timing to 2s |
+| **#36** | MEDIUM | Add responsive layout for mobile/tablet |
+
+#### Test Coverage (Sub-issues of #17)
+| # | Description |
+|---|-------------|
+| **#37** | Test: useSpotifyPlayer hook |
+| **#38** | Test: useLyricSync hook |
+| **#39** | Test: useFetchLyrics hook |
+| **#40** | Test: SpotifyPlayer component |
+| **#41** | Test: SyncedLyrics component |
+
+#### Other Open Issues
+| # | Priority | Description |
+|---|----------|-------------|
+| **#42** | LOW | Rebrand: Change site name to Audio Queendom |
+| **#28** | MEDIUM | Fix lyrics API route tests |
+| **#26** | - | Parent: Custom Spotify player (sub-issues above) |
 | **#25** | MEDIUM | Manual domain management with interactive log panel |
 | **#18** | LOW | Audio visualization research (Spotify API deprecated) |
-| **#17** | LOW | Tests should catch dashboard bugs |
+| **#17** | - | Parent: Test coverage (sub-issues above) |
 
-### Next Feature: Custom Spotify Player (#26)
-
-Replace Spotify embed iframe with custom player using Web Playback SDK.
-
-**Why:** The iframe doesn't expose playback state - we can't sync lyrics to what's playing.
-
-**Layout (player top, lyrics bottom):**
-```
-┌─────────────────────────────────────────────┐
-│ SOURCE // AUDIO INPUT                        │
-├─────────────────────────────────────────────┤
-│  [Album Art]  Track Name                    │
-│               Artist • Album                │
-│      ◁◁     ▶ / ❚❚     ▷▷      🔊━━━━━     │
-│   ━━━━━━━━━━━━━━●━━━━━━━━━━━━━━━━━━━━━━━━   │
-├─────────────────────────────────────────────┤
-│ LYRICS: Track Name                  LRCLIB │
-├─────────────────────────────────────────────┤
-│   Previous line (dim)                       │
-│   ▶ Current line (highlighted + glow) ◀    │
-│   Next line (dim)                           │
-└─────────────────────────────────────────────┘
-```
-
-**Key Features:**
-- Spotify Web Playback SDK for controls + position tracking
-- Synced lyrics with auto-scroll and highlighting
-- Position-aware waveform (beat simulation using BPM + position)
-
-**Technical Notes:**
-- User has Spotify Premium ✅
-- LRCLIB returns synced lyrics in LRC format with timestamps
-- `src/lib/lrclib.ts` has `parseSyncedLyrics()` function ready
-- `src/lib/spotify-player.ts` has partial SDK wrapper
-
-**Waveform Audio Reactivity:**
-- Spotify SDK doesn't expose audio stream (DRM protected)
-- Solution: Position-aware beat simulation
-  - Get BPM from third-party API (SoundNet or ReccoBeats)
-  - Get playback position from SDK
-  - Calculate beat phase: `position % (60000 / bpm)`
-  - Pulse waveform on calculated beats
-
-### Key Files
+### New Components Created (#26)
 
 | File | Purpose |
 |------|---------|
-| `src/lib/lrclib.ts` | LRCLIB API client - `searchLyrics()`, `parseSyncedLyrics()` |
-| `src/lib/spotify-player.ts` | Spotify SDK wrapper (needs completion) |
-| `src/app/components/LyricsPanel.tsx` | Current lyrics display (needs sync upgrade) |
-| `src/app/components/WaveformVisualizer.tsx` | Waveform (needs position-aware beats) |
-| `src/hooks/useAudioAnalyser.ts` | `useSimulatedAudio()` hook |
-| `src/app/api/spotify-token/route.ts` | Token endpoint for SDK |
-
-### Environment Variables
-
-**Required for Spotify SDK:**
-```env
-SPOTIFY_CLIENT_ID=...
-SPOTIFY_CLIENT_SECRET=...
-SPOTIFY_REFRESH_TOKEN=...
-```
-
-**Required for Lyrics (LRCLIB - no auth needed):**
-- None! LRCLIB is free with no API key
-
-**Required for Supabase:**
-```env
-NEXT_PUBLIC_SUPABASE_URL=https://qgyxffmvtnjgwdnrpvaz.supabase.co
-NEXT_PUBLIC_SUPABASE_ANON_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
-```
+| `src/hooks/useSpotifyPlayer.ts` | SDK wrapper with position interpolation |
+| `src/hooks/useLyricSync.ts` | Binary search for lyric line matching |
+| `src/hooks/useBeatSync.ts` | Beat phase calculation from position + BPM |
+| `src/app/components/SpotifyPlayer.tsx` | Custom player UI with playlist |
+| `src/app/components/SyncedLyrics.tsx` | Karaoke lyrics with highlighting |
 
 ### Commands
 
@@ -297,14 +259,6 @@ npm run build          # Build and check for errors
 npm run test:ci        # Run tests
 npm run dev            # Local development
 ```
-
-### Recent Commits (Dec 2025)
-
-| Commit | Description |
-|--------|-------------|
-| `2e8eb3e` | Update CLAUDE.md: All dashboard issues resolved |
-| `5d1e112` | Replace Genius with LRCLIB, fix waveform/layout |
-| `a4c2c5e` | Document Genius Cloudflare blocking |
 
 ---
 

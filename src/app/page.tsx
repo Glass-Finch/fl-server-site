@@ -1,5 +1,5 @@
 import { getAllDomains } from "@/lib/supabase";
-import { getAllPlaylistTracks, getPlaylistId } from "@/lib/spotify";
+import { getAllPlaylistTracks } from "@/lib/spotify";
 import Dashboard from "./Dashboard";
 
 export const dynamic = "force-dynamic";
@@ -38,7 +38,6 @@ export default async function Home() {
     <Dashboard
       initialTracks={recentTracks}
       initialDomains={domainData}
-      playlistId={getPlaylistId()}
     />
   );
 }

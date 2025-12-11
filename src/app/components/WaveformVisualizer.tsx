@@ -145,7 +145,7 @@ export default function WaveformVisualizer({
             className={`w-1.5 h-1.5 rounded-full ${
               hasRealAudio ? "bg-[var(--status-live)]" : "bg-[var(--copper-dark)]"
             }`}
-            style={hasRealAudio ? { animation: "status-pulse 1s ease-in-out infinite" } : undefined}
+            style={hasRealAudio ? { animation: "status-pulse 2s ease-in-out infinite" } : undefined}
           />
           <span className="text-[var(--text-muted)] text-xs uppercase tracking-wider">
             {hasRealAudio ? "LIVE" : "SIM"}

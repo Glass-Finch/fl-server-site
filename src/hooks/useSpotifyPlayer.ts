@@ -1,0 +1,358 @@
+/**
+ * useSpotifyPlayer Hook
+ *
+ * React hook wrapping the Spotify Web Playback SDK.
+ * Provides playback state, controls, and position interpolation for smooth lyrics sync.
+ *
+ * Issue #26.1: Spotify Player Hook + Component
+ */
+
+"use client";
+
+import { useEffect, useState, useRef, useCallback } from "react";
+import {
+  initSpotifyPlayer,
+  isSpotifySDKSupported,
+  type SpotifyPlayerState,
+  type SpotifyPlayerController,
+} from "@/lib/spotify-player";
+
+export interface PlaybackState {
+  isReady: boolean;
+  isPlaying: boolean;
+  isConnecting: boolean;
+  position: number; // Interpolated position in ms
+  duration: number;
+  volume: number;
+  currentTrack: {
+    id: string;
+    name: string;
+    artists: string;
+    albumName: string;
+    albumArt: string;
+  } | null;
+  deviceId: string | null;
+  error: string | null;
+}
+
+export interface PlayerControls {
+  togglePlay: () => Promise<void>;
+  seek: (positionMs: number) => Promise<void>;
+  setVolume: (volume: number) => Promise<void>;
+  skipNext: () => Promise<void>;
+  skipPrevious: () => Promise<void>;
+  transferPlayback: () => Promise<void>;
+  playTrack: (trackId: string) => Promise<void>;
+}
+
+const DEFAULT_STATE: PlaybackState = {
+  isReady: false,
+  isPlaying: false,
+  isConnecting: true,
+  position: 0,
+  duration: 0,
+  volume: 0.5,
+  currentTrack: null,
+  deviceId: null,
+  error: null,
+};
+
+// Token cache to reduce API calls (Issue #29)
+const tokenCache = {
+  token: null as string | null,
+  expiresAt: 0,
+};
+
+/**
+ * Get cached token or fetch fresh one.
+ * Tokens cached for 50 minutes (valid for 1 hour, 10 min buffer).
+ */
+async function getToken(): Promise<string> {
+  if (tokenCache.token && Date.now() < tokenCache.expiresAt) {
+    return tokenCache.token;
+  }
+
+  const res = await fetch("/api/spotify-token");
+  if (!res.ok) {
+    throw new Error(`Token fetch failed: ${res.status}`);
+  }
+
+  const { access_token } = await res.json();
+  tokenCache.token = access_token;
+  tokenCache.expiresAt = Date.now() + 50 * 60 * 1000; // 50 minutes
+  return access_token;
+}
+
+/**
+ * Hook to manage Spotify Web Playback SDK connection and state.
+ *
+ * Features:
+ * - Auto-connects on mount
+ * - Interpolates position for smooth 60fps lyrics sync
+ * - Provides play/pause/seek/skip controls
+ * - Handles error states gracefully
+ */
+export function useSpotifyPlayer(): {
+  state: PlaybackState;
+  controls: PlayerControls;
+} {
+  const [state, setState] = useState<PlaybackState>(DEFAULT_STATE);
+  const controllerRef = useRef<SpotifyPlayerController | null>(null);
+
+  // Position interpolation refs
+  const lastKnownRef = useRef({ position: 0, timestamp: Date.now() });
+  const animationRef = useRef<number | null>(null);
+
+  // Update state with SDK callback
+  const handleStateChange = useCallback((sdkState: SpotifyPlayerState) => {
+    // Update last known position when SDK reports
+    lastKnownRef.current = {
+      position: sdkState.position,
+      timestamp: Date.now(),
+    };
+
+    setState((prev) => ({
+      ...prev,
+      isReady: sdkState.isReady,
+      isPlaying: sdkState.isPlaying,
+      isConnecting: false,
+      duration: sdkState.duration,
+      currentTrack: sdkState.currentTrack
+        ? {
+            id: sdkState.currentTrack.id,
+            name: sdkState.currentTrack.name,
+            artists: sdkState.currentTrack.artist,
+            albumName: "", // SDK doesn't expose album name in state
+            albumArt: sdkState.currentTrack.albumArt,
+          }
+        : null,
+      deviceId: sdkState.deviceId,
+      error: sdkState.error,
+    }));
+  }, []);
+
+  // Handle SDK errors
+  const handleError = useCallback((error: Error) => {
+    console.error("Spotify player error:", error.message);
+    setState((prev) => ({
+      ...prev,
+      isConnecting: false,
+      error: error.message,
+    }));
+  }, []);
+
+  // Position interpolation for smooth lyrics sync
+  // Issue #30: Only run RAF loop when playing to prevent position jumps on resume
+  useEffect(() => {
+    // Don't start interpolation loop when paused - position stays frozen
+    if (!state.isPlaying) {
+      return;
+    }
+
+    const interpolate = () => {
+      const elapsed = Date.now() - lastKnownRef.current.timestamp;
+      const interpolatedPosition = Math.min(
+        lastKnownRef.current.position + elapsed,
+        state.duration
+      );
+
+      setState((prev) => ({
+        ...prev,
+        position: interpolatedPosition,
+      }));
+
+      animationRef.current = requestAnimationFrame(interpolate);
+    };
+
+    animationRef.current = requestAnimationFrame(interpolate);
+
+    return () => {
+      if (animationRef.current) {
+        cancelAnimationFrame(animationRef.current);
+      }
+    };
+  }, [state.isPlaying, state.duration]);
+
+  // Initialize SDK on mount
+  useEffect(() => {
+    if (!isSpotifySDKSupported()) {
+      setState((prev) => ({
+        ...prev,
+        isConnecting: false,
+        error: "Spotify SDK not supported in this browser",
+      }));
+      return;
+    }
+
+    let mounted = true;
+
+    async function init() {
+      try {
+        const controller = await initSpotifyPlayer(
+          handleStateChange,
+          handleError
+        );
+
+        if (!mounted || !controller) {
+          return;
+        }
+
+        controllerRef.current = controller;
+
+        // Connect to Spotify
+        const success = await controller.connect();
+        if (!success) {
+          setState((prev) => ({
+            ...prev,
+            isConnecting: false,
+            error: "Failed to connect to Spotify",
+          }));
+        }
+      } catch (err) {
+        if (mounted) {
+          setState((prev) => ({
+            ...prev,
+            isConnecting: false,
+            error: err instanceof Error ? err.message : "Connection failed",
+          }));
+        }
+      }
+    }
+
+    init();
+
+    return () => {
+      mounted = false;
+      controllerRef.current?.disconnect();
+    };
+  }, [handleStateChange, handleError]);
+
+  // Player controls
+  const controls: PlayerControls = {
+    togglePlay: async () => {
+      if (!controllerRef.current) return;
+      await controllerRef.current.togglePlay();
+    },
+
+    seek: async (positionMs: number) => {
+      if (!state.deviceId) return;
+
+      // Update local state immediately for responsive UI
+      lastKnownRef.current = {
+        position: positionMs,
+        timestamp: Date.now(),
+      };
+      setState((prev) => ({ ...prev, position: positionMs }));
+
+      // Use Spotify Web API to seek (SDK doesn't have seek method exposed)
+      try {
+        const access_token = await getToken();
+
+        await fetch(
+          `https://api.spotify.com/v1/me/player/seek?position_ms=${Math.floor(positionMs)}`,
+          {
+            method: "PUT",
+            headers: { Authorization: `Bearer ${access_token}` },
+          }
+        );
+      } catch (err) {
+        console.error("Seek failed:", err);
+      }
+    },
+
+    setVolume: async (volume: number) => {
+      if (!state.deviceId) return;
+
+      setState((prev) => ({ ...prev, volume }));
+
+      try {
+        const access_token = await getToken();
+
+        await fetch(
+          `https://api.spotify.com/v1/me/player/volume?volume_percent=${Math.floor(volume * 100)}`,
+          {
+            method: "PUT",
+            headers: { Authorization: `Bearer ${access_token}` },
+          }
+        );
+      } catch (err) {
+        console.error("Volume change failed:", err);
+      }
+    },
+
+    skipNext: async () => {
+      if (!state.deviceId) return;
+
+      try {
+        const access_token = await getToken();
+
+        await fetch("https://api.spotify.com/v1/me/player/next", {
+          method: "POST",
+          headers: { Authorization: `Bearer ${access_token}` },
+        });
+      } catch (err) {
+        console.error("Skip next failed:", err);
+      }
+    },
+
+    skipPrevious: async () => {
+      if (!state.deviceId) return;
+
+      try {
+        const access_token = await getToken();
+
+        await fetch("https://api.spotify.com/v1/me/player/previous", {
+          method: "POST",
+          headers: { Authorization: `Bearer ${access_token}` },
+        });
+      } catch (err) {
+        console.error("Skip previous failed:", err);
+      }
+    },
+
+    transferPlayback: async () => {
+      if (!state.deviceId) return;
+
+      try {
+        const access_token = await getToken();
+
+        await fetch("https://api.spotify.com/v1/me/player", {
+          method: "PUT",
+          headers: {
+            Authorization: `Bearer ${access_token}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            device_ids: [state.deviceId],
+            play: true,
+          }),
+        });
+      } catch (err) {
+        console.error("Transfer playback failed:", err);
+      }
+    },
+
+    playTrack: async (trackId: string) => {
+      if (!state.deviceId) return;
+
+      try {
+        const access_token = await getToken();
+
+        await fetch(`https://api.spotify.com/v1/me/player/play?device_id=${state.deviceId}`, {
+          method: "PUT",
+          headers: {
+            Authorization: `Bearer ${access_token}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            uris: [`spotify:track:${trackId}`],
+          }),
+        });
+      } catch (err) {
+        console.error("Play track failed:", err);
+      }
+    },
+  };
+
+  return { state, controls };
+}
