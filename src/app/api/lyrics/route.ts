@@ -3,11 +3,12 @@
  *
  * GET /api/lyrics?title=<song>&artist=<artist>
  *
- * Searches Genius for song lyrics and returns them along with metadata.
+ * Searches LRCLIB for song lyrics and returns them.
+ * LRCLIB is free, no API key needed, no rate limits.
  */
 
 import { NextRequest, NextResponse } from "next/server";
-import { getLyrics } from "@/lib/genius";
+import { searchLyrics } from "@/lib/lrclib";
 
 // Cache lyrics for 1 hour
 const CACHE_DURATION = 60 * 60;
@@ -25,7 +26,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   }
 
   try {
-    const result = await getLyrics(title, artist || undefined);
+    const result = await searchLyrics(title, artist || undefined);
 
     if (!result) {
       return NextResponse.json(
@@ -38,11 +39,22 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       );
     }
 
-    return NextResponse.json(result, {
-      headers: {
-        "Cache-Control": `public, s-maxage=${CACHE_DURATION}, stale-while-revalidate`,
+    // Return in a format compatible with LyricsPanel
+    return NextResponse.json(
+      {
+        trackName: result.trackName,
+        artistName: result.artistName,
+        albumName: result.albumName,
+        lyrics: result.lyrics,
+        syncedLyrics: result.syncedLyrics,
+        instrumental: result.instrumental,
       },
-    });
+      {
+        headers: {
+          "Cache-Control": `public, s-maxage=${CACHE_DURATION}, stale-while-revalidate`,
+        },
+      }
+    );
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     console.error("Lyrics API error:", message);

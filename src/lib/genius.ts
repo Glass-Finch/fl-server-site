@@ -115,7 +115,89 @@ function getAccessToken(): string {
 }
 
 /**
+ * Normalize string for comparison - lowercase, remove special chars
+ */
+function normalizeForComparison(str: string): string {
+  return str
+    .toLowerCase()
+    .replace(/[^\w\s]/g, "") // Remove special chars
+    .replace(/\s+/g, " ")     // Normalize whitespace
+    .trim();
+}
+
+/**
+ * Check if two strings are similar (one contains the other or vice versa)
+ */
+function stringsMatch(a: string, b: string): boolean {
+  const normA = normalizeForComparison(a);
+  const normB = normalizeForComparison(b);
+
+  // Exact match
+  if (normA === normB) return true;
+
+  // One contains the other
+  if (normA.includes(normB) || normB.includes(normA)) return true;
+
+  // Check if any word from a is in b (for artist matching)
+  const wordsA = normA.split(" ").filter(w => w.length > 2);
+  const wordsB = normB.split(" ").filter(w => w.length > 2);
+
+  for (const word of wordsA) {
+    if (wordsB.some(w => w.includes(word) || word.includes(w))) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+/**
+ * Score a search result based on how well it matches the query
+ */
+function scoreResult(
+  result: GeniusSearchHit["result"],
+  title: string,
+  artist?: string
+): number {
+  let score = 0;
+  const resultTitle = normalizeForComparison(result.title);
+  const resultArtist = normalizeForComparison(result.primary_artist.name);
+  const searchTitle = normalizeForComparison(title);
+
+  // Title matching (0-50 points)
+  if (resultTitle === searchTitle) {
+    score += 50;
+  } else if (resultTitle.includes(searchTitle) || searchTitle.includes(resultTitle)) {
+    score += 30;
+  } else if (stringsMatch(result.title, title)) {
+    score += 15;
+  }
+
+  // Artist matching (0-50 points) - CRITICAL for correct results
+  if (artist) {
+    const searchArtist = normalizeForComparison(artist);
+
+    if (resultArtist === searchArtist) {
+      score += 50;
+    } else if (resultArtist.includes(searchArtist) || searchArtist.includes(resultArtist)) {
+      score += 40;
+    } else if (stringsMatch(result.primary_artist.name, artist)) {
+      score += 25;
+    }
+    // If artist provided but no match at all, penalize heavily
+    if (!stringsMatch(result.primary_artist.name, artist)) {
+      score -= 30;
+    }
+  }
+
+  return score;
+}
+
+/**
  * Search for a song on Genius
+ *
+ * Improved matching: scores all results and picks the best match
+ * based on both title AND artist similarity.
  */
 export async function searchSong(
   title: string,
@@ -156,19 +238,36 @@ export async function searchSong(
       return null;
     }
 
-    // Get the first (best) result
-    const hit = hits[0].result;
+    // Score all results and find best match
+    let bestHit = hits[0].result;
+    let bestScore = scoreResult(bestHit, title, artist);
+
+    for (let i = 1; i < Math.min(hits.length, 10); i++) {
+      const hit = hits[i].result;
+      const score = scoreResult(hit, title, artist);
+
+      if (score > bestScore) {
+        bestScore = score;
+        bestHit = hit;
+      }
+    }
+
+    // If best score is negative, the match is too poor - return null
+    if (bestScore < 0) {
+      console.log(`No good match for "${title}" by "${artist}" (best score: ${bestScore})`);
+      return null;
+    }
 
     return {
-      id: hit.id,
-      title: hit.title,
-      artist: hit.primary_artist.name,
-      artistImageUrl: hit.primary_artist.image_url,
-      url: hit.url,
+      id: bestHit.id,
+      title: bestHit.title,
+      artist: bestHit.primary_artist.name,
+      artistImageUrl: bestHit.primary_artist.image_url,
+      url: bestHit.url,
       albumName: null, // Not in search results
       albumArtUrl: null,
       releaseDate: null,
-      songArtUrl: hit.song_art_image_url,
+      songArtUrl: bestHit.song_art_image_url,
       description: null,
     };
   } catch (error) {

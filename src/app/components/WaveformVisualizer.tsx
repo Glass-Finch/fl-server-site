@@ -137,10 +137,10 @@ export default function WaveformVisualizer({
 
   // Horizontal orientation (default)
   return (
-    <div className="relative py-4">
+    <div className="relative py-2 h-full flex flex-col justify-center">
       {/* Audio indicator */}
       {showAudioIndicator && (
-        <div className="absolute -top-1 left-1/2 -translate-x-1/2 flex items-center gap-1 text-xs">
+        <div className="absolute -top-1 left-1/2 -translate-x-1/2 flex items-center gap-1 text-xs z-10">
           <span
             className={`w-1.5 h-1.5 rounded-full ${
               hasRealAudio ? "bg-[var(--status-live)]" : "bg-[var(--copper-dark)]"
@@ -153,50 +153,31 @@ export default function WaveformVisualizer({
         </div>
       )}
 
-      {/* Copper connector lines */}
-      <div className="absolute left-0 top-1/2 w-8 h-[2px] bg-gradient-to-r from-[var(--copper)] to-transparent" />
-      <div className="absolute right-0 top-1/2 w-8 h-[2px] bg-gradient-to-l from-[var(--copper)] to-transparent" />
-
-      {/* Decorative copper circles */}
-      <div className="absolute -left-2 top-1/2 -translate-y-1/2 w-4 h-4 rounded-full border-2 border-[var(--copper)] bg-[var(--bg-primary)]">
-        <div className="absolute inset-1 rounded-full bg-[var(--copper-dark)]" />
-      </div>
-      <div className="absolute -right-2 top-1/2 -translate-y-1/2 w-4 h-4 rounded-full border-2 border-[var(--copper)] bg-[var(--bg-primary)]">
-        <div className="absolute inset-1 rounded-full bg-[var(--copper-dark)]" />
-      </div>
-
-      {/* Waveform container */}
+      {/* Waveform container - simplified for narrow widths */}
       <div
-        className="flex items-center justify-center gap-[2px] h-16 mx-8 px-4 rounded"
+        className="flex items-center justify-center gap-[1px] h-32 w-full"
         style={{
-          background: "linear-gradient(180deg, transparent 0%, rgba(184, 115, 51, 0.05) 50%, transparent 100%)",
+          background: "linear-gradient(180deg, transparent 0%, rgba(184, 115, 51, 0.08) 50%, transparent 100%)",
         }}
       >
         {bars.map((height, i) => (
           <div
             key={i}
-            className="w-[3px] rounded-full transition-all duration-75"
+            className="w-[2px] rounded-full transition-all duration-75"
             style={{
               height: `${height * 100}%`,
-              backgroundColor: `rgba(184, 115, 51, ${0.35 + height * 0.65})`,
-              // Enhanced glow at different thresholds (#16)
-              boxShadow: height > 0.8
-                ? "0 0 8px var(--copper), 0 0 16px var(--copper-glow)"
-                : height > 0.6
-                  ? "0 0 4px var(--copper-glow)"
-                  : "none",
+              backgroundColor: `rgba(184, 115, 51, ${0.4 + height * 0.6})`,
+              boxShadow: height > 0.7
+                ? "0 0 6px var(--copper-glow)"
+                : "none",
             }}
           />
         ))}
       </div>
 
-      {/* Center line */}
-      <div
-        className="absolute left-12 right-12 top-1/2 h-[1px] -z-10"
-        style={{
-          background: "linear-gradient(90deg, var(--copper-border), var(--copper-glow), var(--copper-border))",
-        }}
-      />
+      {/* Copper connection dots at top and bottom */}
+      <div className="absolute top-0 left-1/2 -translate-x-1/2 w-2 h-2 rounded-full bg-[var(--copper-dark)] border border-[var(--copper)]" />
+      <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-2 h-2 rounded-full bg-[var(--copper-dark)] border border-[var(--copper)]" />
     </div>
   );
 }

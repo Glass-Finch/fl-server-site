@@ -3,20 +3,12 @@
 import { useEffect, useState } from "react";
 
 interface LyricsData {
-  song: {
-    id: number;
-    title: string;
-    artist: string;
-    artistImageUrl: string;
-    url: string;
-    albumName: string | null;
-    albumArtUrl: string | null;
-    releaseDate: string | null;
-    songArtUrl: string;
-    description: string | null;
-  };
+  trackName: string;
+  artistName: string;
+  albumName: string | null;
   lyrics: string | null;
-  lyricsUrl: string;
+  syncedLyrics: string | null;
+  instrumental: boolean;
 }
 
 interface LyricsPanelProps {
@@ -128,22 +120,15 @@ export default function LyricsPanel({
           <span className="text-xs font-mono uppercase tracking-wider text-[var(--text-muted)] flex-shrink-0">
             LYRICS:
           </span>
-          {lyricsData?.song && (
+          {lyricsData?.trackName && (
             <span className="text-xs text-[var(--copper)] truncate">
-              {lyricsData.song.title}
+              {lyricsData.trackName}
             </span>
           )}
         </div>
-        {lyricsData?.lyricsUrl && (
-          <a
-            href={lyricsData.lyricsUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-xs text-[var(--text-muted)] hover:text-[var(--copper)] transition-colors flex-shrink-0 ml-2"
-          >
-            Genius
-          </a>
-        )}
+        <span className="text-xs text-[var(--text-muted)] opacity-50 flex-shrink-0 ml-2">
+          LRCLIB
+        </span>
       </div>
 
       {/* Content */}
@@ -168,33 +153,30 @@ export default function LyricsPanel({
               {trackName} {artistName && `by ${artistName}`}
             </p>
           </div>
+        ) : lyricsData?.instrumental ? (
+          <div className="text-center py-8">
+            <p className="text-[var(--copper)] text-sm">
+              ♪ Instrumental Track ♪
+            </p>
+            <p className="text-xs text-[var(--text-muted)] mt-2">
+              {lyricsData.trackName} by {lyricsData.artistName}
+            </p>
+          </div>
         ) : lyricsData?.lyrics ? (
           <div className="lyrics-text">
             {/* Song metadata */}
-            <div className="flex items-start gap-3 mb-4 pb-3 border-b border-[var(--copper-border)]">
-              {lyricsData.song.songArtUrl && (
-                <img
-                  src={lyricsData.song.songArtUrl}
-                  alt={lyricsData.song.title}
-                  className="w-12 h-12 rounded object-cover flex-shrink-0"
-                  style={{
-                    boxShadow: "0 2px 8px rgba(0, 0, 0, 0.4)",
-                  }}
-                />
-              )}
-              <div className="min-w-0">
-                <h3 className="text-sm font-medium text-[var(--text-primary)] truncate">
-                  {lyricsData.song.title}
-                </h3>
-                <p className="text-xs text-[var(--copper)] truncate">
-                  {lyricsData.song.artist}
+            <div className="mb-4 pb-3 border-b border-[var(--copper-border)]">
+              <h3 className="text-sm font-medium text-[var(--text-primary)] truncate">
+                {lyricsData.trackName}
+              </h3>
+              <p className="text-xs text-[var(--copper)] truncate">
+                {lyricsData.artistName}
+              </p>
+              {lyricsData.albumName && (
+                <p className="text-xs text-[var(--text-muted)] truncate mt-0.5">
+                  {lyricsData.albumName}
                 </p>
-                {lyricsData.song.albumName && (
-                  <p className="text-xs text-[var(--text-muted)] truncate mt-0.5">
-                    {lyricsData.song.albumName}
-                  </p>
-                )}
-              </div>
+              )}
             </div>
 
             {/* Lyrics */}
@@ -207,16 +189,9 @@ export default function LyricsPanel({
             <p className="text-[var(--text-muted)] text-sm italic">
               No lyrics available
             </p>
-            {lyricsData?.lyricsUrl && (
-              <a
-                href={lyricsData.lyricsUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-xs text-[var(--copper)] hover:underline mt-2 inline-block"
-              >
-                View on Genius
-              </a>
-            )}
+            <p className="text-xs text-[var(--copper-dark)] mt-2">
+              {trackName} {artistName && `by ${artistName}`}
+            </p>
           </div>
         )}
       </div>

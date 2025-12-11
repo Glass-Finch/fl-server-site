@@ -74,7 +74,7 @@ export default function Dashboard({ initialTracks, initialDomains, playlistId }:
     audioFeatures.tempo,
     audioFeatures.energy,
     true, // isPlaying - always true for ambient animation
-    48    // barCount
+    24    // barCount - reduced for narrow center column
   );
 
   // Fetch audio features when track changes (Issue #14)
@@ -123,11 +123,16 @@ export default function Dashboard({ initialTracks, initialDomains, playlistId }:
           if (data.domains) {
             setDomains(data.domains);
           }
+          // Update last sync time on each successful poll
+          setLastSync(new Date());
         }
       } catch (err) {
         console.error("Failed to poll tracks:", err);
       }
     };
+
+    // Initial poll on mount
+    pollTracks();
 
     // Poll every 30 seconds
     const pollInterval = setInterval(pollTracks, 30000);
@@ -247,13 +252,13 @@ export default function Dashboard({ initialTracks, initialDomains, playlistId }:
         </div>
 
         {/* Center Waveform Bridge - Horizontal Audio Pipeline */}
-        <div className="w-[180px] flex-shrink-0 flex flex-col items-center justify-center relative bg-[var(--bg-primary)]">
+        <div className="w-[80px] flex-shrink-0 flex flex-col items-center justify-center relative bg-[var(--bg-primary)]">
           {/* Horizontal waveform - flows left to right like audio signal */}
           {/* Issue #6: Uses simulated audio driven by track's tempo/energy */}
           <div className="w-full px-2">
             <WaveformVisualizer
               isActive={true}
-              barCount={48}
+              barCount={24}
               orientation="horizontal"
               frequencyData={frequencyData}
               showAudioIndicator={true}
