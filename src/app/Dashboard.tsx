@@ -4,7 +4,6 @@ import { useState, useEffect } from "react";
 import WaveformVisualizer from "./components/WaveformVisualizer";
 import LogPanel from "./components/LogPanel";
 import DomainTable from "./components/DomainTable";
-import { Lyrics } from "./components/Lyrics";
 import SpotifyPlayer from "./components/SpotifyPlayer";
 import { useSimulatedAudio } from "../hooks/useAudioAnalyser";
 import { useSpotifyPlayer } from "../hooks/useSpotifyPlayer";
@@ -61,10 +60,8 @@ export default function Dashboard({ initialTracks, initialDomains }: Props) {
   // Spotify Web Playback SDK integration (Issue #26)
   const { state: playerState, controls: playerControls } = useSpotifyPlayer();
 
-  // Current track for lyrics - from Spotify SDK when playing, or from polling
-  const [currentTrack, setCurrentTrack] = useState<Track | null>(
-    initialTracks.length > 0 ? initialTracks[0] : null
-  );
+  // Current track for lyrics - only set when actually playing
+  const [currentTrack, setCurrentTrack] = useState<Track | null>(null);
 
   // Audio features for waveform animation (Issue #6, #14)
   const [audioFeatures, setAudioFeatures] = useState<AudioFeatures>({
@@ -227,15 +224,9 @@ export default function Dashboard({ initialTracks, initialDomains }: Props) {
             />
           </div>
 
-          {/* Section 2: Lyrics */}
-          {/* Issue #50, #51, #52: New Lyrics component with proper state management */}
-          <div className="flex-1 min-h-0 border-b border-[var(--copper-border)]">
-            <Lyrics
-              trackId={currentTrack?.trackId || null}
-              trackName={currentTrack?.name || null}
-              artistName={currentTrack?.artists || null}
-              position={playerState.position}
-            />
+          {/* Section 2: Lyrics placeholder */}
+          <div className="flex-1 min-h-0 border-b border-[var(--copper-border)] flex items-center justify-center">
+            <span className="text-[var(--text-muted)] text-sm">placeholder</span>
           </div>
 
           {/* Section 3: Status */}
