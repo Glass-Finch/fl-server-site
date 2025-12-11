@@ -192,118 +192,87 @@ npm run test:ci    # Single run with coverage
 
 ---
 
-## Dashboard Enhancement Plan (Current Work)
+## Dashboard Enhancement - BROKEN (December 2025)
 
-### Overview
+### ⚠️ CRITICAL: Features Not Working in Production
 
-Enhance the AUDIOSCAPER_SYSTEMS dashboard with:
-1. **Waveform connecting panels** - Horizontal bridge with audio-reactive animation
-2. **Lyrics display** - Genius API integration below Spotify player
-3. **Real-time logs** - Supabase `sync_logs` table with live updates
-4. **Custom typography** - Inter + JetBrains Mono fonts
-5. **Spotify OAuth** (optional) - For real audio visualization (Premium required)
+**Status: Code was committed but features are NOT functional on production site.**
 
-### New Environment Variables
+The following issues were "fixed" in PR #19 but are **still broken** on https://fl-server-site.vercel.app:
 
+| Feature | Expected | Actual | GitHub Issue |
+|---------|----------|--------|--------------|
+| Song sync | Track updates when playlist changes | Not syncing | #20 |
+| Waveform | Animated horizontal bars | No animation showing | #21 |
+| Lyrics | Display lyrics for current track | Not showing | #22 |
+| Logs | Real-time log panel | Empty/not working | #23 |
+| Last sync | Shows last sync timestamp | Not showing | #24 |
+
+### Root Cause Analysis Needed
+
+The code changes passed build and tests but something is broken in production. Possible causes:
+
+1. **Environment variables** - Missing or incorrect in Vercel
+2. **Supabase RLS** - Policies may not be applied correctly
+3. **API endpoints** - May be returning errors silently
+4. **Client-side code** - React hooks may not be firing
+5. **Build artifacts** - Vercel may have cached old code
+
+### Files Changed (May Need Re-Investigation)
+
+| File | Purpose | Status |
+|------|---------|--------|
+| `src/app/Dashboard.tsx` | Main dashboard with polling | ❓ VERIFY |
+| `src/app/components/WaveformVisualizer.tsx` | Waveform animation | ❓ VERIFY |
+| `src/app/components/LyricsPanel.tsx` | Lyrics display | ❓ VERIFY |
+| `src/app/components/LogPanel.tsx` | Log panel with Realtime | ❓ VERIFY |
+| `src/hooks/useAudioAnalyser.ts` | Audio simulation hooks | ❓ VERIFY |
+| `src/lib/supabase-client.ts` | Client-side Supabase | ❓ VERIFY |
+| `src/app/api/lyrics/route.ts` | Lyrics API | ❓ VERIFY |
+| `src/app/api/audio-features/route.ts` | Audio features API | ❓ VERIFY |
+| `supabase/migrations/20251210000003_add_sync_logs_rls.sql` | RLS policies | ❓ VERIFY |
+
+### Environment Variables Required
+
+**Genius API:**
 ```env
 GENIUS_CLIENT_ID=...
 GENIUS_CLIENT_SECRET=...
 GENIUS_ACCESS_TOKEN=...
 ```
 
-### New Files to Create
-
-| File | Purpose |
-|------|---------|
-| `src/lib/genius.ts` | Genius API client for lyrics |
-| `src/app/components/LyricsPanel.tsx` | Lyrics display component |
-| `src/app/api/lyrics/route.ts` | Genius lyrics proxy API |
-| `supabase/migrations/*_create_sync_logs.sql` | Logs table migration |
-
-### Files to Modify
-
-| File | Changes |
-|------|---------|
-| `src/app/globals.css` | Custom fonts, enhanced animations |
-| `src/app/layout.tsx` | Font imports (Inter, JetBrains Mono) |
-| `src/app/Dashboard.tsx` | Add lyrics panel, refine layout |
-| `src/app/components/WaveformVisualizer.tsx` | Sophisticated audio-reactive animation |
-| `src/app/components/LogPanel.tsx` | Real-time Supabase subscription |
-| `src/lib/supabase.ts` | Add log functions (insertLog, getRecentLogs) |
-| `src/app/api/sync/route.ts` | Write to sync_logs table |
-
-### Database Changes
-
-New table `sync_logs`:
-```sql
-CREATE TABLE sync_logs (
-  id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
-  timestamp TIMESTAMPTZ DEFAULT NOW(),
-  level TEXT NOT NULL CHECK (level IN ('info', 'warn', 'error', 'success')),
-  message TEXT NOT NULL,
-  metadata JSONB DEFAULT '{}'::jsonb
-);
+**Public Supabase (for client-side Realtime):**
+```env
+NEXT_PUBLIC_SUPABASE_URL=https://qgyxffmvtnjgwdnrpvaz.supabase.co
+NEXT_PUBLIC_SUPABASE_ANON_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
 ```
 
-### Execution Order
+### Typography Changes (May Be Working)
 
-1. Add custom fonts (Inter + JetBrains Mono) to layout.tsx
-2. Update globals.css with font variables and enhanced animations
-3. Create Supabase migration for sync_logs table
-4. Add log functions to supabase.ts
-5. Update sync route to write logs
-6. Update LogPanel with real-time Supabase subscription
-7. Refactor WaveformVisualizer for sophisticated animation
-8. Create Genius API client and lyrics route
-9. Create LyricsPanel component
-10. Update Dashboard layout with lyrics panel
+- Font changed from Inter to IBM Plex Sans
+- Minimum font size increased to 12px (`text-xs`)
 
-### Audio Visualization Strategy
+### Commits in PR #19 (All Need Verification)
 
-**Hybrid approach:**
-- Default: Sophisticated algorithmic animation (bass/mid/treble simulation with Perlin-like noise)
-- Optional: Spotify OAuth + Web Playback SDK for real audio data (Premium required)
+| Commit | Issue | Description |
+|--------|-------|-------------|
+| `fd873dc` | #9 | RLS policies for sync_logs |
+| `65d61fc` | #5 | Nested div parsing in lyrics |
+| `d74005e` | #4 | Track polling + trackId |
+| `c26a71a` | #7, #15, #16 | Horizontal waveform |
+| `0458c6c` | #6, #11, #12, #14 | Audio-reactive SDK |
+| `a667316` | #8 | Font sizes |
+| `9c57e22` | #10 | IBM Plex Sans |
 
-The sophisticated fallback uses multiple sine waves at different frequencies to simulate audio-reactive behavior without requiring user authentication.
+### Debugging Steps
 
-### Current Progress (Todo List)
-
-| # | Task | Status |
-|---|------|--------|
-| 1 | Add custom fonts (Inter + JetBrains Mono) | ✅ DONE |
-| 2 | Update globals.css with enhanced animations | ✅ DONE |
-| 3 | Create Supabase migration for sync_logs | ✅ DONE |
-| 4 | Add log functions to supabase.ts | ✅ DONE |
-| 5 | Update sync route to write logs | ✅ DONE |
-| 6 | Update LogPanel with real-time subscription | ✅ DONE |
-| 7 | Create Genius API client and lyrics route | ✅ DONE |
-| 8 | Create LyricsPanel component | ✅ DONE |
-| 9 | Update Dashboard layout with lyrics panel | ✅ DONE |
-| 10 | Deploy secrets to Vercel/GitHub | ✅ DONE |
-
-### Completed Changes (Dashboard Enhancement - December 2025)
-
-1. **layout.tsx** - Added Inter and JetBrains Mono fonts via next/font/google
-2. **globals.css** - Added font variables, enhanced animations, fade-in for logs
-3. **supabase/migrations/20251210000001_add_sync_logs.sql** - Created sync_logs table with Realtime enabled
-4. **src/lib/supabase.ts** - Added `insertLog()`, `getRecentLogs()`, `createLogsChannel()` functions
-5. **src/lib/supabase-client.ts** - NEW: Client-side Supabase client for browser Realtime subscriptions
-6. **src/app/api/sync/route.ts** - Comprehensive logging throughout sync process
-7. **src/app/components/LogPanel.tsx** - Refactored to use Supabase Realtime (live log streaming)
-8. **src/lib/genius.ts** - NEW: Genius API client with search and lyrics scraping
-9. **src/app/api/lyrics/route.ts** - NEW: Lyrics API endpoint
-10. **src/app/components/LyricsPanel.tsx** - NEW: Lyrics display component with song metadata
-11. **src/app/Dashboard.tsx** - Updated with LyricsPanel below Spotify embed
-
-### Environment Variables Added
-
-**Genius API:**
-- `GENIUS_CLIENT_ID` = szl7T1wvHLWnGWz6qVA7ApoQlxHbim36aVvExs6L2PJJ-2c4A6CMA3jMsGmSSPXV
-- `GENIUS_CLIENT_SECRET` = qq9ubaEO6PvEFz2YczcAToD_Pb4grzJLBWl18Vsmbcksv9npKD-XpMwPQuvFAZGYXYV6rD9j90Y83WVRCzD3zA
-- `GENIUS_ACCESS_TOKEN` = Hj9SjcHjiZ7IIfrNv5dKVq0s8_nLKoMe44A3jNzYMVZchRm4acqQJLlBM7WNvLOu
-
-**Public Supabase (for client-side Realtime):**
-- `NEXT_PUBLIC_SUPABASE_URL` = https://qgyxffmvtnjgwdnrpvaz.supabase.co
-- `NEXT_PUBLIC_SUPABASE_ANON_KEY` = eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
-
-All secrets deployed to both Vercel (production) and GitHub (CI)
+1. **Check browser console** for JavaScript errors
+2. **Check Network tab** for failed API calls
+3. **Verify Vercel env vars** are set correctly
+4. **Test API endpoints** directly:
+   ```bash
+   curl https://fl-server-site.vercel.app/api/status
+   curl https://fl-server-site.vercel.app/api/lyrics?title=Test&artist=Test
+   curl https://fl-server-site.vercel.app/api/audio-features?trackId=xxx
+   ```
+5. **Check Supabase** for RLS policy status and sync_logs table data
