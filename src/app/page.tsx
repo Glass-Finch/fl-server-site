@@ -6,11 +6,19 @@ export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
 export default async function Home() {
-  // Fetch data server-side
-  const [tracks, domains] = await Promise.all([
-    getAllPlaylistTracks(),
-    getAllDomains(),
-  ]);
+  // Fetch data server-side with error handling for rate limits
+  let tracks: Awaited<ReturnType<typeof getAllPlaylistTracks>> = [];
+  let domains: Awaited<ReturnType<typeof getAllDomains>> = [];
+
+  try {
+    [tracks, domains] = await Promise.all([
+      getAllPlaylistTracks(),
+      getAllDomains(),
+    ]);
+  } catch (error) {
+    // Log error but don't crash - show empty data instead
+    console.error("Failed to fetch initial data:", error);
+  }
 
   // Include trackId for audio features lookup (Issue #6, #14)
   const recentTracks = tracks.slice(0, 5).map((t) => ({
