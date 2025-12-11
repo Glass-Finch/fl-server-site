@@ -381,9 +381,10 @@ npm run test:ci    # Single run with coverage
 
 ## Current Status (December 2025)
 
-**Lyrics:** REMOVED - placeholder only. User will implement their own solution.
+**Lyrics:** REMOVED - placeholder only. User will implement their own solution using react-karaoke-lyric (#61).
 
 All lyrics-related code has been deleted:
+
 - `src/app/components/Lyrics.tsx` - DELETED
 - `src/hooks/useLyrics.ts` - DELETED
 - `src/hooks/useFetchLyrics.ts` - DELETED
@@ -403,10 +404,11 @@ Dashboard now shows "placeholder" text where lyrics will go.
 
 | # | Priority | Description |
 |---|----------|-------------|
-| **#50-52** | - | CLOSED - lyrics removed, user will reimplement |
+| **#61** | HIGH | Implement lyrics using react-karaoke-lyric |
+| **#62** | MEDIUM | audio-features API returns 404 |
 | **#56** | HIGH | Playlist tracks not responsive when clicked |
-| **#42** | LOW | Rebrand: Change site name to Audio Queendom |
 | **#44** | MEDIUM | Invalid Spotify token scopes |
+| **#42** | LOW | Rebrand: Change site name to Audio Queendom |
 | **#25** | MEDIUM | Manual domain management |
 
 ---
