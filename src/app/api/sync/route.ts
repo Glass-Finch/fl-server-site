@@ -37,6 +37,7 @@ import {
   acquireSyncLock,
   releaseSyncLock,
   insertLog,
+  upsertPlaylistCache,
 } from "@/lib/supabase";
 import { checkBudget, recordDomainCost, isDryRun, getBudgetLimits } from "@/lib/budget";
 
@@ -458,14 +459,18 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     const tracks = await getAllPlaylistTracks();
     console.log(`Fetched ${tracks.length} tracks from playlist`);
 
+    // Cache tracks to Supabase (Issue #78 - prevents rate limiting for user-facing endpoints)
+    const snapshotId = await getPlaylistSnapshotId();
+    await upsertPlaylistCache(tracks, snapshotId);
+    await insertLog("info", `Cached ${tracks.length} tracks to Supabase`);
+
     // Phase A: Process ONLY the single most recent track (if not already processed)
     await processMostRecentTrack(tracks, result);
 
     // Phase B: Vercel integration for any pending domains
     await setupVercelDomains(result);
 
-    // Update sync state timestamp
-    const snapshotId = await getPlaylistSnapshotId();
+    // Update sync state timestamp (snapshotId already fetched above)
     await updateSyncState(snapshotId);
 
     console.log("Sync completed");

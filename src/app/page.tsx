@@ -1,18 +1,19 @@
-import { getAllDomains } from "@/lib/supabase";
-import { getAllPlaylistTracks, type PlaylistTrack } from "@/lib/spotify";
+import { getAllDomains, getPlaylistFromCache, type CachedTrack } from "@/lib/supabase";
 import Dashboard from "./Dashboard";
 
-// ISR: Revalidate every 5 minutes to reduce Spotify API calls (#70)
+// ISR: Revalidate every 5 minutes (#70)
+// Reads from Supabase cache, not Spotify directly (#78)
 export const revalidate = 300;
 
 export default async function Home() {
   // Fetch data server-side with error handling (#68)
-  let tracks: PlaylistTrack[] = [];
+  // Tracks come from Supabase cache to avoid Spotify rate limits (#78)
+  let tracks: CachedTrack[] = [];
   let domains: Awaited<ReturnType<typeof getAllDomains>> = [];
 
   try {
     [tracks, domains] = await Promise.all([
-      getAllPlaylistTracks(),
+      getPlaylistFromCache(),
       getAllDomains(),
     ]);
   } catch (error) {
@@ -23,7 +24,7 @@ export default async function Home() {
   // All tracks, newest first (#69)
   const allTracks = tracks.map((t) => ({
     name: t.track?.name || "Unknown",
-    artists: t.track?.artists.map((a) => a.name).join(", ") || "Unknown",
+    artists: t.track?.artists.map((a: { name: string }) => a.name).join(", ") || "Unknown",
     addedAt: t.added_at,
     spotifyUrl: t.track?.external_urls?.spotify || null,
     trackId: t.track?.id || undefined,
