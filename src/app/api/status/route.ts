@@ -6,8 +6,8 @@
  */
 
 import { NextRequest, NextResponse } from "next/server";
-import { getAllDomains } from "@/lib/supabase";
-import { getAllPlaylistTracks, getPlaylistId } from "@/lib/spotify";
+import { getAllDomains, getPlaylistFromCache } from "@/lib/supabase";
+import { getPlaylistId } from "@/lib/spotify";
 
 // Vercel's IP address for DNS verification
 const VERCEL_IP = "76.76.21.21";
@@ -60,9 +60,9 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   const runChecks = searchParams.get("check") === "true";
 
   try {
-    // Fetch data in parallel
+    // Fetch data in parallel - tracks from cache to avoid Spotify rate limits (#78)
     const [tracks, domains] = await Promise.all([
-      getAllPlaylistTracks(),
+      getPlaylistFromCache(),
       getAllDomains(),
     ]);
 
@@ -70,7 +70,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     // Include trackId for audio features lookup (Issue #6, #14)
     const recentTracks = tracks.slice(0, 5).map((t) => ({
       name: t.track?.name || "Unknown",
-      artists: t.track?.artists.map((a) => a.name).join(", ") || "Unknown",
+      artists: t.track?.artists.map((a: { name: string }) => a.name).join(", ") || "Unknown",
       addedAt: t.added_at,
       spotifyUrl: t.track?.external_urls?.spotify || null,
       trackId: t.track?.id || null,

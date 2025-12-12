@@ -416,3 +416,74 @@ export async function getRecentLogs(limit: number = 50): Promise<SyncLog[]> {
   // Return in chronological order (oldest first)
   return (data || []).reverse();
 }
+
+// -----------------------------------------------------------------------------
+// Playlist cache operations (Issue #78 - avoid Spotify rate limiting)
+// -----------------------------------------------------------------------------
+
+export interface CachedTrack {
+  added_at: string;
+  track: {
+    id: string;
+    name: string;
+    artists: { name: string }[];
+    album: { name: string };
+    external_urls: { spotify: string };
+  } | null;
+}
+
+export interface PlaylistCache {
+  id: string;
+  tracks: CachedTrack[];
+  snapshot_id: string | null;
+  updated_at: string;
+}
+
+/**
+ * Get cached playlist tracks from Supabase
+ * Returns empty array if cache doesn't exist or is empty
+ */
+export async function getPlaylistFromCache(): Promise<CachedTrack[]> {
+  const client = getSupabaseClient();
+
+  const { data, error } = await client
+    .from("playlist_cache")
+    .select("*")
+    .eq("id", "current")
+    .single();
+
+  if (error) {
+    // PGRST116 = no rows returned (cache empty)
+    if (error.code !== "PGRST116") {
+      console.error("Failed to fetch playlist cache:", error);
+    }
+    return [];
+  }
+
+  return (data?.tracks as CachedTrack[]) || [];
+}
+
+/**
+ * Update the cached playlist tracks in Supabase
+ * Called by sync job after fetching from Spotify
+ */
+export async function upsertPlaylistCache(
+  tracks: CachedTrack[],
+  snapshotId: string | null
+): Promise<void> {
+  const client = getSupabaseClient();
+
+  const { error } = await client
+    .from("playlist_cache")
+    .upsert({
+      id: "current",
+      tracks: tracks,
+      snapshot_id: snapshotId,
+      updated_at: new Date().toISOString(),
+    });
+
+  if (error) {
+    console.error("Failed to update playlist cache:", error);
+    throw error;
+  }
+}
