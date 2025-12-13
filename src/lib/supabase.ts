@@ -7,6 +7,7 @@
  */
 
 import { createClient, SupabaseClient } from "@supabase/supabase-js";
+import type { PlaylistTrack } from "./spotify";
 
 // Types for our database tables
 export interface Domain {
@@ -421,29 +422,42 @@ export async function getRecentLogs(limit: number = 50): Promise<SyncLog[]> {
 // Playlist cache operations (Issue #78 - avoid Spotify rate limiting)
 // -----------------------------------------------------------------------------
 
-export interface CachedTrack {
-  added_at: string;
-  track: {
-    id: string;
-    name: string;
-    artists: { name: string }[];
-    album: { name: string };
-    external_urls: { spotify: string };
-  } | null;
-}
+// Re-export PlaylistTrack as CachedTrack for backward compatibility
+// This avoids type duplication - CachedTrack is identical to PlaylistTrack
+export type CachedTrack = PlaylistTrack;
 
-export interface PlaylistCache {
-  id: string;
-  tracks: CachedTrack[];
-  snapshot_id: string | null;
-  updated_at: string;
+/**
+ * Validate that a track object has the expected shape
+ * Guards against corrupted cache data causing runtime errors
+ */
+function isValidPlaylistTrack(t: unknown): t is PlaylistTrack {
+  // Must be a non-null object
+  if (t === null || typeof t !== "object") return false;
+
+  const obj = t as Record<string, unknown>;
+
+  // Must have added_at as a string
+  if (typeof obj.added_at !== "string") return false;
+
+  // track can be null (for local files) - that's valid
+  if (obj.track === null) return true;
+
+  // If track is not null, it must be an object
+  if (typeof obj.track !== "object") return false;
+
+  // Track object must have a string id
+  const track = obj.track as Record<string, unknown>;
+  if (typeof track.id !== "string") return false;
+
+  return true;
 }
 
 /**
  * Get cached playlist tracks from Supabase
- * Returns empty array if cache doesn't exist or is empty
+ * Returns empty array if cache doesn't exist (PGRST116)
+ * Throws on other database errors so callers know something is wrong
  */
-export async function getPlaylistFromCache(): Promise<CachedTrack[]> {
+export async function getPlaylistFromCache(): Promise<PlaylistTrack[]> {
   const client = getSupabaseClient();
 
   const { data, error } = await client
@@ -453,14 +467,23 @@ export async function getPlaylistFromCache(): Promise<CachedTrack[]> {
     .single();
 
   if (error) {
-    // PGRST116 = no rows returned (cache empty)
-    if (error.code !== "PGRST116") {
-      console.error("Failed to fetch playlist cache:", error);
+    // PGRST116 = no rows returned (cache empty - expected state)
+    if (error.code === "PGRST116") {
+      return [];
     }
+    // Any other error should propagate so callers know something's wrong
+    console.error("Failed to fetch playlist cache:", error);
+    throw error;
+  }
+
+  // Validate cache data shape before returning
+  const tracks = data?.tracks;
+  if (!Array.isArray(tracks)) {
     return [];
   }
 
-  return (data?.tracks as CachedTrack[]) || [];
+  // Filter out any corrupted entries
+  return tracks.filter(isValidPlaylistTrack);
 }
 
 /**
@@ -468,7 +491,7 @@ export async function getPlaylistFromCache(): Promise<CachedTrack[]> {
  * Called by sync job after fetching from Spotify
  */
 export async function upsertPlaylistCache(
-  tracks: CachedTrack[],
+  tracks: PlaylistTrack[],
   snapshotId: string | null
 ): Promise<void> {
   const client = getSupabaseClient();

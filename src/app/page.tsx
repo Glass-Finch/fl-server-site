@@ -1,4 +1,5 @@
-import { getAllDomains, getPlaylistFromCache, type CachedTrack } from "@/lib/supabase";
+import { getAllDomains, getPlaylistFromCache } from "@/lib/supabase";
+import type { PlaylistTrack } from "@/lib/spotify";
 import Dashboard from "./Dashboard";
 
 // ISR: Revalidate every 5 minutes (#70)
@@ -8,7 +9,7 @@ export const revalidate = 300;
 export default async function Home() {
   // Fetch data server-side with error handling (#68)
   // Tracks come from Supabase cache to avoid Spotify rate limits (#78)
-  let tracks: CachedTrack[] = [];
+  let tracks: PlaylistTrack[] = [];
   let domains: Awaited<ReturnType<typeof getAllDomains>> = [];
 
   try {
