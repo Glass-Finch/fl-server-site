@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { IBM_Plex_Sans, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 
-// IBM Plex Sans - Industrial heritage font for AUDIOSCAPER aesthetic (#10)
+// IBM Plex Sans - Industrial heritage font for Audio Queendom aesthetic (#10)
 // Replaces generic Inter for more distinctive technical feel
 const ibmPlex = IBM_Plex_Sans({
   subsets: ["latin"],
@@ -18,7 +18,7 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "AUDIOSCAPER_SYSTEMS | Domain Roulette Control Plane",
+  title: "AUDIO_QUEENDOM | Domain Roulette Control Plane",
   description: "Manages domain registration from Spotify playlist",
 };
 

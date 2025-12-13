@@ -1,168 +1,143 @@
-# Domain Roulette Control Plane
+# Audio Queendom
 
-A system that monitors a Spotify playlist for new tracks, automatically registers domains based on song titles, and attaches them to an existing Vercel project.
+A dashboard that combines a Spotify player with automatic domain registration. When tracks are added to a playlist, domains are automatically registered based on song titles.
 
 ## Live Deployment
 
-- **Control Plane**: https://fl-server-site.vercel.app
+- **Dashboard**: https://fl-server-site.vercel.app
 - **Health Check**: https://fl-server-site.vercel.app/api/health
-- **GitHub Actions**: Runs sync every 5 minutes
 
-## How It Works
+## Features
 
-**CRITICAL - Single Track Only**: Each sync processes ONLY the most recent track. If it's already registered, nothing happens. Older unprocessed tracks are NEVER processed.
+### Dashboard
 
-1. **GitHub Actions** triggers a sync every 5 minutes
-2. **Spotify API** returns the playlist (sorted by added_at, most recent first)
-3. System checks if the **single most recent track** is already in the database
-4. If already processed → sync ends (nothing to do)
-5. If new → a **domain is generated** (first 5 chars + .online, or +9 as fallback)
-6. **NameSilo API** checks availability and registers the domain
-7. **Vercel API** attaches the domain to the target project
-8. **NameSilo DNS** A record is set to point to Vercel (76.76.21.21)
-9. Domain state is stored in **Supabase**
+- **Spotify Player** - Custom Web Playback SDK player with playlist display
+- **Synced Lyrics** - Karaoke-style lyrics from LRCLIB, synced to playback position
+- **Waveform Visualizer** - Animated copper waveform in center panel
+- **Domain Registry** - Live view of registered domains and sync logs
 
-**Example**: Frank adds "Fatha Fig Ya" to the playlist → system generates `fatha.online`.
+### Automatic Domain Registration
+
+Monitors a Spotify playlist and registers `.online` domains for new tracks:
+
+1. GitHub Actions triggers sync every 5 minutes
+2. Checks the most recent track in playlist
+3. If new → generates domain (first 5 chars + `.online`)
+4. Registers via NameSilo API
+5. Attaches to Vercel project
+6. Sets DNS A record to Vercel (76.76.21.21)
+
+**Example**: "Fatha Fig Ya" → `fatha.online`
+
+**Note**: Only the most recent track is processed per sync. Older unprocessed tracks are never backfilled.
 
 ## Architecture
 
-```
-GitHub Actions (cron) → /api/sync → Spotify API
-                                  → NameSilo API (register domain)
-                                  → Vercel API (attach domain)
-                                  → Supabase (store state)
+```text
+┌─────────────────────────────────────────────────────────────┐
+│                        Dashboard                             │
+├───────────────┬─────────────────┬───────────────────────────┤
+│ Spotify       │   Waveform      │   Domain Registry         │
+│ Player        │   Visualizer    │   + Sync Logs             │
+│ + Lyrics      │                 │                           │
+└───────────────┴─────────────────┴───────────────────────────┘
 
-Visitor traffic → Target Vercel Project (separate repo)
-```
-
-**Important**: This control plane does NOT serve visitor traffic. It only manages domain registration. The target project (a separate Vercel deployment) receives all visitor traffic.
-
-## CLI Scripts
-
-```bash
-# List all domains
-npm run list-domains
-
-# Disable a domain (shows 404 to visitors)
-npm run disable-domain happy.online
-
-# Set a redirect
-npm run redirect-domain happy.online "https://example.com"
-
-# Re-enable a domain
-npm run enable-domain happy.online
-```
-
-## Configuration
-
-### Budget Limits
-
-```bash
-MAX_COST_PER_DOMAIN_USD=5   # Skip domains over this price
-MAX_DAILY_SPEND_USD=20      # Stop after this daily spend
-MAX_DAILY_DOMAINS=10        # Stop after this many domains/day
-```
-
-### TLDs
-
-```bash
-TLDS=online                 # TLD to use for domains
-```
-
-### Dry Run Mode
-
-```bash
-DRY_RUN=true                # Log actions without making real API calls
+GitHub Actions (5 min cron)
+         │
+         ▼
+    /api/sync ──► Spotify API (get playlist)
+              ──► NameSilo API (register domain)
+              ──► Vercel API (attach domain)
+              ──► Supabase (store state)
 ```
 
 ## Development
 
 ```bash
-# Install dependencies
 npm install
-
-# Run locally
-npm run dev
-
-# Test sync (requires .env.local)
-curl -X POST http://localhost:3000/api/sync \
-  -H "Authorization: Bearer YOUR_SYNC_SECRET"
+npm run dev           # Local development
+npm run build         # Production build
+npm run test:ci       # Run tests with coverage
 ```
 
-## Setup (For New Deployments)
+## CLI Scripts
+
+```bash
+npm run list-domains              # List all domains
+npm run disable-domain <domain>   # Block a domain (404)
+npm run enable-domain <domain>    # Re-enable a domain
+npm run redirect-domain <d> <url> # Set redirect
+```
+
+## Configuration
+
+### Environment Variables
+
+| Variable | Purpose |
+|----------|---------|
+| `DRY_RUN` | `true` to skip real registration |
+| `MAX_COST_PER_DOMAIN_USD` | Max price per domain (default: $5) |
+| `MAX_DAILY_SPEND_USD` | Daily budget limit (default: $20) |
+| `MAX_DAILY_DOMAINS` | Max domains per day (default: 10) |
+| `TLDS` | TLD to use (default: `online`) |
+
+### Required Services
+
+- **Spotify** - App credentials + refresh token with streaming scopes
+- **Supabase** - Database for domains, sync state, logs
+- **NameSilo** - Domain registration (requires account balance)
+- **Vercel** - Hosting + domain attachment
+
+## Setup
 
 ### 1. Clone and Install
 
 ```bash
-git clone <this-repo>
-cd fl-server-site
+git clone <repo>
 npm install
 cp .env.example .env.local
 ```
 
-### 2. Set Up Supabase
+### 2. Supabase
 
-1. Create a project at [supabase.com](https://supabase.com)
-2. Go to SQL Editor and run `supabase/schema.sql`
-3. Get your URL and service role key from Settings → API
-4. Add to `.env.local`
+1. Create project at [supabase.com](https://supabase.com)
+2. Run `supabase/schema.sql` in SQL Editor
+3. Get URL and service role key from Settings → API
 
-### 3. Set Up Spotify
+### 3. Spotify
 
-1. Create an app at [developer.spotify.com](https://developer.spotify.com/dashboard)
-2. Set redirect URI to `https://httpbin.org/anything`
-3. Get a refresh token via OAuth Authorization Code flow
-4. Add credentials to `.env.local`
+1. Create app at [developer.spotify.com](https://developer.spotify.com/dashboard)
+2. Add redirect URI: `https://httpbin.org/anything`
+3. Get refresh token via OAuth flow
+4. Required scopes: `streaming`, `user-read-playback-state`, `user-modify-playback-state`, `playlist-read-private`
 
-### 4. Set Up NameSilo
+### 4. NameSilo
 
 1. Create account at [namesilo.com](https://www.namesilo.com)
-2. **Add funds** to your account (for domain registration)
+2. Add funds for domain registration
 3. Get API key from [API Manager](https://www.namesilo.com/account/api-manager)
-4. **IMPORTANT**: Verify auto-renew is OFF in account settings
+4. Disable auto-renew in account settings
 
-### 5. Set Up Vercel
+### 5. Vercel
 
-1. Get a token from [vercel.com/account/tokens](https://vercel.com/account/tokens)
-2. Get your target project ID (from project settings)
-3. Add to `.env.local`
+1. Get token from [vercel.com/account/tokens](https://vercel.com/account/tokens)
+2. Get target project ID from project settings
+3. Deploy: `vercel deploy --prod`
 
-### 6. Deploy to Vercel
+### 6. GitHub Actions
 
-```bash
-vercel deploy --prod
-```
-
-Then add all environment variables via Vercel dashboard or CLI.
-
-### 7. Configure GitHub Actions
-
-Add these secrets to your GitHub repo (Settings → Secrets → Actions):
-
-- `SYNC_URL`: Your deployed Vercel URL
-- `SYNC_SECRET`: A random string (also add to Vercel env vars)
-
-### 8. Set Up Target Project
-
-Copy `templates/middleware-blocking.ts` to your target project. See `templates/README.md` for details.
+Add secrets to repo (Settings → Secrets → Actions):
+- `SYNC_URL` - Deployed Vercel URL
+- `SYNC_SECRET` - Random string (also in Vercel env)
 
 ## Troubleshooting
 
-### Domain not verifying?
-
-DNS propagation can take 1-60 minutes. The sync will retry verification on subsequent runs.
-
-### Budget exceeded?
-
-Check daily spend with `npm run list-domains`
-
-### Spotify token expired?
-
-Refresh tokens are long-lived but can be revoked. Re-authorize if needed.
-
-### Rate limited?
-
-NameSilo has a 1 req/sec limit. The code includes delays, but you may see errors if registering many domains quickly.
+| Issue | Solution |
+|-------|----------|
+| Domain not verifying | DNS propagation takes 1-60 min, sync retries automatically |
+| Budget exceeded | Check with `npm run list-domains` |
+| Spotify token expired | Re-authorize via OAuth flow |
+| NameSilo rate limited | Code includes delays, wait and retry |
 
 ## License
 
