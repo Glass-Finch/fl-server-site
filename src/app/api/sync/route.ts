@@ -12,7 +12,7 @@
  */
 
 import { NextRequest, NextResponse } from "next/server";
-import { getAllPlaylistTracks, getPlaylistSnapshotId, PlaylistTrack } from "@/lib/spotify";
+import { getAllPlaylistTracksWithSnapshot, PlaylistTrack } from "@/lib/spotify";
 import { generateDomainCandidates, parseDomain } from "@/lib/domain-generator";
 import {
   findAvailableDomain,
@@ -454,13 +454,13 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     await insertLog("info", "Sync initiated. Acquiring system lock...", { lockId });
     await insertLog("info", `Mode: ${result.dryRun ? "DRY RUN" : "LIVE"}`);
 
-    // Get playlist tracks (sorted by added_at DESC - most recent first)
+    // Get playlist tracks AND snapshot_id in one efficient operation (Issue #78)
+    // This reduces Spotify API calls from 3+ to 2+ (snapshot_id comes free with first page)
     await insertLog("info", "Fetching Spotify playlist...");
-    const tracks = await getAllPlaylistTracks();
+    const { tracks, snapshotId } = await getAllPlaylistTracksWithSnapshot();
     console.log(`Fetched ${tracks.length} tracks from playlist`);
 
     // Cache tracks to Supabase (Issue #78 - prevents rate limiting for user-facing endpoints)
-    const snapshotId = await getPlaylistSnapshotId();
     await upsertPlaylistCache(tracks, snapshotId);
     await insertLog("info", `Cached ${tracks.length} tracks to Supabase`);
 

@@ -28,7 +28,7 @@ const createMockSupabaseClient = () => {
   // Create a chainable/thenable mock object
   const createChainableMock = () => {
     const chainable: Record<string, unknown> & { then?: unknown } = {};
-    const methods = ['select', 'insert', 'update', 'upsert', 'delete', 'eq', 'lt', 'single', 'order'];
+    const methods = ['select', 'insert', 'update', 'upsert', 'delete', 'eq', 'lt', 'single', 'order', 'limit'];
 
     methods.forEach(method => {
       chainable[method] = vi.fn().mockImplementation((...args: unknown[]) => {
@@ -211,6 +211,31 @@ describe("supabase", () => {
       // Check that 'sync_locks' table is queried
       expect(mockClient.from).toHaveBeenCalledWith("sync_locks");
     });
+
+    it("writes correct lock data on upsert", async () => {
+      const { acquireSyncLock } = await import("./supabase");
+
+      mockClient.setNextResponse(null, null);
+      mockClient.setNextResponse(null, null);
+
+      const beforeTime = new Date().toISOString();
+      await acquireSyncLock("my-unique-lock-456");
+      const afterTime = new Date().toISOString();
+
+      // CRITICAL: Verify the upsert was called with correct lock data
+      const calls = mockClient.getMethodCalls();
+      const upsertCall = calls.find(c => c.method === "upsert");
+      expect(upsertCall).toBeDefined();
+
+      const upsertData = upsertCall?.args[0] as { id: string; locked_at: string; locked_by: string };
+      expect(upsertData.id).toBe("sync");
+      expect(upsertData.locked_by).toBe("my-unique-lock-456");
+
+      // Verify locked_at is a valid timestamp within the test window
+      const lockedAt = new Date(upsertData.locked_at).getTime();
+      expect(lockedAt).toBeGreaterThanOrEqual(new Date(beforeTime).getTime());
+      expect(lockedAt).toBeLessThanOrEqual(new Date(afterTime).getTime());
+    });
   });
 
   describe("releaseSyncLock", () => {
@@ -390,6 +415,14 @@ describe("supabase", () => {
       expect(result.total_cost_usd).toBe(0);
       expect(result.domain_count).toBe(0);
     });
+
+    it("throws on non-PGRST116 database error", async () => {
+      const { getTodaySpend } = await import("./supabase");
+
+      mockClient.setNextResponse(null, { code: "42P01", message: "Table not found" });
+
+      await expect(getTodaySpend()).rejects.toMatchObject({ code: "42P01" });
+    });
   });
 
   describe("incrementDailySpend", () => {
@@ -517,6 +550,487 @@ describe("supabase", () => {
 
       expect(result).toHaveLength(1);
       expect(mockClient.from).toHaveBeenCalledWith("domains");
+    });
+  });
+
+  describe("getPlaylistFromCache", () => {
+    it("returns cached tracks when cache exists", async () => {
+      const { getPlaylistFromCache } = await import("./supabase");
+
+      const mockTracks = [
+        { added_at: "2025-12-10T00:00:00Z", track: { id: "track1", name: "Song 1", artists: [{ name: "Artist" }], album: { name: "Album" }, external_urls: { spotify: "url" } } },
+        { added_at: "2025-12-09T00:00:00Z", track: { id: "track2", name: "Song 2", artists: [{ name: "Artist" }], album: { name: "Album" }, external_urls: { spotify: "url" } } },
+      ];
+      mockClient.setNextResponse({ id: "current", tracks: mockTracks, snapshot_id: "snap123" }, null);
+
+      const result = await getPlaylistFromCache();
+
+      expect(result).toEqual(mockTracks);
+      expect(mockClient.from).toHaveBeenCalledWith("playlist_cache");
+    });
+
+    it("returns empty array when cache is empty (PGRST116)", async () => {
+      const { getPlaylistFromCache } = await import("./supabase");
+
+      mockClient.setNextResponse(null, { code: "PGRST116" });
+
+      const result = await getPlaylistFromCache();
+
+      expect(result).toEqual([]);
+    });
+
+    it("returns empty array when cache has no tracks", async () => {
+      const { getPlaylistFromCache } = await import("./supabase");
+
+      mockClient.setNextResponse({ id: "current", tracks: null, snapshot_id: null }, null);
+
+      const result = await getPlaylistFromCache();
+
+      expect(result).toEqual([]);
+    });
+
+    it("throws on non-PGRST116 database errors", async () => {
+      const { getPlaylistFromCache } = await import("./supabase");
+
+      mockClient.setNextResponse(null, { code: "42P01", message: "relation does not exist" });
+
+      await expect(getPlaylistFromCache()).rejects.toMatchObject({ code: "42P01" });
+    });
+
+    it("filters out corrupted track entries", async () => {
+      const { getPlaylistFromCache } = await import("./supabase");
+
+      const mixedTracks = [
+        // Valid track
+        { added_at: "2025-12-10T00:00:00Z", track: { id: "track1", name: "Song 1", artists: [{ name: "Artist" }], album: { name: "Album" }, external_urls: { spotify: "url" } } },
+        // Invalid - missing added_at
+        { track: { id: "track2", name: "Song 2" } },
+        // Invalid - added_at is not a string
+        { added_at: 12345, track: { id: "track3" } },
+        // Valid - null track (local file)
+        { added_at: "2025-12-09T00:00:00Z", track: null },
+        // Invalid - track.id is not a string
+        { added_at: "2025-12-08T00:00:00Z", track: { id: 123, name: "Bad ID" } },
+      ];
+      mockClient.setNextResponse({ id: "current", tracks: mixedTracks, snapshot_id: "snap123" }, null);
+
+      const result = await getPlaylistFromCache();
+
+      // Should only return the 2 valid tracks
+      expect(result).toHaveLength(2);
+      expect(result[0].track?.id).toBe("track1");
+      expect(result[1].track).toBeNull();
+    });
+
+    it("queries correct table and id", async () => {
+      const { getPlaylistFromCache } = await import("./supabase");
+
+      mockClient.setNextResponse({ id: "current", tracks: [], snapshot_id: null }, null);
+
+      await getPlaylistFromCache();
+
+      expect(mockClient.from).toHaveBeenCalledWith("playlist_cache");
+      const calls = mockClient.getMethodCalls();
+      const eqCall = calls.find(c => c.method === "eq");
+      expect(eqCall?.args[0]).toBe("id");
+      expect(eqCall?.args[1]).toBe("current");
+    });
+  });
+
+  describe("upsertPlaylistCache", () => {
+    it("upserts tracks with correct data", async () => {
+      const { upsertPlaylistCache } = await import("./supabase");
+
+      const mockTracks = [
+        { added_at: "2025-12-10T00:00:00Z", track: { id: "track1", name: "Song 1", artists: [{ name: "Artist" }], album: { name: "Album" }, external_urls: { spotify: "url" } } },
+      ];
+      mockClient.setNextResponse(null, null);
+
+      await upsertPlaylistCache(mockTracks, "snapshot123");
+
+      expect(mockClient.from).toHaveBeenCalledWith("playlist_cache");
+      const calls = mockClient.getMethodCalls();
+      const upsertCall = calls.find(c => c.method === "upsert");
+      expect(upsertCall).toBeDefined();
+      expect(upsertCall?.args[0]).toMatchObject({
+        id: "current",
+        tracks: mockTracks,
+        snapshot_id: "snapshot123",
+      });
+    });
+
+    it("throws on upsert error", async () => {
+      const { upsertPlaylistCache } = await import("./supabase");
+
+      mockClient.setNextResponse(null, { message: "Database error" });
+
+      await expect(
+        upsertPlaylistCache([], "snap123")
+      ).rejects.toMatchObject({ message: "Database error" });
+    });
+
+    it("handles null snapshot_id", async () => {
+      const { upsertPlaylistCache } = await import("./supabase");
+
+      mockClient.setNextResponse(null, null);
+
+      await upsertPlaylistCache([], null);
+
+      const calls = mockClient.getMethodCalls();
+      const upsertCall = calls.find(c => c.method === "upsert");
+      expect(upsertCall?.args[0]).toMatchObject({
+        id: "current",
+        tracks: [],
+        snapshot_id: null,
+      });
+    });
+  });
+
+  describe("getSyncState", () => {
+    it("returns sync state when found", async () => {
+      const { getSyncState } = await import("./supabase");
+
+      const mockState = {
+        id: 1,
+        last_sync_at: "2025-12-10T00:00:00Z",
+        last_snapshot_id: "snap_123",
+        last_track_added_at: "2025-12-09T00:00:00Z",
+      };
+      mockClient.setNextResponse(mockState, null);
+
+      const result = await getSyncState();
+
+      expect(result).toEqual(mockState);
+      expect(mockClient.from).toHaveBeenCalledWith("sync_state");
+    });
+
+    it("returns null when not found (PGRST116)", async () => {
+      const { getSyncState } = await import("./supabase");
+
+      mockClient.setNextResponse(null, { code: "PGRST116" });
+
+      const result = await getSyncState();
+
+      expect(result).toBeNull();
+    });
+
+    it("throws on database error", async () => {
+      const { getSyncState } = await import("./supabase");
+
+      mockClient.setNextResponse(null, { code: "42P01", message: "Table not found" });
+
+      await expect(getSyncState()).rejects.toMatchObject({ code: "42P01" });
+    });
+  });
+
+  describe("updateSyncState", () => {
+    it("updates sync state with snapshotId only", async () => {
+      const { updateSyncState } = await import("./supabase");
+
+      mockClient.setNextResponse(null, null);
+
+      await updateSyncState("new_snapshot_123");
+
+      expect(mockClient.from).toHaveBeenCalledWith("sync_state");
+      const calls = mockClient.getMethodCalls();
+      const upsertCall = calls.find(c => c.method === "upsert");
+      expect(upsertCall).toBeDefined();
+      expect(upsertCall?.args[0]).toMatchObject({
+        id: 1,
+        last_snapshot_id: "new_snapshot_123",
+      });
+      // Should have last_sync_at as an ISO string
+      expect(typeof upsertCall?.args[0].last_sync_at).toBe("string");
+    });
+
+    it("updates sync state with lastTrackAddedAt when provided", async () => {
+      const { updateSyncState } = await import("./supabase");
+
+      mockClient.setNextResponse(null, null);
+
+      await updateSyncState("snapshot_456", "2025-12-10T12:00:00Z");
+
+      const calls = mockClient.getMethodCalls();
+      const upsertCall = calls.find(c => c.method === "upsert");
+      expect(upsertCall?.args[0]).toMatchObject({
+        id: 1,
+        last_snapshot_id: "snapshot_456",
+        last_track_added_at: "2025-12-10T12:00:00Z",
+      });
+    });
+
+    it("handles null snapshotId", async () => {
+      const { updateSyncState } = await import("./supabase");
+
+      mockClient.setNextResponse(null, null);
+
+      await updateSyncState(null);
+
+      const calls = mockClient.getMethodCalls();
+      const upsertCall = calls.find(c => c.method === "upsert");
+      expect(upsertCall?.args[0]).toMatchObject({
+        id: 1,
+        last_snapshot_id: null,
+      });
+    });
+
+    it("throws on database error", async () => {
+      const { updateSyncState } = await import("./supabase");
+
+      mockClient.setNextResponse(null, { message: "Database error" });
+
+      await expect(updateSyncState("snap")).rejects.toMatchObject({ message: "Database error" });
+    });
+  });
+
+  describe("getDomainsNeedingVercelSetup", () => {
+    it("returns domains where vercel_domain_added is false", async () => {
+      const { getDomainsNeedingVercelSetup } = await import("./supabase");
+
+      const mockDomains = [
+        { domain: "test1.online", vercel_domain_added: false },
+        { domain: "test2.online", vercel_domain_added: false },
+      ];
+      mockClient.setNextResponse(mockDomains, null);
+
+      const result = await getDomainsNeedingVercelSetup();
+
+      expect(result).toEqual(mockDomains);
+      expect(mockClient.from).toHaveBeenCalledWith("domains");
+
+      // Verify the eq constraint
+      const calls = mockClient.getMethodCalls();
+      const eqCall = calls.find(c => c.method === "eq");
+      expect(eqCall?.args[0]).toBe("vercel_domain_added");
+      expect(eqCall?.args[1]).toBe(false);
+    });
+
+    it("returns empty array when no domains need setup", async () => {
+      const { getDomainsNeedingVercelSetup } = await import("./supabase");
+
+      mockClient.setNextResponse([], null);
+
+      const result = await getDomainsNeedingVercelSetup();
+
+      expect(result).toEqual([]);
+    });
+
+    it("returns empty array when data is null", async () => {
+      const { getDomainsNeedingVercelSetup } = await import("./supabase");
+
+      mockClient.setNextResponse(null, null);
+
+      const result = await getDomainsNeedingVercelSetup();
+
+      expect(result).toEqual([]);
+    });
+
+    it("throws on database error", async () => {
+      const { getDomainsNeedingVercelSetup } = await import("./supabase");
+
+      mockClient.setNextResponse(null, { message: "Database error" });
+
+      await expect(getDomainsNeedingVercelSetup()).rejects.toMatchObject({ message: "Database error" });
+    });
+  });
+
+  describe("getDomainsNeedingNameservers", () => {
+    it("returns verified domains without nameservers set", async () => {
+      const { getDomainsNeedingNameservers } = await import("./supabase");
+
+      const mockDomains = [
+        { domain: "verified.online", vercel_verified: true, vercel_nameservers_set: false },
+      ];
+      mockClient.setNextResponse(mockDomains, null);
+
+      const result = await getDomainsNeedingNameservers();
+
+      expect(result).toEqual(mockDomains);
+      expect(mockClient.from).toHaveBeenCalledWith("domains");
+
+      // Verify the eq constraints
+      const calls = mockClient.getMethodCalls();
+      const eqCalls = calls.filter(c => c.method === "eq");
+      expect(eqCalls.some(c => c.args[0] === "vercel_verified" && c.args[1] === true)).toBe(true);
+      expect(eqCalls.some(c => c.args[0] === "vercel_nameservers_set" && c.args[1] === false)).toBe(true);
+    });
+
+    it("returns empty array when no domains need nameservers", async () => {
+      const { getDomainsNeedingNameservers } = await import("./supabase");
+
+      mockClient.setNextResponse([], null);
+
+      const result = await getDomainsNeedingNameservers();
+
+      expect(result).toEqual([]);
+    });
+
+    it("throws on database error", async () => {
+      const { getDomainsNeedingNameservers } = await import("./supabase");
+
+      mockClient.setNextResponse(null, { message: "Database error" });
+
+      await expect(getDomainsNeedingNameservers()).rejects.toMatchObject({ message: "Database error" });
+    });
+  });
+
+  describe("getDomainByName", () => {
+    it("returns domain when found", async () => {
+      const { getDomainByName } = await import("./supabase");
+
+      const mockDomain = {
+        id: "123",
+        domain: "found.online",
+        track_id: "track123",
+      };
+      mockClient.setNextResponse(mockDomain, null);
+
+      const result = await getDomainByName("found.online");
+
+      expect(result).toEqual(mockDomain);
+      expect(mockClient.from).toHaveBeenCalledWith("domains");
+
+      // Verify the eq constraint uses domain name
+      const calls = mockClient.getMethodCalls();
+      const eqCall = calls.find(c => c.method === "eq");
+      expect(eqCall?.args[0]).toBe("domain");
+      expect(eqCall?.args[1]).toBe("found.online");
+    });
+
+    it("returns null when not found (PGRST116)", async () => {
+      const { getDomainByName } = await import("./supabase");
+
+      mockClient.setNextResponse(null, { code: "PGRST116" });
+
+      const result = await getDomainByName("notfound.online");
+
+      expect(result).toBeNull();
+    });
+
+    it("throws on database error", async () => {
+      const { getDomainByName } = await import("./supabase");
+
+      mockClient.setNextResponse(null, { code: "42P01", message: "Table not found" });
+
+      await expect(getDomainByName("test.online")).rejects.toMatchObject({ code: "42P01" });
+    });
+  });
+
+  describe("insertLog", () => {
+    it("inserts log entry successfully", async () => {
+      const { insertLog } = await import("./supabase");
+
+      mockClient.setNextResponse(null, null);
+
+      await insertLog("info", "Test message", { key: "value" });
+
+      expect(mockClient.from).toHaveBeenCalledWith("sync_logs");
+      const calls = mockClient.getMethodCalls();
+      const insertCall = calls.find(c => c.method === "insert");
+      expect(insertCall).toBeDefined();
+      expect(insertCall?.args[0]).toEqual({
+        level: "info",
+        message: "Test message",
+        metadata: { key: "value" },
+      });
+    });
+
+    it("does not throw on database error (graceful failure)", async () => {
+      const { insertLog } = await import("./supabase");
+
+      mockClient.setNextResponse(null, { message: "Database error" });
+
+      // Should not throw - logging failures shouldn't break sync
+      await insertLog("error", "Test error");
+    });
+
+    it("uses empty object for metadata when not provided", async () => {
+      const { insertLog } = await import("./supabase");
+
+      mockClient.setNextResponse(null, null);
+
+      await insertLog("warn", "Warning message");
+
+      const calls = mockClient.getMethodCalls();
+      const insertCall = calls.find(c => c.method === "insert");
+      expect(insertCall?.args[0]).toEqual({
+        level: "warn",
+        message: "Warning message",
+        metadata: {},
+      });
+    });
+  });
+
+  describe("getRecentLogs", () => {
+    it("returns logs in chronological order (oldest first)", async () => {
+      const { getRecentLogs } = await import("./supabase");
+
+      // Mock returns newest first (from DB), function should reverse
+      const mockLogs = [
+        { id: "3", timestamp: "2025-12-10T03:00:00Z", level: "info", message: "Third" },
+        { id: "2", timestamp: "2025-12-10T02:00:00Z", level: "info", message: "Second" },
+        { id: "1", timestamp: "2025-12-10T01:00:00Z", level: "info", message: "First" },
+      ];
+      mockClient.setNextResponse(mockLogs, null);
+
+      const result = await getRecentLogs(50);
+
+      // Should be reversed to chronological order
+      expect(result[0].message).toBe("First");
+      expect(result[1].message).toBe("Second");
+      expect(result[2].message).toBe("Third");
+    });
+
+    it("returns empty array on error", async () => {
+      const { getRecentLogs } = await import("./supabase");
+
+      mockClient.setNextResponse(null, { message: "Database error" });
+
+      const result = await getRecentLogs();
+
+      expect(result).toEqual([]);
+    });
+
+    it("uses default limit of 50", async () => {
+      const { getRecentLogs } = await import("./supabase");
+
+      mockClient.setNextResponse([], null);
+
+      await getRecentLogs();
+
+      expect(mockClient.from).toHaveBeenCalledWith("sync_logs");
+
+      // Verify limit() was called with default value of 50
+      const calls = mockClient.getMethodCalls();
+      const limitCall = calls.find(c => c.method === "limit");
+      expect(limitCall).toBeDefined();
+      expect(limitCall?.args[0]).toBe(50);
+    });
+
+    it("uses custom limit when provided", async () => {
+      const { getRecentLogs } = await import("./supabase");
+
+      mockClient.setNextResponse([], null);
+
+      await getRecentLogs(10);
+
+      expect(mockClient.from).toHaveBeenCalledWith("sync_logs");
+
+      // Verify limit() was called with custom value
+      const calls = mockClient.getMethodCalls();
+      const limitCall = calls.find(c => c.method === "limit");
+      expect(limitCall).toBeDefined();
+      expect(limitCall?.args[0]).toBe(10);
+    });
+
+    it("handles null data gracefully", async () => {
+      const { getRecentLogs } = await import("./supabase");
+
+      mockClient.setNextResponse(null, null);
+
+      const result = await getRecentLogs();
+
+      expect(result).toEqual([]);
     });
   });
 });

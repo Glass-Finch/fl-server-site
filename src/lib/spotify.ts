@@ -124,21 +124,36 @@ export async function getPlaylist(playlistId?: string): Promise<PlaylistResponse
  * Returns tracks sorted by added_at descending (most recent first)
  */
 export async function getAllPlaylistTracks(playlistId?: string): Promise<PlaylistTrack[]> {
+  const result = await getAllPlaylistTracksWithSnapshot(playlistId);
+  return result.tracks;
+}
+
+/**
+ * Get all tracks AND snapshot_id from a playlist in one efficient operation.
+ * First call gets snapshot_id + first page, subsequent calls only get tracks.
+ * Returns tracks sorted by added_at descending (most recent first)
+ */
+export async function getAllPlaylistTracksWithSnapshot(playlistId?: string): Promise<{
+  tracks: PlaylistTrack[];
+  snapshotId: string;
+}> {
   const id = playlistId || process.env.SPOTIFY_PLAYLIST_ID;
   if (!id) {
     throw new Error("Missing SPOTIFY_PLAYLIST_ID");
   }
 
-  interface TracksResponse {
-    items: PlaylistTrack[];
-    next: string | null;
-  }
+  // First call: get snapshot_id AND first batch of tracks
+  const firstResponse = await spotifyFetch<PlaylistResponse>(
+    `/playlists/${id}?fields=snapshot_id,tracks(items(added_at,track(id,name,artists(name),album(name),external_urls)),next)`
+  );
 
-  const tracks: PlaylistTrack[] = [];
-  let nextUrl: string | null = `/playlists/${id}/tracks?fields=items(added_at,track(id,name,artists(name),album(name),external_urls)),next&limit=50`;
+  const snapshotId = firstResponse.snapshot_id;
+  const tracks: PlaylistTrack[] = [...firstResponse.tracks.items];
 
+  // Continue pagination if needed
+  let nextUrl = firstResponse.tracks.next;
   while (nextUrl) {
-    const response: TracksResponse = await spotifyFetch<TracksResponse>(nextUrl);
+    const response = await spotifyFetch<{ items: PlaylistTrack[]; next: string | null }>(nextUrl);
     tracks.push(...response.items);
     nextUrl = response.next;
   }
@@ -150,7 +165,7 @@ export async function getAllPlaylistTracks(playlistId?: string): Promise<Playlis
     return dateB - dateA;
   });
 
-  return tracks;
+  return { tracks, snapshotId };
 }
 
 /**
