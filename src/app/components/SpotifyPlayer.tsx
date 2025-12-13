@@ -62,7 +62,7 @@ export default function SpotifyPlayer({
   // Connecting state
   if (isConnecting) {
     return (
-      <div className="border border-[var(--copper-border)] rounded-sm bg-[var(--bg-panel)]">
+      <div className="rounded-sm bg-[var(--bg-panel)]">
         <div className="px-4 py-8 flex flex-col items-center justify-center gap-3">
           <div
             className="w-3 h-3 rounded-full bg-[var(--copper)]"
@@ -79,7 +79,7 @@ export default function SpotifyPlayer({
   // Error state
   if (error) {
     return (
-      <div className="border border-[var(--copper-border)] rounded-sm bg-[var(--bg-panel)]">
+      <div className="rounded-sm bg-[var(--bg-panel)]">
         <div className="px-4 py-8 flex flex-col items-center justify-center gap-3">
           <span className="text-sm text-[var(--status-failed)]">
             {error}
@@ -97,7 +97,7 @@ export default function SpotifyPlayer({
   // Connected but nothing playing
   if (isReady && !currentTrack) {
     return (
-      <div className="border border-[var(--copper-border)] rounded-sm bg-[var(--bg-panel)]">
+      <div className="rounded-sm bg-[var(--bg-panel)]">
         <div className="px-4 py-8 flex flex-col items-center justify-center gap-3">
           <span className="text-sm text-[var(--text-muted)]">
             No track playing
@@ -120,7 +120,7 @@ export default function SpotifyPlayer({
 
   // Playing state
   return (
-    <div className="border border-[var(--copper-border)] rounded-sm bg-[var(--bg-panel)] overflow-hidden">
+    <div className="rounded-sm bg-[var(--bg-panel)] overflow-hidden">
       {/* Track info row */}
       <div className="p-4 flex gap-4">
         {/* Album art - Issue #32: Check for empty string (truthy but shows broken image) */}

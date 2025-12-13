@@ -53,10 +53,8 @@ export default function Dashboard({ initialTracks, initialDomains }: Props) {
   // Spotify Web Playback SDK integration
   const { state: playerState, controls: playerControls } = useSpotifyPlayer();
 
-  // Current track for lyrics - from Spotify SDK when playing, or from polling
-  const [currentTrack, setCurrentTrack] = useState<Track | null>(
-    initialTracks.length > 0 ? initialTracks[0] : null
-  );
+  // Current track for lyrics - only set when Spotify SDK reports a track
+  const [currentTrack, setCurrentTrack] = useState<Track | null>(null);
 
   // Audio features for waveform animation
   const [audioFeatures, setAudioFeatures] = useState<AudioFeatures>({
@@ -161,8 +159,8 @@ export default function Dashboard({ initialTracks, initialDomains }: Props) {
       <header className="border-b border-[var(--copper-border)] px-6 py-2 flex items-center justify-between">
         <div className="flex items-center gap-3">
           <h1 className="text-sm font-medium tracking-wide">
-            <span className="text-[var(--copper-light)]">AUDIOSCAPER</span>
-            <span className="text-[var(--text-muted)]">_SYSTEMS</span>
+            <span className="text-[var(--copper-light)]">AUDIO</span>
+            <span className="text-[var(--text-muted)]">_QUEENDOM</span>
             <span className="text-[var(--text-muted)] text-xs ml-2 font-normal opacity-60">
               v1.0
             </span>
@@ -202,14 +200,19 @@ export default function Dashboard({ initialTracks, initialDomains }: Props) {
           </div>
 
           {/* Synced Lyrics */}
-          <div className="flex-1 min-h-0 px-4 py-2 border-b border-[var(--copper-border)]">
-            <SyncedLyrics
-              trackName={currentTrack?.name || null}
-              artistName={currentTrack?.artists || null}
-              position={playerState.position}
-              isPlaying={playerState.isPlaying}
-              maxHeight="calc(100% - 8px)"
-            />
+          <div className="flex-1 min-h-0 flex flex-col px-4 py-2 border-b border-[var(--copper-border)]">
+            {playerState.isReady ? (
+              <SyncedLyrics
+                trackName={currentTrack?.name || null}
+                artistName={currentTrack?.artists || null}
+                position={playerState.position}
+                isPlaying={playerState.isPlaying}
+              />
+            ) : (
+              <div className="flex-1 flex items-center justify-center text-[var(--text-muted)] text-sm italic">
+                Waiting for player...
+              </div>
+            )}
           </div>
 
           {/* Status */}

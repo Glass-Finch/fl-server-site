@@ -2,7 +2,7 @@
  * Spotify Web Playback SDK Wrapper
  *
  * Provides audio playback and real-time frequency analysis
- * for the AUDIOSCAPER_SYSTEMS dashboard waveform visualization.
+ * for the Audio Queendom dashboard waveform visualization.
  *
  * Issue #11: Create Spotify Web Playback SDK wrapper
  * Issue #6: Waveform not audio-reactive
@@ -171,7 +171,7 @@ export async function initSpotifyPlayer(
 
     // Create the player
     player = new window.Spotify.Player({
-      name: "AUDIOSCAPER_SYSTEMS",
+      name: "AUDIO_QUEENDOM",
       getOAuthToken: async (callback) => {
         try {
           const token = await fetchAccessToken();

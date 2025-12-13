@@ -19,7 +19,6 @@ interface SyncedLyricsProps {
   artistName: string | null;
   position: number; // Current playback position in ms
   isPlaying: boolean;
-  maxHeight?: string;
 }
 
 export default function SyncedLyrics({
@@ -27,7 +26,6 @@ export default function SyncedLyrics({
   artistName,
   position,
   isPlaying,
-  maxHeight = "300px",
 }: SyncedLyricsProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const currentLineRef = useRef<HTMLDivElement>(null);
@@ -58,18 +56,14 @@ export default function SyncedLyrics({
   if (!trackName) {
     return (
       <div
-        className="lyrics-container border border-[var(--copper-border)] rounded-sm overflow-hidden"
-        style={{ boxShadow: "inset 0 1px 3px rgba(0, 0, 0, 0.3)" }}
+        className="lyrics-container h-full flex flex-col rounded-sm overflow-hidden"
       >
-        <div className="px-3 py-1.5 border-b border-[var(--copper-border)] bg-[var(--bg-elevated)]">
+        <div className="flex-shrink-0 px-3 py-1.5 border-b border-[var(--copper-border)] bg-[var(--bg-elevated)]">
           <span className="text-xs font-mono uppercase tracking-wider text-[var(--text-muted)]">
             LYRICS:
           </span>
         </div>
-        <div
-          className="p-4 text-center text-[var(--text-muted)] italic text-sm"
-          style={{ maxHeight }}
-        >
+        <div className="flex-1 min-h-0 p-4 flex items-center justify-center text-[var(--text-muted)] italic text-sm">
           Select a track to view lyrics...
         </div>
       </div>
@@ -78,11 +72,10 @@ export default function SyncedLyrics({
 
   return (
     <div
-      className="lyrics-container border border-[var(--copper-border)] rounded-sm overflow-hidden"
-      style={{ boxShadow: "inset 0 1px 3px rgba(0, 0, 0, 0.3)" }}
+      className="lyrics-container h-full flex flex-col rounded-sm overflow-hidden"
     >
       {/* Header */}
-      <div className="flex items-center justify-between px-3 py-1.5 border-b border-[var(--copper-border)] bg-[var(--bg-elevated)]">
+      <div className="flex-shrink-0 flex items-center justify-between px-3 py-1.5 border-b border-[var(--copper-border)] bg-[var(--bg-elevated)]">
         <div className="flex items-center gap-2 min-w-0">
           <span className="text-xs font-mono uppercase tracking-wider text-[var(--text-muted)] flex-shrink-0">
             LYRICS:
@@ -108,8 +101,7 @@ export default function SyncedLyrics({
       {/* Content */}
       <div
         ref={containerRef}
-        className="overflow-y-auto p-4"
-        style={{ maxHeight }}
+        className="flex-1 min-h-0 overflow-y-auto p-4"
       >
         {isLoading ? (
           <div className="flex items-center justify-center py-8">
@@ -139,8 +131,23 @@ export default function SyncedLyrics({
           </div>
         ) : hasSyncedLyrics ? (
           // Synced lyrics display with highlighting
-          <div className="space-y-2">
-            {lines.map((line: ParsedLine, index: number) => {
+          <>
+            {/* Track info header - matches plain lyrics format */}
+            <div className="mb-4 pb-3 border-b border-[var(--copper-border)]">
+              <h3 className="text-sm font-medium text-[var(--text-primary)] truncate">
+                {lyricsData?.trackName}
+              </h3>
+              <p className="text-xs text-[var(--copper)] truncate">
+                {lyricsData?.artistName}
+              </p>
+              {lyricsData?.albumName && (
+                <p className="text-xs text-[var(--text-muted)] truncate mt-0.5">
+                  {lyricsData.albumName}
+                </p>
+              )}
+            </div>
+            <div className="space-y-2">
+              {lines.map((line: ParsedLine, index: number) => {
               const isCurrent = index === currentIndex;
               const isNear = Math.abs(index - currentIndex) <= 2;
 
@@ -166,7 +173,8 @@ export default function SyncedLyrics({
                 </div>
               );
             })}
-          </div>
+            </div>
+          </>
         ) : lyricsData?.lyrics ? (
           // Plain lyrics fallback
           <div className="lyrics-text">
