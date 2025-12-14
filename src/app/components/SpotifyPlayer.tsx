@@ -278,7 +278,7 @@ export default function SpotifyPlayer({
       {/* Mini Playlist */}
       {playlist.length > 0 && (
         <div className="border-t border-[var(--copper-border)]">
-          <div className="px-3 py-1.5 bg-[var(--bg-elevated)] border-b border-[var(--copper-border)]">
+          <div className="px-0 py-0 bg-[var(--bg-elevated)] border-b border-[var(--copper-border)]">
             <span className="text-xs font-mono uppercase tracking-wider text-[var(--text-muted)]">
               QUEUE
             </span>
