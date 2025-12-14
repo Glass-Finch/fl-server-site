@@ -196,52 +196,6 @@ export function getPlaylistId(): string {
 }
 
 /**
- * Audio features for a track from Spotify
- * Used for fallback waveform animation when real audio isn't available
- *
- * Issue #14: Implement fallback audio animation
- */
-export interface AudioFeatures {
-  tempo: number; // BPM
-  energy: number; // 0-1
-  danceability: number; // 0-1
-  valence: number; // 0-1 (musical positivity)
-  acousticness: number; // 0-1
-  instrumentalness: number; // 0-1
-}
-
-/**
- * Get audio features for a track (tempo, energy, etc.)
- * Returns null if track not found or API error
- *
- * @param trackId - Spotify track ID
- */
-export async function getAudioFeatures(trackId: string): Promise<AudioFeatures | null> {
-  try {
-    const response = await spotifyFetch<{
-      tempo: number;
-      energy: number;
-      danceability: number;
-      valence: number;
-      acousticness: number;
-      instrumentalness: number;
-    }>(`/audio-features/${trackId}`);
-
-    return {
-      tempo: response.tempo,
-      energy: response.energy,
-      danceability: response.danceability,
-      valence: response.valence,
-      acousticness: response.acousticness,
-      instrumentalness: response.instrumentalness,
-    };
-  } catch (error) {
-    console.error("Failed to get audio features:", error);
-    return null;
-  }
-}
-
-/**
  * Currently playing track info
  */
 export interface CurrentlyPlaying {

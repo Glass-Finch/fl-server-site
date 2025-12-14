@@ -1,13 +1,15 @@
 import { defineConfig } from 'vitest/config';
+import react from '@vitejs/plugin-react';
 import path from 'path';
 
 export default defineConfig({
+  plugins: [react()],
   test: {
     // Environment
     environment: 'node',
 
-    // Test file patterns
-    include: ['src/**/*.test.ts', 'src/**/*.integration.test.ts'],
+    // Test file patterns (supports both .ts and .tsx)
+    include: ['src/**/*.test.ts', 'src/**/*.test.tsx', 'src/**/*.integration.test.ts'],
     exclude: ['node_modules', '.next', 'scripts'],
 
     // Coverage configuration
@@ -17,6 +19,7 @@ export default defineConfig({
       include: ['src/lib/**/*.ts', 'src/app/api/**/*.ts', 'src/config/**/*.ts'],
       exclude: [
         'src/**/*.test.ts',
+        'src/**/*.test.tsx',
         'src/**/*.integration.test.ts',
         'src/app/page.tsx',
         'src/app/layout.tsx',

@@ -230,12 +230,48 @@ Dashboard uses industrial/technical aesthetic with copper accents.
 
 ---
 
+## Waveform BPM Integration (Complete)
+
+### Background
+
+Spotify deprecated their audio-features API in late 2024. The waveform visualizer now uses ReccoBeats for BPM/energy data.
+
+### ReccoBeats API
+
+ReccoBeats provides free audio features data using Spotify track IDs. No API key required.
+
+- **Base URL:** `https://api.reccobeats.com`
+- **Two-step flow:**
+  1. `GET /v1/track?ids=<spotify_id>` → returns ReccoBeats internal UUID
+  2. `GET /v1/track/<uuid>/audio-features` → returns audio features
+- **Response:** `{ tempo, energy, danceability, ... }`
+
+### Key Files
+
+| File | Purpose |
+|------|---------|
+| `src/lib/reccobeats.ts` | API client with dual caching (ID + features) |
+| `src/lib/reccobeats.test.ts` | 17 unit tests, 100% coverage |
+| `src/lib/reccobeats.integration.test.ts` | 3 real API tests |
+| `src/app/Dashboard.tsx` | Fetches features on track change |
+| `src/app/components/WaveformVisualizer.tsx` | Renders pulsing line |
+| `src/hooks/useAudioAnalyser.ts` | `useSimulatedAudio()` for animation |
+
+### Features
+
+- **150ms fade transition** on track change for smooth visual handoff
+- **Dual-layer caching:** ID cache + features cache to minimize API calls
+- **AbortController:** Proper request cancellation on rapid track changes
+- **Graceful fallback:** Returns `{ tempo: 120, energy: 0.5 }` if API fails
+
+---
+
 ## Open Issues
 
 | # | Priority | Description |
 |---|----------|-------------|
+| #89 | LOW | Mobile waveform display |
 | #83 | LOW | Test coverage for remaining files |
-| #62 | MEDIUM | audio-features API returns 404 |
 | #25 | MEDIUM | Manual domain management |
 
 ---
