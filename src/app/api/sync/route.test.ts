@@ -114,13 +114,13 @@ describe("sync route", () => {
     vi.clearAllMocks();
     vi.unstubAllEnvs();
 
-    // Get mock references
-    mockSpotify = await import("@/lib/spotify") as typeof mockSpotify;
-    mockDomainGenerator = await import("@/lib/domain-generator") as typeof mockDomainGenerator;
-    mockNamesilo = await import("@/lib/namesilo") as typeof mockNamesilo;
-    mockVercel = await import("@/lib/vercel") as typeof mockVercel;
-    mockSupabase = await import("@/lib/supabase") as typeof mockSupabase;
-    mockBudget = await import("@/lib/budget") as typeof mockBudget;
+    // Get mock references (cast through unknown to satisfy TypeScript)
+    mockSpotify = await import("@/lib/spotify") as unknown as typeof mockSpotify;
+    mockDomainGenerator = await import("@/lib/domain-generator") as unknown as typeof mockDomainGenerator;
+    mockNamesilo = await import("@/lib/namesilo") as unknown as typeof mockNamesilo;
+    mockVercel = await import("@/lib/vercel") as unknown as typeof mockVercel;
+    mockSupabase = await import("@/lib/supabase") as unknown as typeof mockSupabase;
+    mockBudget = await import("@/lib/budget") as unknown as typeof mockBudget;
 
     // Default mock implementations for common operations
     mockBudget.isDryRun.mockReturnValue(false);

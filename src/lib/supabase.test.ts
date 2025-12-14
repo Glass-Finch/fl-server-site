@@ -740,7 +740,7 @@ describe("supabase", () => {
         last_snapshot_id: "new_snapshot_123",
       });
       // Should have last_sync_at as an ISO string
-      expect(typeof upsertCall?.args[0].last_sync_at).toBe("string");
+      expect(typeof (upsertCall?.args[0] as { last_sync_at: string }).last_sync_at).toBe("string");
     });
 
     it("updates sync state with lastTrackAddedAt when provided", async () => {

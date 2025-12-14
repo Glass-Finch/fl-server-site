@@ -13,7 +13,7 @@
  * Most Spotify tracks will return 404 and gracefully fall back to defaults.
  */
 
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, beforeEach } from "vitest";
 import { getAudioFeatures, clearCache } from "./reccobeats";
 
 // Known Spotify track IDs
