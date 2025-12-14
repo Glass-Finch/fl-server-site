@@ -146,7 +146,7 @@ export default function SyncedLyrics({
                 </p>
               )}
             </div>
-            <div className="space-y-2">
+            <div className="space-y-0.5">
               {lines.map((line: ParsedLine, index: number) => {
               const isCurrent = index === currentIndex;
               const isNear = Math.abs(index - currentIndex) <= 2;
@@ -156,7 +156,7 @@ export default function SyncedLyrics({
                   key={`${line.time}-${index}`}
                   ref={isCurrent ? currentLineRef : null}
                   className={`
-                    py-1 px-2 rounded transition-all duration-300 font-mono text-sm
+                    py-0.5 px-1 rounded transition-all duration-300 text-xs
                     ${isCurrent
                       ? "text-[var(--copper-light)] bg-[var(--bg-elevated)]"
                       : isNear

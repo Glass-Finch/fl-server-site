@@ -65,7 +65,7 @@ describe('domain-generator', () => {
     });
 
     it('handles mixed content', () => {
-      expect(normalizeTrackName('Fatha Fig Ya')).toBe('fathafigya');
+      expect(normalizeTrackName('Midnight Song')).toBe('midnightso');
       // 'More Trumpets!' -> 'moretrumpets' -> truncated to 10 chars
       expect(normalizeTrackName('More Trumpets!')).toBe('moretrumpe');
     });
@@ -115,10 +115,9 @@ describe('domain-generator', () => {
       ]);
     });
 
-    it('generates correct candidates for Fatha Fig Ya', () => {
-      // Real example from the project
-      const candidates = generateDomainCandidates('Fatha Fig Ya', ['online']);
-      expect(candidates).toEqual(['fatha.online', 'fatha9.online']);
+    it('generates correct candidates for multi-word track names', () => {
+      const candidates = generateDomainCandidates('Midnight Song', ['online']);
+      expect(candidates).toEqual(['midni.online', 'midni9.online']);
     });
 
     it('uses TLDs from environment when not specified', () => {

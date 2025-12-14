@@ -180,7 +180,7 @@ export default function Dashboard({ initialTracks, initialDomains }: Props) {
       {/* Main content */}
       <div className="flex flex-col md:flex-row h-[calc(100vh-41px)]">
         {/* Left Panel: SOURCE // AUDIO INPUT */}
-        <div className="w-full md:w-[380px] md:flex-shrink-0 flex flex-col bg-[var(--bg-panel)]">
+        <div className="w-full md:w-[380px] md:flex-shrink-0 flex flex-col bg-[var(--bg-panel)] md:border-r md:border-[var(--copper-border)]">
           {/* Section header */}
           <div className="px-4 py-3 border-b border-[var(--copper-border)]">
             <h2 className="text-xs font-medium tracking-wider text-[var(--text-muted)]">
@@ -191,7 +191,7 @@ export default function Dashboard({ initialTracks, initialDomains }: Props) {
           </div>
 
           {/* Custom Spotify Player */}
-          <div className="px-4 py-4 flex-shrink-0 border-b border-[var(--copper-border)]">
+          <div className="flex-shrink-0 border-b border-[var(--copper-border)]">
             <SpotifyPlayer
               state={playerState}
               controls={playerControls}
@@ -206,7 +206,7 @@ export default function Dashboard({ initialTracks, initialDomains }: Props) {
           </div>
 
           {/* Synced Lyrics */}
-          <div className="flex-1 min-h-0 flex flex-col px-4 py-2 border-b border-[var(--copper-border)]">
+          <div className="flex-1 min-h-0 flex flex-col border-b border-[var(--copper-border)]">
             {playerState.isReady ? (
               <SyncedLyrics
                 trackName={currentTrack?.name || null}
@@ -259,7 +259,7 @@ export default function Dashboard({ initialTracks, initialDomains }: Props) {
         </div>
 
         {/* Right Panel: MACHINERY // DOMAIN REGISTRY */}
-        <div className="flex-1 flex flex-col min-w-0 bg-[var(--bg-panel)]">
+        <div className="flex-1 flex flex-col min-w-0 bg-[var(--bg-panel)] md:border-l md:border-[var(--copper-border)]">
           {/* Section header */}
           <div className="px-5 py-3 border-b border-[var(--copper-border)] flex items-center justify-between">
             <h2 className="text-xs font-medium tracking-wider text-[var(--text-muted)]">
