@@ -9,6 +9,10 @@ import SpotifyPlayer from "./components/SpotifyPlayer";
 import { useSimulatedAudio } from "../hooks/useAudioAnalyser";
 import { useSpotifyPlayer } from "../hooks/useSpotifyPlayer";
 import { formatRelativeTime } from "../lib/format";
+import { getAudioFeatures, type AudioFeatures } from "../lib/reccobeats";
+
+// Fade duration for waveform transition on track change
+const FADE_DURATION_MS = 150;
 
 interface Track {
   name: string;
@@ -16,11 +20,6 @@ interface Track {
   addedAt: string;
   spotifyUrl: string | null;
   trackId?: string;
-}
-
-interface AudioFeatures {
-  tempo: number;
-  energy: number;
 }
 
 interface Domain {
@@ -62,6 +61,9 @@ export default function Dashboard({ initialTracks, initialDomains }: Props) {
     energy: 0.5,
   });
 
+  // Transition state for smooth fade on track change
+  const [isTransitioning, setIsTransitioning] = useState(false);
+
   // Sync current track from Spotify SDK when available
   useEffect(() => {
     if (playerState.currentTrack) {
@@ -85,27 +87,31 @@ export default function Dashboard({ initialTracks, initialDomains }: Props) {
     playerState.isPlaying ? playerState.position : undefined
   );
 
-  // Fetch audio features when track changes
+  // Fetch audio features from ReccoBeats when track changes
+  // Includes fade transition for smooth visual handoff
+  const trackId = currentTrack?.trackId;
   useEffect(() => {
-    async function fetchAudioFeatures() {
-      if (!currentTrack?.trackId) return;
+    if (!trackId) return;
 
-      try {
-        const res = await fetch(`/api/audio-features?trackId=${currentTrack.trackId}`);
-        if (!res.ok) return;
+    const controller = new AbortController();
 
-        const data = await res.json();
-        setAudioFeatures({
-          tempo: data.tempo || 120,
-          energy: data.energy || 0.5,
-        });
-      } catch (err) {
-        console.error("Failed to fetch audio features:", err);
+    // Start fade-out transition
+    setIsTransitioning(true);
+
+    // Wait for fade-out, then fetch and fade back in
+    const fadeOutTimer = setTimeout(async () => {
+      const features = await getAudioFeatures(trackId, controller.signal);
+      if (!controller.signal.aborted) {
+        setAudioFeatures(features);
+        setIsTransitioning(false);
       }
-    }
+    }, FADE_DURATION_MS);
 
-    fetchAudioFeatures();
-  }, [currentTrack?.trackId]);
+    return () => {
+      clearTimeout(fadeOutTimer);
+      controller.abort();
+    };
+  }, [trackId]);
 
   // Update last sync time display
   const [, forceUpdate] = useState({});
@@ -245,9 +251,9 @@ export default function Dashboard({ initialTracks, initialDomains }: Props) {
         <div className="hidden md:block md:w-[140px] md:flex-shrink-0 bg-[var(--bg-primary)] relative">
           <div className="absolute left-0 right-0 top-1/2 -translate-y-1/2">
             <WaveformVisualizer
-              isActive={playerState.isPlaying}
               orientation="horizontal"
               frequencyData={frequencyData}
+              isTransitioning={isTransitioning}
             />
           </div>
         </div>

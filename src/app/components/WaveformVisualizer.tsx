@@ -4,10 +4,9 @@ import { useEffect, useState, useRef } from "react";
 import type { FrequencyBands } from "../../hooks/useAudioAnalyser";
 
 interface WaveformVisualizerProps {
-  isActive?: boolean;
   orientation?: "horizontal" | "vertical";
   frequencyData?: FrequencyBands | null;
-  barCount?: number; // kept for backwards compat, not used
+  isTransitioning?: boolean;
 }
 
 /**
@@ -17,27 +16,26 @@ interface WaveformVisualizerProps {
  * Minimal aesthetic - just a breathing copper line.
  */
 export default function WaveformVisualizer({
-  isActive = true,
   orientation = "horizontal",
   frequencyData = null,
+  isTransitioning = false,
 }: WaveformVisualizerProps) {
   const [intensity, setIntensity] = useState(0.3);
   const animationRef = useRef<number | null>(null);
 
-  // Use frequency data average if available, otherwise gentle breathing
+  // Use frequency data from useSimulatedAudio hook
+  // The hook provides breathing animation when not playing
   useEffect(() => {
-    if (!isActive) {
-      setIntensity(0.15);
-      return;
-    }
-
+    // If we have frequency data, use it directly
+    // useSimulatedAudio handles both playing (BPM-sync) and idle (breathing) states
     if (frequencyData && frequencyData.average > 0.01) {
-      // Real/simulated audio data - use the average
       setIntensity(0.2 + frequencyData.average * 0.6);
       return;
     }
 
-    // Fallback: gentle breathing animation
+    // Fallback: internal breathing animation (safety net if hook fails)
+    // Note: useSimulatedAudio always provides data, so this rarely triggers.
+    // Kept as defensive fallback in case upstream hook behavior changes.
     const breathe = () => {
       const now = Date.now();
       const phase = (now % 4000) / 4000; // 4 second cycle
@@ -53,14 +51,20 @@ export default function WaveformVisualizer({
         cancelAnimationFrame(animationRef.current);
       }
     };
-  }, [isActive, frequencyData]);
+  }, [frequencyData]);
 
   const lineThickness = Math.max(1, intensity * 4); // 1-4px (thinner)
   const glowIntensity = intensity > 0.5 ? intensity * 0.5 : 0;
 
+  // Fade opacity during track transitions
+  const transitionOpacity = isTransitioning ? 0.2 : 1;
+
   if (orientation === "vertical") {
     return (
-      <div className="h-full w-full flex items-center justify-center">
+      <div
+        className="h-full w-full flex items-center justify-center transition-opacity duration-150"
+        style={{ opacity: transitionOpacity }}
+      >
         <div
           className="rounded-full transition-all duration-100"
           style={{
@@ -78,7 +82,10 @@ export default function WaveformVisualizer({
 
   // Horizontal orientation (default) - connects left panel to right panel
   return (
-    <div className="w-full h-full flex items-center justify-center">
+    <div
+      className="w-full h-full flex items-center justify-center transition-opacity duration-150"
+      style={{ opacity: transitionOpacity }}
+    >
       <div
         className="transition-all duration-100"
         style={{
