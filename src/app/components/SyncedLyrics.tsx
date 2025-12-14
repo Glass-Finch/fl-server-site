@@ -58,9 +58,9 @@ export default function SyncedLyrics({
       <div
         className="lyrics-container h-full flex flex-col rounded-sm overflow-hidden"
       >
-        <div className="flex-shrink-0 px-3 py-1.5 border-b border-[var(--copper-border)] bg-[var(--bg-elevated)]">
+        <div className="flex-shrink-0 px-0 py-0 border-b border-[var(--copper-border)] bg-[var(--bg-elevated)]">
           <span className="text-xs font-mono uppercase tracking-wider text-[var(--text-muted)]">
-            LYRICS:
+            LYRICS
           </span>
         </div>
         <div className="flex-1 min-h-0 p-4 flex items-center justify-center text-[var(--text-muted)] italic text-sm">
@@ -75,10 +75,10 @@ export default function SyncedLyrics({
       className="lyrics-container h-full flex flex-col rounded-sm overflow-hidden"
     >
       {/* Header */}
-      <div className="flex-shrink-0 flex items-center justify-between px-3 py-1.5 border-b border-[var(--copper-border)] bg-[var(--bg-elevated)]">
+      <div className="flex-shrink-0 flex items-center justify-between px-0 py-0 border-b border-[var(--copper-border)] bg-[var(--bg-elevated)]">
         <div className="flex items-center gap-2 min-w-0">
           <span className="text-xs font-mono uppercase tracking-wider text-[var(--text-muted)] flex-shrink-0">
-            LYRICS:
+            LYRICS
           </span>
           {lyricsData?.trackName && (
             <span className="text-xs text-[var(--copper)] truncate">
