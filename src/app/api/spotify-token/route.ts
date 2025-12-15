@@ -13,6 +13,10 @@ import { getSpotifyTokens, saveSpotifyTokens } from "@/lib/supabase";
 
 const SPOTIFY_TOKEN_URL = "https://accounts.spotify.com/api/token";
 
+/**
+ * Get the refresh token from Supabase or fall back to env var
+ * Local function - intentionally not DRY for testability
+ */
 async function getRefreshToken(): Promise<string> {
   // Try Supabase first (Issue #81)
   try {
@@ -24,8 +28,8 @@ async function getRefreshToken(): Promise<string> {
     console.warn("Failed to get tokens from Supabase, falling back to env var:", err);
   }
 
-  // Fall back to env var for initial setup
-  const envToken = process.env.SPOTIFY_REFRESH_TOKEN;
+  // Fall back to env var (trim to prevent whitespace issues - caused production outage)
+  const envToken = process.env.SPOTIFY_REFRESH_TOKEN?.trim();
   if (!envToken) {
     throw new Error("No refresh token available");
   }
@@ -33,8 +37,9 @@ async function getRefreshToken(): Promise<string> {
 }
 
 export async function GET(): Promise<NextResponse> {
-  const clientId = process.env.SPOTIFY_CLIENT_ID;
-  const clientSecret = process.env.SPOTIFY_CLIENT_SECRET;
+  // Trim env vars to prevent whitespace issues (caused production outage)
+  const clientId = process.env.SPOTIFY_CLIENT_ID?.trim();
+  const clientSecret = process.env.SPOTIFY_CLIENT_SECRET?.trim();
 
   if (!clientId || !clientSecret) {
     return NextResponse.json(
@@ -78,7 +83,8 @@ export async function GET(): Promise<NextResponse> {
     const data = await response.json();
 
     // Save tokens to Supabase, including new refresh token if provided (Issue #81)
-    const tokenExpiresAt = Date.now() + data.expires_in * 1000;
+    // Use 60s buffer to refresh before actual expiry (matches spotify.ts)
+    const tokenExpiresAt = Date.now() + (data.expires_in - 60) * 1000;
     const newRefreshToken = data.refresh_token || refreshToken;
 
     try {

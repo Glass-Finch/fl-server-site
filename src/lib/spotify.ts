@@ -46,26 +46,24 @@ export interface PlaylistResponse {
 
 /**
  * Get the refresh token from Supabase or fall back to env var
- * Returns the refresh token to use for token refresh
+ * Local function - intentionally not DRY for testability
  */
 async function getRefreshToken(): Promise<string> {
   // Try Supabase first
   try {
     const storedTokens = await getSpotifyTokens();
     if (storedTokens?.refresh_token) {
-      console.log("Using refresh token from Supabase");
       return storedTokens.refresh_token;
     }
   } catch (err) {
     console.warn("Failed to get tokens from Supabase, falling back to env var:", err);
   }
 
-  // Fall back to env var (initial setup or DB unavailable)
-  const envToken = process.env.SPOTIFY_REFRESH_TOKEN;
+  // Fall back to env var (trim to prevent whitespace issues - caused production outage)
+  const envToken = process.env.SPOTIFY_REFRESH_TOKEN?.trim();
   if (!envToken) {
     throw new Error("No refresh token available in Supabase or SPOTIFY_REFRESH_TOKEN env var");
   }
-  console.log("Using refresh token from env var (will be saved to Supabase)");
   return envToken;
 }
 
@@ -74,8 +72,9 @@ async function getRefreshToken(): Promise<string> {
  * Automatically saves new refresh tokens when Spotify rotates them (Issue #81)
  */
 async function refreshAccessToken(): Promise<string> {
-  const clientId = process.env.SPOTIFY_CLIENT_ID;
-  const clientSecret = process.env.SPOTIFY_CLIENT_SECRET;
+  // Trim env vars to prevent whitespace issues
+  const clientId = process.env.SPOTIFY_CLIENT_ID?.trim();
+  const clientSecret = process.env.SPOTIFY_CLIENT_SECRET?.trim();
 
   if (!clientId || !clientSecret) {
     throw new Error(
@@ -137,10 +136,19 @@ async function getAccessToken(): Promise<string> {
   return refreshAccessToken();
 }
 
+interface SpotifyFetchOptions {
+  allow204?: boolean;
+}
+
 /**
  * Make an authenticated request to the Spotify API
+ * On 401, clears cached token and retries once (Issue #81)
  */
-async function spotifyFetch<T>(endpoint: string): Promise<T> {
+async function spotifyFetch<T>(
+  endpoint: string,
+  retried = false,
+  options?: SpotifyFetchOptions
+): Promise<T | null> {
   const token = await getAccessToken();
   const url = endpoint.startsWith("http") ? endpoint : `${SPOTIFY_API_BASE}${endpoint}`;
 
@@ -150,7 +158,19 @@ async function spotifyFetch<T>(endpoint: string): Promise<T> {
     },
   });
 
+  // Handle 204 No Content (e.g., nothing playing)
+  if (response.status === 204 && options?.allow204) {
+    return null;
+  }
+
   if (!response.ok) {
+    // On 401, clear cache and retry once (Issue #81 requirement)
+    if (response.status === 401 && !retried) {
+      console.warn("Spotify 401 - clearing token cache and retrying...");
+      cachedAccessToken = null;
+      tokenExpiresAt = 0;
+      return spotifyFetch<T>(endpoint, true, options);
+    }
     const error = await response.text();
     throw new Error(`Spotify API error: ${response.status} ${error}`);
   }
@@ -167,7 +187,12 @@ export async function getPlaylist(playlistId?: string): Promise<PlaylistResponse
     throw new Error("Missing SPOTIFY_PLAYLIST_ID");
   }
 
-  return spotifyFetch<PlaylistResponse>(`/playlists/${id}?fields=snapshot_id,tracks(items(added_at,track(id,name,artists(name),album(name),external_urls)),total,next)`);
+  // spotifyFetch returns T | null, but without allow204, null is never returned
+  const result = await spotifyFetch<PlaylistResponse>(`/playlists/${id}?fields=snapshot_id,tracks(items(added_at,track(id,name,artists(name),album(name),external_urls)),total,next)`);
+  if (!result) {
+    throw new Error("Unexpected null response from Spotify API");
+  }
+  return result;
 }
 
 /**
@@ -197,6 +222,9 @@ export async function getAllPlaylistTracksWithSnapshot(playlistId?: string): Pro
   const firstResponse = await spotifyFetch<PlaylistResponse>(
     `/playlists/${id}?fields=snapshot_id,tracks(items(added_at,track(id,name,artists(name),album(name),external_urls)),next)`
   );
+  if (!firstResponse) {
+    throw new Error("Unexpected null response from Spotify API");
+  }
 
   const snapshotId = firstResponse.snapshot_id;
   const tracks: PlaylistTrack[] = [...firstResponse.tracks.items];
@@ -205,6 +233,9 @@ export async function getAllPlaylistTracksWithSnapshot(playlistId?: string): Pro
   let nextUrl = firstResponse.tracks.next;
   while (nextUrl) {
     const response = await spotifyFetch<{ items: PlaylistTrack[]; next: string | null }>(nextUrl);
+    if (!response) {
+      throw new Error("Unexpected null response during pagination");
+    }
     tracks.push(...response.items);
     nextUrl = response.next;
   }
@@ -232,6 +263,9 @@ export async function getPlaylistSnapshotId(playlistId?: string): Promise<string
   const response = await spotifyFetch<{ snapshot_id: string }>(
     `/playlists/${id}?fields=snapshot_id`
   );
+  if (!response) {
+    throw new Error("Unexpected null response from Spotify API");
+  }
   return response.snapshot_id;
 }
 
@@ -256,38 +290,35 @@ export interface CurrentlyPlaying {
 }
 
 /**
+ * Spotify currently playing response shape
+ */
+interface CurrentlyPlayingResponse {
+  item: SpotifyTrack | null;
+  is_playing: boolean;
+  progress_ms: number;
+}
+
+/**
  * Get the currently playing track from the user's Spotify
  * Returns null if nothing is playing or on error
+ * Uses spotifyFetch for 401 retry consistency (Issue #81)
  *
  * Requires scope: user-read-currently-playing
  */
 export async function getCurrentlyPlaying(): Promise<CurrentlyPlaying | null> {
   try {
-    const token = await getAccessToken();
-    const response = await fetch(`${SPOTIFY_API_BASE}/me/player/currently-playing`, {
-      headers: {
-        Authorization: `Bearer ${token}`,
-      },
-    });
-
-    // 204 = nothing playing
-    if (response.status === 204) {
-      return null;
-    }
-
-    if (!response.ok) {
-      console.error("getCurrentlyPlaying error:", response.status);
-      return null;
-    }
-
-    const data = await response.json();
+    const data = await spotifyFetch<CurrentlyPlayingResponse>(
+      "/me/player/currently-playing",
+      false,
+      { allow204: true }
+    );
 
     if (!data?.item) {
       return null;
     }
 
     return {
-      track: data.item as SpotifyTrack,
+      track: data.item,
       isPlaying: data.is_playing,
       progressMs: data.progress_ms,
     };
