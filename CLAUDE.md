@@ -254,8 +254,17 @@ ReccoBeats provides free audio features data using Spotify track IDs. No API key
 | `src/lib/reccobeats.test.ts` | 17 unit tests, 100% coverage |
 | `src/lib/reccobeats.integration.test.ts` | 3 real API tests |
 | `src/app/Dashboard.tsx` | Fetches features on track change |
-| `src/app/components/WaveformVisualizer.tsx` | Renders pulsing line |
+| `src/app/components/WaveformVisualizer.tsx` | Canvas-based rolling waveform |
 | `src/hooks/useAudioAnalyser.ts` | `useSimulatedAudio()` for animation |
+
+### Waveform Visualization
+
+The waveform uses HTML5 Canvas with multi-layer sine waves:
+- **3-layer sine waves** for organic rolling effect
+- **Lerp interpolation** for smooth play/pause transitions (~500ms)
+- **Copper glow effect** (4-16px blur based on intensity)
+- **Amplitude:** 5px idle → 25px on beat
+- **Roll speed:** Faster when more intense
 
 ### Features
 
@@ -263,6 +272,7 @@ ReccoBeats provides free audio features data using Spotify track IDs. No API key
 - **Dual-layer caching:** ID cache + features cache to minimize API calls
 - **AbortController:** Proper request cancellation on rapid track changes
 - **Graceful fallback:** Returns `{ tempo: 120, energy: 0.5 }` if API fails
+- **Idle breathing:** Gentle 4s breathing cycle when not playing
 
 ---
 
