@@ -7,8 +7,8 @@
  * Example: npx tsx scripts/disable-domain.ts happy.online
  */
 
-import { createClient } from "@supabase/supabase-js";
 import { config } from "dotenv";
+import { disableDomain } from "../src/lib/supabase";
 
 // Load .env.local
 config({ path: ".env.local" });
@@ -22,41 +22,15 @@ async function main() {
     process.exit(1);
   }
 
-  const supabaseUrl = process.env.SUPABASE_URL;
-  const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const result = await disableDomain(domain);
 
-  if (!supabaseUrl || !supabaseKey) {
-    console.error("Missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY");
-    process.exit(1);
-  }
-
-  const supabase = createClient(supabaseUrl, supabaseKey);
-
-  // Check if domain exists
-  const { data: existing, error: fetchError } = await supabase
-    .from("domains")
-    .select("*")
-    .eq("domain", domain)
-    .single();
-
-  if (fetchError || !existing) {
-    console.error(`Domain not found: ${domain}`);
-    process.exit(1);
-  }
-
-  // Update domain
-  const { error: updateError } = await supabase
-    .from("domains")
-    .update({ disabled: true })
-    .eq("domain", domain);
-
-  if (updateError) {
-    console.error("Failed to update domain:", updateError.message);
+  if (!result.success) {
+    console.error(result.error);
     process.exit(1);
   }
 
   console.log(`Disabled domain: ${domain}`);
-  console.log(`Previous state: disabled=${existing.disabled}`);
+  console.log(`Previous state: disabled=${result.previousState?.disabled}`);
 }
 
 main().catch((error) => {

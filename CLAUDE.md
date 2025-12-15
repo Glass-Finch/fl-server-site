@@ -282,7 +282,132 @@ The waveform uses HTML5 Canvas with multi-layer sine waves:
 |---|----------|-------------|
 | #89 | LOW | Mobile waveform display |
 | #83 | LOW | Test coverage for remaining files |
-| #25 | MEDIUM | Manual domain management |
+| #95 | MEDIUM | Waveform bugs (idle movement, direction, music response) |
+| #25 | HIGH | Manual domain management |
+
+---
+
+## Manual Domain Management (#25)
+
+### User Stories
+
+#### US-1: Check Domain Availability
+**As a** dashboard user, **I want to** check if a domain is available for purchase, **so that** I can see the price and decide whether to buy it.
+
+**Acceptance Criteria:**
+- Click "Check" button or type `/check <domain>`
+- Enter domain name (e.g., `cooldomain`)
+- See availability status, price, and premium indicator
+- If available: see Purchase/Cancel buttons inline
+- If unavailable: see clear message why (taken, already managed)
+- All checks logged with timestamps
+
+#### US-2: Purchase New Domain
+**As a** dashboard user, **I want to** purchase an available domain directly from the dashboard, **so that** I don't have to use CLI scripts or external tools.
+
+**Acceptance Criteria:**
+- After successful availability check, click "Purchase" button
+- Option to override budget limits via checkbox
+- Domain registered on NameSilo automatically
+- Domain added to Vercel project automatically
+- Domain appears in domain table with "pending" status
+- Success/failure logged in real-time
+- Manual domains do NOT require track association
+
+#### US-3: Add Existing NameSilo Domain
+**As a** dashboard user, **I want to** add a domain I already own on NameSilo, **so that** I can deploy it through the dashboard without re-purchasing.
+
+**Acceptance Criteria:**
+- Click "Add" button or type `/add <domain>`
+- Enter domain name I already own
+- System verifies ownership via NameSilo API
+- If owned: domain added to Vercel + database (cost = $0)
+- If not owned: clear error message
+- Domain appears in table and starts Vercel verification
+
+#### US-4: Disable/Enable Domain
+**As a** dashboard user, **I want to** disable a domain to block access, **so that** visitors get a 404 instead of the site content.
+
+**Acceptance Criteria:**
+- Click actions menu (⋮) on any domain row
+- Select "Disable" to block access (returns 404)
+- Select "Enable" to restore access
+- Status updates immediately in domain table
+- Action logged with timestamp
+
+#### US-5: Set Domain Redirect
+**As a** dashboard user, **I want to** redirect a domain to another URL, **so that** visitors are sent elsewhere instead of seeing site content.
+
+**Acceptance Criteria:**
+- Click actions menu (⋮) on any domain row
+- Select "Set Redirect"
+- Enter target URL (validated)
+- Domain returns 302 redirect to that URL
+- Can clear redirect to restore normal behavior
+- Redirect status shown in domain table
+
+#### US-6: View DNS Details
+**As a** dashboard user, **I want to** see DNS configuration for a domain, **so that** I can troubleshoot verification issues.
+
+**Acceptance Criteria:**
+- Click actions menu (⋮) on any domain row
+- Select "View DNS"
+- See: TXT verification record, A record, current IP, expected IP
+- See verification status (pending/verified)
+- See any error messages
+
+#### US-7: Help/Actions Reference
+**As a** dashboard user, **I want to** see what actions are available, **so that** I don't have to memorize commands.
+
+**Acceptance Criteria:**
+- Click "Help" button or type `/help`
+- See list of available commands with descriptions
+- Shows: `/check`, `/add`, `/remove`, `/refresh`, `/help`
+
+#### US-8: Remove Domain from System
+**As a** dashboard user, **I want to** remove a domain from the dashboard, **so that** it no longer appears in the registry (but stays in NameSilo).
+
+**Acceptance Criteria:**
+- Click actions menu (⋮) → "Remove from system"
+- Confirmation prompt before removal
+- Domain removed from Supabase (not from NameSilo account)
+- Domain no longer appears in domain table
+
+#### US-9: Refresh DNS Status
+**As a** dashboard user, **I want to** force a DNS/verification refresh, **so that** I can see updated status without waiting for auto-sync.
+
+**Acceptance Criteria:**
+- Click actions menu (⋮) → "Refresh status" or type `/refresh <domain>`
+- System re-checks Vercel verification status
+- System re-checks DNS A record
+- Updated status appears in domain table and log
+
+### UI Design: CLI-Style Log Panel
+
+```
+┌────────────────────────────────────────────────┬──────────┐
+│ LOG:                                           │ ACTIONS  │
+├────────────────────────────────────────────────┤──────────┤
+│ 12:34:01 [INFO] Sync complete. 2 domains live  │          │
+│ 12:34:15 > /check cooldomain                   │  [🔍]    │
+│ 12:34:15 [INFO] Checking cooldomain.online...  │  Check   │
+│ 12:34:16 [SUCCESS] Available! $2.99/yr         │          │
+│ 12:34:16 [PROMPT] Purchase? (y/n/override)     │  [➕]    │
+│ 12:34:18 > y                                   │  Add     │
+│ 12:34:19 [INFO] Registering cooldomain.online  │          │
+│ 12:35:00 [SUCCESS] Registered & deployed!      │  [❓]    │
+│                                                │  Help    │
+├────────────────────────────────────────────────┤          │
+│ > cooldomain.online                            │          │
+│   (grayed TLD auto-suggestion)                 │          │
+└────────────────────────────────────────────────┴──────────┘
+```
+
+### Key Behaviors
+- **Command Input**: Always visible at bottom with `>` prompt
+- **Icon Buttons**: Shortcuts that type command + hit Enter for user
+- **Auto-complete**: Inline grayed `.online` suggestion, Tab/Enter to accept
+- **Domain Table Actions**: Three-dot dropdown menu (⋮)
 
 ---
 
