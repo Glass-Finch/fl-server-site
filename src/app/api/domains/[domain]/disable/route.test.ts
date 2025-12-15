@@ -2,7 +2,7 @@
  * Domain Disable/Enable API Route Tests
  */
 
-import { describe, it, expect, vi, beforeEach, Mock } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach, Mock } from "vitest";
 import { NextRequest } from "next/server";
 import { POST } from "./route";
 
