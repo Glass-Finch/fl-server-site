@@ -1,0 +1,113 @@
+/**
+ * Domain Remove API Route Tests
+ */
+
+import { describe, it, expect, vi, beforeEach, afterEach, Mock } from "vitest";
+import { NextRequest } from "next/server";
+import { DELETE } from "./route";
+
+// Mock dependencies
+vi.mock("@/lib/supabase", () => ({
+  removeDomain: vi.fn(),
+  insertLog: vi.fn(),
+}));
+
+// Helper to create test request
+function createRequest(headers: Record<string, string> = {}): NextRequest {
+  return new NextRequest(new URL("http://localhost/api/domains/mydomain.online/remove"), {
+    method: "DELETE",
+    headers,
+  });
+}
+
+describe("DELETE /api/domains/[domain]/remove", () => {
+  let mockSupabase: {
+    removeDomain: Mock;
+    insertLog: Mock;
+  };
+
+  const originalEnv = process.env;
+
+  beforeEach(async () => {
+    vi.clearAllMocks();
+    mockSupabase = (await import("@/lib/supabase")) as unknown as typeof mockSupabase;
+    mockSupabase.insertLog.mockResolvedValue(undefined);
+    process.env = { ...originalEnv, SYNC_SECRET: "test-secret" };
+  });
+
+  afterEach(() => {
+    process.env = originalEnv;
+  });
+
+  it("returns 401 when not authorized", async () => {
+    const request = createRequest();
+    const response = await DELETE(request, { params: Promise.resolve({ domain: "mydomain.online" }) });
+    const json = await response.json();
+
+    expect(response.status).toBe(401);
+    expect(json.error).toBe("Unauthorized");
+  });
+
+  it("removes domain successfully", async () => {
+    mockSupabase.removeDomain.mockResolvedValue({
+      success: true,
+      domain: { domain: "mydomain.online" },
+    });
+
+    const request = createRequest({ Authorization: "Bearer test-secret" });
+    const response = await DELETE(request, { params: Promise.resolve({ domain: "mydomain.online" }) });
+    const json = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(json.success).toBe(true);
+    expect(json.domain).toBe("mydomain.online");
+    expect(mockSupabase.removeDomain).toHaveBeenCalledWith("mydomain.online");
+  });
+
+  it("returns error when domain not found", async () => {
+    mockSupabase.removeDomain.mockResolvedValue({
+      success: false,
+      error: "Domain not found",
+    });
+
+    const request = createRequest({ Authorization: "Bearer test-secret" });
+    const response = await DELETE(request, { params: Promise.resolve({ domain: "notfound.online" }) });
+    const json = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(json.success).toBe(false);
+    expect(json.error).toBe("Domain not found");
+  });
+
+  it("handles errors gracefully", async () => {
+    mockSupabase.removeDomain.mockRejectedValue(new Error("Database error"));
+
+    const request = createRequest({ Authorization: "Bearer test-secret" });
+    const response = await DELETE(request, { params: Promise.resolve({ domain: "mydomain.online" }) });
+    const json = await response.json();
+
+    expect(response.status).toBe(500);
+    expect(json.error).toBe("Database error");
+  });
+
+  it("logs removal action", async () => {
+    mockSupabase.removeDomain.mockResolvedValue({
+      success: true,
+      domain: { domain: "mydomain.online" },
+    });
+
+    const request = createRequest({ Authorization: "Bearer test-secret" });
+    await DELETE(request, { params: Promise.resolve({ domain: "mydomain.online" }) });
+
+    expect(mockSupabase.insertLog).toHaveBeenCalledWith(
+      "info",
+      "Remove requested: mydomain.online",
+      expect.any(Object)
+    );
+    expect(mockSupabase.insertLog).toHaveBeenCalledWith(
+      "success",
+      "Domain removed from system: mydomain.online",
+      expect.any(Object)
+    );
+  });
+});

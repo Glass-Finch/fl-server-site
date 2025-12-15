@@ -1,0 +1,245 @@
+/**
+ * Domain DNS Details API Route Tests
+ *
+ * Tests verify SPECIFIC values and behavior, not just that calls were made.
+ */
+
+import { describe, it, expect, vi, beforeEach, afterEach, Mock } from "vitest";
+import { NextRequest } from "next/server";
+import { GET } from "./route";
+
+// Mock dependencies
+vi.mock("@/lib/supabase", () => ({
+  getDomainByName: vi.fn(),
+  insertLog: vi.fn(),
+}));
+
+vi.mock("@/lib/namesilo", () => ({
+  getDnsRecords: vi.fn(),
+  getDomainInfo: vi.fn(),
+}));
+
+// Helper to create test request
+function createRequest(headers: Record<string, string> = {}): NextRequest {
+  return new NextRequest(new URL("http://localhost/api/domains/music.online/dns"), {
+    method: "GET",
+    headers,
+  });
+}
+
+describe("GET /api/domains/[domain]/dns", () => {
+  let mockSupabase: { getDomainByName: Mock; insertLog: Mock };
+  let mockNamesilo: { getDnsRecords: Mock; getDomainInfo: Mock };
+
+  const originalEnv = process.env;
+
+  // Sample domain record from database
+  const mockDbDomain = {
+    id: "domain-123",
+    domain: "music.online",
+    verification_txt_host: "_vercel.music.online",
+    verification_txt_value: "vc-domain-verify=abc123",
+    vercel_verified: true,
+    vercel_domain_added: true,
+    vercel_nameservers_set: false,
+    verification_attempts: 3,
+  };
+
+  // Sample DNS records
+  const mockDnsRecords = [
+    { record_id: "rec-1", type: "A", host: "music.online", value: "76.76.21.21", ttl: 3600 },
+    { record_id: "rec-2", type: "TXT", host: "_vercel.music.online", value: "vc-domain-verify=abc123", ttl: 3600 },
+  ];
+
+  // Sample NameSilo domain info
+  const mockNamesiloInfo = {
+    domain: "music.online",
+    created: "2024-01-15",
+    expires: "2025-01-15",
+    status: "Active",
+    locked: false,
+    auto_renew: true,
+  };
+
+  beforeEach(async () => {
+    vi.clearAllMocks();
+    mockSupabase = (await import("@/lib/supabase")) as unknown as typeof mockSupabase;
+    mockNamesilo = (await import("@/lib/namesilo")) as unknown as typeof mockNamesilo;
+    mockSupabase.insertLog.mockResolvedValue(undefined);
+    process.env = { ...originalEnv, SYNC_SECRET: "test-secret" };
+  });
+
+  afterEach(() => {
+    process.env = originalEnv;
+  });
+
+  it("returns 401 when authorization header is missing", async () => {
+    const request = createRequest();
+    const response = await GET(request, { params: Promise.resolve({ domain: "music.online" }) });
+    const json = await response.json();
+
+    expect(response.status).toBe(401);
+    expect(json.error).toBe("Unauthorized");
+    // Verify no database calls were made
+    expect(mockSupabase.getDomainByName).not.toHaveBeenCalled();
+  });
+
+  it("returns 401 when authorization header is wrong", async () => {
+    const request = createRequest({ Authorization: "Bearer wrong-secret" });
+    const response = await GET(request, { params: Promise.resolve({ domain: "music.online" }) });
+    const json = await response.json();
+
+    expect(response.status).toBe(401);
+    expect(json.error).toBe("Unauthorized");
+  });
+
+  it("returns error when domain not found in database", async () => {
+    mockSupabase.getDomainByName.mockResolvedValue(null);
+
+    const request = createRequest({ Authorization: "Bearer test-secret" });
+    const response = await GET(request, { params: Promise.resolve({ domain: "notfound.online" }) });
+    const json = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(json.success).toBe(false);
+    expect(json.error).toBe("Domain not found in system");
+    // Verify the exact domain was queried
+    expect(mockSupabase.getDomainByName).toHaveBeenCalledWith("notfound.online");
+    expect(mockSupabase.getDomainByName).toHaveBeenCalledTimes(1);
+  });
+
+  it("returns complete DNS details with all fields populated", async () => {
+    mockSupabase.getDomainByName.mockResolvedValue(mockDbDomain);
+    mockNamesilo.getDnsRecords.mockResolvedValue(mockDnsRecords);
+    mockNamesilo.getDomainInfo.mockResolvedValue(mockNamesiloInfo);
+
+    const request = createRequest({ Authorization: "Bearer test-secret" });
+    const response = await GET(request, { params: Promise.resolve({ domain: "music.online" }) });
+    const json = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(json.success).toBe(true);
+    expect(json.domain).toBe("music.online");
+
+    // Verify exact DNS records returned
+    expect(json.records).toHaveLength(2);
+    expect(json.records[0].type).toBe("A");
+    expect(json.records[0].value).toBe("76.76.21.21");
+    expect(json.records[1].type).toBe("TXT");
+
+    // Verify verification details match database values exactly
+    expect(json.verification.txtHost).toBe("_vercel.music.online");
+    expect(json.verification.txtValue).toBe("vc-domain-verify=abc123");
+    expect(json.verification.verified).toBe(true);
+    expect(json.verification.attempts).toBe(3);
+
+    // Verify Vercel status
+    expect(json.vercel.added).toBe(true);
+    expect(json.vercel.verified).toBe(true);
+    expect(json.vercel.nameserversSet).toBe(false);
+
+    // Verify NameSilo info
+    expect(json.namesilo.created).toBe("2024-01-15");
+    expect(json.namesilo.expires).toBe("2025-01-15");
+    expect(json.namesilo.status).toBe("Active");
+    expect(json.namesilo.locked).toBe(false);
+    expect(json.namesilo.autoRenew).toBe(true);
+
+    // Verify expected A record constant
+    expect(json.expectedARecord).toBe("76.76.21.21");
+  });
+
+  it("continues gracefully when DNS records fetch fails", async () => {
+    mockSupabase.getDomainByName.mockResolvedValue(mockDbDomain);
+    mockNamesilo.getDnsRecords.mockRejectedValue(new Error("NameSilo API timeout"));
+    mockNamesilo.getDomainInfo.mockResolvedValue(mockNamesiloInfo);
+
+    const request = createRequest({ Authorization: "Bearer test-secret" });
+    const response = await GET(request, { params: Promise.resolve({ domain: "music.online" }) });
+    const json = await response.json();
+
+    // Should still succeed with empty records
+    expect(response.status).toBe(200);
+    expect(json.success).toBe(true);
+    expect(json.records).toEqual([]);
+    // NameSilo info should still be present
+    expect(json.namesilo.status).toBe("Active");
+  });
+
+  it("continues gracefully when domain info fetch fails", async () => {
+    mockSupabase.getDomainByName.mockResolvedValue(mockDbDomain);
+    mockNamesilo.getDnsRecords.mockResolvedValue(mockDnsRecords);
+    mockNamesilo.getDomainInfo.mockRejectedValue(new Error("NameSilo API timeout"));
+
+    const request = createRequest({ Authorization: "Bearer test-secret" });
+    const response = await GET(request, { params: Promise.resolve({ domain: "music.online" }) });
+    const json = await response.json();
+
+    // Should still succeed without namesilo info
+    expect(response.status).toBe(200);
+    expect(json.success).toBe(true);
+    expect(json.records).toHaveLength(2);
+    expect(json.namesilo).toBeUndefined();
+  });
+
+  it("returns null verification fields when not set in database", async () => {
+    const domainWithNullVerification = {
+      ...mockDbDomain,
+      verification_txt_host: null,
+      verification_txt_value: null,
+      vercel_verified: false,
+      verification_attempts: 0,
+    };
+    mockSupabase.getDomainByName.mockResolvedValue(domainWithNullVerification);
+    mockNamesilo.getDnsRecords.mockResolvedValue([]);
+    mockNamesilo.getDomainInfo.mockResolvedValue(null);
+
+    const request = createRequest({ Authorization: "Bearer test-secret" });
+    const response = await GET(request, { params: Promise.resolve({ domain: "music.online" }) });
+    const json = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(json.success).toBe(true);
+    expect(json.verification.txtHost).toBeNull();
+    expect(json.verification.txtValue).toBeNull();
+    expect(json.verification.verified).toBe(false);
+    expect(json.verification.attempts).toBe(0);
+  });
+
+  it("logs info and success messages with correct domain", async () => {
+    mockSupabase.getDomainByName.mockResolvedValue(mockDbDomain);
+    mockNamesilo.getDnsRecords.mockResolvedValue(mockDnsRecords);
+    mockNamesilo.getDomainInfo.mockResolvedValue(mockNamesiloInfo);
+
+    const request = createRequest({ Authorization: "Bearer test-secret" });
+    await GET(request, { params: Promise.resolve({ domain: "music.online" }) });
+
+    // Verify exact log messages
+    expect(mockSupabase.insertLog).toHaveBeenCalledWith(
+      "info",
+      "Fetching DNS details: music.online",
+      { domain: "music.online" }
+    );
+    expect(mockSupabase.insertLog).toHaveBeenCalledWith(
+      "success",
+      "DNS details fetched: music.online",
+      expect.objectContaining({
+        domain: "music.online",
+        recordCount: 2,
+        hasCorrectARecord: true,
+      })
+    );
+  });
+
+  it("handles unexpected errors with 500 status", async () => {
+    mockSupabase.getDomainByName.mockRejectedValue(new Error("Database connection failed"));
+
+    const request = createRequest({ Authorization: "Bearer test-secret" });
+    const response = await GET(request, { params: Promise.resolve({ domain: "music.online" }) });
+    const json = await response.json();
+
+    expect(response.status).toBe(500);
+    expect(json.success).toBe(false);
+    expect(json.error).toBe("Database connection failed");
+  });
+});

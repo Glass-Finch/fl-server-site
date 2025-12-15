@@ -1,0 +1,396 @@
+/**
+ * Domain Purchase API Route Tests
+ *
+ * Tests verify SPECIFIC values and behavior, not just that calls were made.
+ * Per CLAUDE.md: Mock operations that cost money (registerDomain)
+ */
+
+import { describe, it, expect, vi, beforeEach, afterEach, Mock } from "vitest";
+import { NextRequest } from "next/server";
+import { POST } from "./route";
+
+// Mock ALL dependencies to prevent real API calls
+vi.mock("@/lib/namesilo", () => ({
+  registerDomain: vi.fn(),
+  checkAvailability: vi.fn(),
+}));
+
+vi.mock("@/lib/supabase", () => ({
+  getDomainByName: vi.fn(),
+  insertDomain: vi.fn(),
+  insertLog: vi.fn(),
+  acquireSyncLock: vi.fn(),
+  releaseSyncLock: vi.fn(),
+}));
+
+vi.mock("@/lib/budget", () => ({
+  canAffordDomain: vi.fn(),
+  recordDomainCost: vi.fn(),
+  isDryRun: vi.fn(),
+}));
+
+vi.mock("@/lib/vercel", () => ({
+  addDomainToProject: vi.fn(),
+}));
+
+// Helper to create test request
+function createRequest(
+  body: { domain: string; overrideBudget?: boolean },
+  headers: Record<string, string> = {}
+): NextRequest {
+  return new NextRequest(new URL("http://localhost/api/domains/purchase"), {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...headers,
+    },
+    body: JSON.stringify(body),
+  });
+}
+
+describe("POST /api/domains/purchase", () => {
+  let mockNamesilo: { registerDomain: Mock; checkAvailability: Mock };
+  let mockSupabase: {
+    getDomainByName: Mock;
+    insertDomain: Mock;
+    insertLog: Mock;
+    acquireSyncLock: Mock;
+    releaseSyncLock: Mock;
+  };
+  let mockBudget: { canAffordDomain: Mock; recordDomainCost: Mock; isDryRun: Mock };
+  let mockVercel: { addDomainToProject: Mock };
+
+  const originalEnv = process.env;
+
+  beforeEach(async () => {
+    vi.clearAllMocks();
+    mockNamesilo = (await import("@/lib/namesilo")) as unknown as typeof mockNamesilo;
+    mockSupabase = (await import("@/lib/supabase")) as unknown as typeof mockSupabase;
+    mockBudget = (await import("@/lib/budget")) as unknown as typeof mockBudget;
+    mockVercel = (await import("@/lib/vercel")) as unknown as typeof mockVercel;
+
+    // Default mocks
+    mockSupabase.insertLog.mockResolvedValue(undefined);
+    mockSupabase.acquireSyncLock.mockResolvedValue(true);
+    mockSupabase.releaseSyncLock.mockResolvedValue(undefined);
+    mockBudget.isDryRun.mockReturnValue(false);
+    mockVercel.addDomainToProject.mockResolvedValue({ name: "music.online", verified: false });
+
+    process.env = { ...originalEnv, SYNC_SECRET: "test-secret" };
+  });
+
+  afterEach(() => {
+    process.env = originalEnv;
+  });
+
+  it("returns 401 when authorization header is missing", async () => {
+    const request = createRequest({ domain: "music.online" });
+    const response = await POST(request);
+    const json = await response.json();
+
+    expect(response.status).toBe(401);
+    expect(json.error).toBe("Unauthorized");
+    // Verify no domain operations were attempted
+    expect(mockNamesilo.registerDomain).not.toHaveBeenCalled();
+    expect(mockNamesilo.checkAvailability).not.toHaveBeenCalled();
+  });
+
+  it("returns 400 when domain parameter is missing", async () => {
+    const request = new NextRequest(new URL("http://localhost/api/domains/purchase"), {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: "Bearer test-secret",
+      },
+      body: JSON.stringify({}),
+    });
+
+    const response = await POST(request);
+    const json = await response.json();
+
+    expect(response.status).toBe(400);
+    expect(json.error).toBe("Missing domain parameter");
+  });
+
+  it("returns 400 for invalid domain format", async () => {
+    const request = createRequest(
+      { domain: "ab" }, // Too short
+      { Authorization: "Bearer test-secret" }
+    );
+
+    const response = await POST(request);
+    const json = await response.json();
+
+    expect(response.status).toBe(400);
+    expect(json.error).toBe("Domain must be at least 3 characters");
+  });
+
+  it("returns error when domain already managed", async () => {
+    mockSupabase.getDomainByName.mockResolvedValue({ id: "existing-123", domain: "music.online" });
+
+    const request = createRequest(
+      { domain: "music.online" },
+      { Authorization: "Bearer test-secret" }
+    );
+
+    const response = await POST(request);
+    const json = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(json.success).toBe(false);
+    expect(json.error).toBe("Domain is already managed in this system");
+    // Should NOT proceed to registration
+    expect(mockNamesilo.registerDomain).not.toHaveBeenCalled();
+  });
+
+  it("returns error when sync lock cannot be acquired", async () => {
+    mockSupabase.getDomainByName.mockResolvedValue(null);
+    mockSupabase.acquireSyncLock.mockResolvedValue(false);
+
+    const request = createRequest(
+      { domain: "music.online" },
+      { Authorization: "Bearer test-secret" }
+    );
+
+    const response = await POST(request);
+    const json = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(json.success).toBe(false);
+    expect(json.error).toBe("Another sync is in progress. Try again in a moment.");
+  });
+
+  it("returns error when domain is not available", async () => {
+    mockSupabase.getDomainByName.mockResolvedValue(null);
+    mockNamesilo.checkAvailability.mockResolvedValue({
+      available: [],
+      unavailable: ["music.online"],
+    });
+
+    const request = createRequest(
+      { domain: "music.online" },
+      { Authorization: "Bearer test-secret" }
+    );
+
+    const response = await POST(request);
+    const json = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(json.success).toBe(false);
+    expect(json.error).toBe("Domain is not available for purchase");
+    // Should release lock even on failure
+    expect(mockSupabase.releaseSyncLock).toHaveBeenCalled();
+  });
+
+  it("requires budget override for premium domains over $50", async () => {
+    mockSupabase.getDomainByName.mockResolvedValue(null);
+    mockNamesilo.checkAvailability.mockResolvedValue({
+      available: [{ domain: "music.online", price: 199.99, premium: 1, renew: 19.99 }],
+      unavailable: [],
+    });
+
+    const request = createRequest(
+      { domain: "music.online" },
+      { Authorization: "Bearer test-secret" }
+    );
+
+    const response = await POST(request);
+    const json = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(json.success).toBe(false);
+    expect(json.error).toContain("Premium domain costs $199.99");
+    expect(json.price).toBe(199.99);
+    // Should NOT register domain
+    expect(mockNamesilo.registerDomain).not.toHaveBeenCalled();
+  });
+
+  it("returns error when budget exceeded", async () => {
+    mockSupabase.getDomainByName.mockResolvedValue(null);
+    mockNamesilo.checkAvailability.mockResolvedValue({
+      available: [{ domain: "music.online", price: 2.99, premium: 0, renew: 8.99 }],
+      unavailable: [],
+    });
+    mockBudget.canAffordDomain.mockResolvedValue(false);
+
+    const request = createRequest(
+      { domain: "music.online" },
+      { Authorization: "Bearer test-secret" }
+    );
+
+    const response = await POST(request);
+    const json = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(json.success).toBe(false);
+    expect(json.error).toBe("Budget exceeded. Use budget override to proceed anyway.");
+    expect(json.price).toBe(2.99);
+  });
+
+  it("skips budget check when overrideBudget is true", async () => {
+    mockSupabase.getDomainByName.mockResolvedValue(null);
+    mockNamesilo.checkAvailability.mockResolvedValue({
+      available: [{ domain: "music.online", price: 2.99, premium: 0, renew: 8.99 }],
+      unavailable: [],
+    });
+    mockBudget.canAffordDomain.mockResolvedValue(false);
+    mockNamesilo.registerDomain.mockResolvedValue({ code: "300", detail: "success" });
+    mockSupabase.insertDomain.mockResolvedValue({ id: "new-123", domain: "music.online" });
+
+    const request = createRequest(
+      { domain: "music.online", overrideBudget: true },
+      { Authorization: "Bearer test-secret" }
+    );
+
+    const response = await POST(request);
+    const json = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(json.success).toBe(true);
+    // Budget check should NOT be called when override is true
+    expect(mockBudget.canAffordDomain).not.toHaveBeenCalled();
+  });
+
+  it("returns dry run response when DRY_RUN is true", async () => {
+    mockSupabase.getDomainByName.mockResolvedValue(null);
+    mockNamesilo.checkAvailability.mockResolvedValue({
+      available: [{ domain: "music.online", price: 2.99, premium: 0, renew: 8.99 }],
+      unavailable: [],
+    });
+    mockBudget.canAffordDomain.mockResolvedValue(true);
+    mockBudget.isDryRun.mockReturnValue(true);
+
+    const request = createRequest(
+      { domain: "music.online" },
+      { Authorization: "Bearer test-secret" }
+    );
+
+    const response = await POST(request);
+    const json = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(json.success).toBe(true);
+    expect(json.dryRun).toBe(true);
+    expect(json.domain).toBe("music.online");
+    expect(json.price).toBe(2.99);
+    // Should NOT call registerDomain in dry run
+    expect(mockNamesilo.registerDomain).not.toHaveBeenCalled();
+    expect(mockSupabase.insertDomain).not.toHaveBeenCalled();
+  });
+
+  it("registers domain and inserts into database on success", async () => {
+    mockSupabase.getDomainByName.mockResolvedValue(null);
+    mockNamesilo.checkAvailability.mockResolvedValue({
+      available: [{ domain: "music.online", price: 2.99, premium: 0, renew: 8.99 }],
+      unavailable: [],
+    });
+    mockBudget.canAffordDomain.mockResolvedValue(true);
+    mockNamesilo.registerDomain.mockResolvedValue({ code: "300", detail: "success" });
+    mockSupabase.insertDomain.mockResolvedValue({ id: "new-123", domain: "music.online" });
+
+    const request = createRequest(
+      { domain: "music.online" },
+      { Authorization: "Bearer test-secret" }
+    );
+
+    const response = await POST(request);
+    const json = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(json.success).toBe(true);
+    expect(json.domain).toBe("music.online");
+    expect(json.price).toBe(2.99);
+
+    // Verify exact domain was registered
+    expect(mockNamesilo.registerDomain).toHaveBeenCalledWith("music.online");
+    expect(mockNamesilo.registerDomain).toHaveBeenCalledTimes(1);
+
+    // Verify cost was recorded
+    expect(mockBudget.recordDomainCost).toHaveBeenCalledWith(2.99);
+
+    // Verify domain was inserted with correct values
+    expect(mockSupabase.insertDomain).toHaveBeenCalledWith(
+      expect.objectContaining({
+        domain: "music.online",
+        label: "music",
+        tld: "online",
+        cost_usd: 2.99,
+        track_id: "",
+        track_name: "Manual Registration",
+        disabled: false,
+      })
+    );
+
+    // Verify Vercel setup was started (async)
+    expect(mockVercel.addDomainToProject).toHaveBeenCalledWith("music.online");
+  });
+
+  it("returns error when registration fails", async () => {
+    mockSupabase.getDomainByName.mockResolvedValue(null);
+    mockNamesilo.checkAvailability.mockResolvedValue({
+      available: [{ domain: "music.online", price: 2.99, premium: 0, renew: 8.99 }],
+      unavailable: [],
+    });
+    mockBudget.canAffordDomain.mockResolvedValue(true);
+    mockNamesilo.registerDomain.mockResolvedValue({
+      code: "261",
+      detail: "Domain already registered",
+    });
+
+    const request = createRequest(
+      { domain: "music.online" },
+      { Authorization: "Bearer test-secret" }
+    );
+
+    const response = await POST(request);
+    const json = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(json.success).toBe(false);
+    expect(json.error).toBe("Registration failed: Domain already registered");
+    // Should NOT insert domain or record cost on failure
+    expect(mockSupabase.insertDomain).not.toHaveBeenCalled();
+    expect(mockBudget.recordDomainCost).not.toHaveBeenCalled();
+  });
+
+  it("always releases sync lock even on error", async () => {
+    mockSupabase.getDomainByName.mockResolvedValue(null);
+    mockNamesilo.checkAvailability.mockRejectedValue(new Error("API error"));
+
+    const request = createRequest(
+      { domain: "music.online" },
+      { Authorization: "Bearer test-secret" }
+    );
+
+    const response = await POST(request);
+    const json = await response.json();
+
+    expect(response.status).toBe(500);
+    expect(json.error).toBe("API error");
+    // Lock should ALWAYS be released
+    expect(mockSupabase.releaseSyncLock).toHaveBeenCalled();
+  });
+
+  it("adds default TLD when not provided", async () => {
+    mockSupabase.getDomainByName.mockResolvedValue(null);
+    mockNamesilo.checkAvailability.mockResolvedValue({
+      available: [{ domain: "music.online", price: 2.99, premium: 0, renew: 8.99 }],
+      unavailable: [],
+    });
+    mockBudget.canAffordDomain.mockResolvedValue(true);
+    mockNamesilo.registerDomain.mockResolvedValue({ code: "300", detail: "success" });
+    mockSupabase.insertDomain.mockResolvedValue({ id: "new-123", domain: "music.online" });
+
+    const request = createRequest(
+      { domain: "music" }, // No TLD
+      { Authorization: "Bearer test-secret" }
+    );
+
+    const response = await POST(request);
+    const json = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(json.success).toBe(true);
+    expect(json.domain).toBe("music.online");
+  });
+});
