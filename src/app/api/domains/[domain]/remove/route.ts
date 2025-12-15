@@ -28,7 +28,8 @@ export async function DELETE(
   }
 
   try {
-    const { domain } = await params;
+    const { domain: rawDomain } = await params;
+    const domain = rawDomain?.toLowerCase().trim();
 
     if (!domain) {
       return NextResponse.json(

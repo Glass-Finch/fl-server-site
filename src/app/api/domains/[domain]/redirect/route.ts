@@ -43,7 +43,8 @@ export async function POST(
   }
 
   try {
-    const { domain } = await params;
+    const { domain: rawDomain } = await params;
+    const domain = rawDomain?.toLowerCase().trim();
 
     if (!domain) {
       return NextResponse.json(
@@ -53,7 +54,15 @@ export async function POST(
     }
 
     // Parse request body
-    const body: RedirectRequest = await request.json();
+    let body: RedirectRequest;
+    try {
+      body = await request.json();
+    } catch {
+      return NextResponse.json(
+        { error: "Invalid JSON in request body" },
+        { status: 400 }
+      );
+    }
     const { redirectUrl } = body;
 
     // Validate redirect URL if provided

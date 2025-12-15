@@ -11,6 +11,7 @@
 "use client";
 
 import { useEffect, useState, useRef, useCallback } from "react";
+import { BREATHING_CYCLE_MS } from "@/lib/constants";
 
 export interface FrequencyBands {
   bass: number[];      // Low frequencies (0-8 bins)
@@ -33,6 +34,21 @@ const DEFAULT_BANDS: FrequencyBands = {
   midAverage: 0,
   trebleAverage: 0,
 };
+
+/** Split frequency data into bass/mid/treble bands */
+function splitFrequencyBands(data: number[], binCount: number) {
+  const bassEnd = Math.floor(binCount * 0.125);  // 0-12.5%
+  const midEnd = Math.floor(binCount * 0.5);     // 12.5-50%
+  return {
+    bass: data.slice(0, bassEnd),
+    mid: data.slice(bassEnd, midEnd),
+    treble: data.slice(midEnd),
+  };
+}
+
+/** Calculate average of number array */
+const calculateAverage = (arr: number[]): number =>
+  arr.length > 0 ? arr.reduce((a, b) => a + b, 0) / arr.length : 0;
 
 /**
  * Hook to extract frequency data from a Web Audio API AnalyserNode.
@@ -70,26 +86,17 @@ export function useAudioAnalyser(
       const normalized = data.map((v) => v / 255);
 
       // Split into frequency bands
-      const bassEnd = Math.floor(binCount * 0.125); // 0-12.5%
-      const midEnd = Math.floor(binCount * 0.5);    // 12.5-50%
-
-      const bass = normalized.slice(0, bassEnd);
-      const mid = normalized.slice(bassEnd, midEnd);
-      const treble = normalized.slice(midEnd);
-
-      // Calculate averages
-      const avg = (arr: number[]) =>
-        arr.length > 0 ? arr.reduce((a, b) => a + b, 0) / arr.length : 0;
+      const { bass, mid, treble } = splitFrequencyBands(normalized, binCount);
 
       setFrequencyBands({
         bass,
         mid,
         treble,
         all: normalized,
-        average: avg(normalized),
-        bassAverage: avg(bass),
-        midAverage: avg(mid),
-        trebleAverage: avg(treble),
+        average: calculateAverage(normalized),
+        bassAverage: calculateAverage(bass),
+        midAverage: calculateAverage(mid),
+        trebleAverage: calculateAverage(treble),
       });
 
       animationRef.current = requestAnimationFrame(update);
@@ -134,11 +141,9 @@ export function useSimulatedAudio(
   useEffect(() => {
     // Issue #47: Subtle breathing animation when idle
     if (!isPlaying) {
-      const breathingCycle = 5000; // 5 second cycle
-
       const breathe = () => {
         const now = Date.now();
-        const phase = (now % breathingCycle) / breathingCycle;
+        const phase = (now % BREATHING_CYCLE_MS) / BREATHING_CYCLE_MS;
 
         // Gentle sine wave for breathing effect (0.1 to 0.25 range)
         const breathValue = 0.15 + 0.1 * Math.sin(phase * Math.PI * 2);
@@ -151,13 +156,12 @@ export function useSimulatedAudio(
           idleBars.push(Math.max(0.08, breathValue + waveOffset));
         }
 
-        const bassEnd = Math.floor(binCount * 0.125);
-        const midEnd = Math.floor(binCount * 0.5);
+        const { bass, mid, treble } = splitFrequencyBands(idleBars, binCount);
 
         setFrequencyBands({
-          bass: idleBars.slice(0, bassEnd),
-          mid: idleBars.slice(bassEnd, midEnd),
-          treble: idleBars.slice(midEnd),
+          bass,
+          mid,
+          treble,
           all: idleBars,
           average: breathValue,
           bassAverage: breathValue,
@@ -222,25 +226,17 @@ export function useSimulatedAudio(
       }
 
       // Split into bands
-      const bassEnd = Math.floor(binCount * 0.125);
-      const midEnd = Math.floor(binCount * 0.5);
-
-      const bass = simulated.slice(0, bassEnd);
-      const mid = simulated.slice(bassEnd, midEnd);
-      const treble = simulated.slice(midEnd);
-
-      const avg = (arr: number[]) =>
-        arr.length > 0 ? arr.reduce((a, b) => a + b, 0) / arr.length : 0;
+      const { bass, mid, treble } = splitFrequencyBands(simulated, binCount);
 
       setFrequencyBands({
         bass,
         mid,
         treble,
         all: simulated,
-        average: avg(simulated),
-        bassAverage: avg(bass),
-        midAverage: avg(mid),
-        trebleAverage: avg(treble),
+        average: calculateAverage(simulated),
+        bassAverage: calculateAverage(bass),
+        midAverage: calculateAverage(mid),
+        trebleAverage: calculateAverage(treble),
       });
 
       animationRef.current = requestAnimationFrame(update);

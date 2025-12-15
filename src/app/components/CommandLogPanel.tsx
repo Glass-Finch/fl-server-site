@@ -13,25 +13,13 @@ import { useRef, useEffect, useState, useCallback, KeyboardEvent } from "react";
 import { useSyncLogs, LogEntry, LogLevel } from "@/hooks/useSyncLogs";
 import { useCommandParser, CommandResult } from "@/hooks/useCommandParser";
 import { getAutocompleteSuggestion } from "@/lib/domain-validation";
+import { UI_COMMAND_DELAY_MS, MAX_LOG_ENTRIES, INITIAL_LOG_FETCH } from "@/lib/constants";
+import { levelColors, levelPrefixes } from "@/lib/log-styles";
 
 interface CommandLogPanelProps {
   authToken: string;
   maxHeight?: string;
 }
-
-const levelColors: Record<LogLevel, string> = {
-  info: "var(--text-muted)",
-  warn: "var(--status-propagating)",
-  error: "var(--status-failed)",
-  success: "var(--status-live)",
-};
-
-const levelPrefixes: Record<LogLevel, string> = {
-  info: "",
-  warn: "WARN: ",
-  error: "ERROR: ",
-  success: "",
-};
 
 export default function CommandLogPanel({
   authToken,
@@ -49,7 +37,7 @@ export default function CommandLogPanel({
   } | null>(null);
 
   // Use the sync logs hook
-  const { logs, isConnected, isLoading, addLocalLog } = useSyncLogs(100, 50);
+  const { logs, isConnected, isLoading, addLocalLog } = useSyncLogs(MAX_LOG_ENTRIES, INITIAL_LOG_FETCH);
 
   // Command parser
   const { parseCommand, executeCommand, executePurchase, executeRemoval, isExecuting } =
@@ -170,7 +158,7 @@ export default function CommandLogPanel({
       // If there's input, check that domain
       const domain = inputValue.trim();
       setInputValue(`/check ${domain}`);
-      setTimeout(() => handleExecuteCommand(`/check ${domain}`), 50);
+      setTimeout(() => handleExecuteCommand(`/check ${domain}`), UI_COMMAND_DELAY_MS);
     } else {
       // Focus input and show hint
       inputRef.current?.focus();
@@ -182,7 +170,7 @@ export default function CommandLogPanel({
     if (inputValue.trim()) {
       const domain = inputValue.trim();
       setInputValue(`/add ${domain}`);
-      setTimeout(() => handleExecuteCommand(`/add ${domain}`), 50);
+      setTimeout(() => handleExecuteCommand(`/add ${domain}`), UI_COMMAND_DELAY_MS);
     } else {
       inputRef.current?.focus();
       addLocalLog("info", "Enter a domain name to add from NameSilo");
@@ -193,7 +181,7 @@ export default function CommandLogPanel({
     if (inputValue.trim()) {
       const domain = inputValue.trim();
       setInputValue(`/remove ${domain}`);
-      setTimeout(() => handleExecuteCommand(`/remove ${domain}`), 50);
+      setTimeout(() => handleExecuteCommand(`/remove ${domain}`), UI_COMMAND_DELAY_MS);
     } else {
       inputRef.current?.focus();
       addLocalLog("info", "Enter a domain name to remove");
