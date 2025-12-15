@@ -12,6 +12,10 @@ vi.mock("@/lib/supabase", () => ({
   insertLog: vi.fn(),
 }));
 
+vi.mock("@/lib/vercel", () => ({
+  removeDomain: vi.fn(),
+}));
+
 // Helper to create test request
 function createRequest(headers: Record<string, string> = {}): NextRequest {
   return new NextRequest(new URL("http://localhost/api/domains/mydomain.online/remove"), {
@@ -25,13 +29,18 @@ describe("DELETE /api/domains/[domain]/remove", () => {
     removeDomain: Mock;
     insertLog: Mock;
   };
+  let mockVercel: {
+    removeDomain: Mock;
+  };
 
   const originalEnv = process.env;
 
   beforeEach(async () => {
     vi.clearAllMocks();
     mockSupabase = (await import("@/lib/supabase")) as unknown as typeof mockSupabase;
+    mockVercel = (await import("@/lib/vercel")) as unknown as typeof mockVercel;
     mockSupabase.insertLog.mockResolvedValue(undefined);
+    mockVercel.removeDomain.mockResolvedValue(undefined);
     process.env = { ...originalEnv, SYNC_SECRET: "test-secret" };
   });
 
@@ -107,6 +116,61 @@ describe("DELETE /api/domains/[domain]/remove", () => {
     expect(mockSupabase.insertLog).toHaveBeenCalledWith(
       "success",
       "Domain removed from system: mydomain.online",
+      expect.any(Object)
+    );
+  });
+
+  it("removes domain from Vercel before database", async () => {
+    mockSupabase.removeDomain.mockResolvedValue({
+      success: true,
+      domain: { domain: "mydomain.online" },
+    });
+
+    const request = createRequest({ Authorization: "Bearer test-secret" });
+    await DELETE(request, { params: Promise.resolve({ domain: "mydomain.online" }) });
+
+    // Verify Vercel removal was called
+    expect(mockVercel.removeDomain).toHaveBeenCalledWith("mydomain.online");
+    // Verify database removal was also called
+    expect(mockSupabase.removeDomain).toHaveBeenCalledWith("mydomain.online");
+  });
+
+  it("continues with database removal even if Vercel removal fails", async () => {
+    mockVercel.removeDomain.mockRejectedValue(new Error("Vercel API error"));
+    mockSupabase.removeDomain.mockResolvedValue({
+      success: true,
+      domain: { domain: "mydomain.online" },
+    });
+
+    const request = createRequest({ Authorization: "Bearer test-secret" });
+    const response = await DELETE(request, { params: Promise.resolve({ domain: "mydomain.online" }) });
+    const json = await response.json();
+
+    // Should still succeed overall
+    expect(response.status).toBe(200);
+    expect(json.success).toBe(true);
+    // Should have logged a warning about Vercel failure
+    expect(mockSupabase.insertLog).toHaveBeenCalledWith(
+      "warn",
+      expect.stringContaining("Vercel removal warning"),
+      expect.any(Object)
+    );
+    // Database removal should still be called
+    expect(mockSupabase.removeDomain).toHaveBeenCalledWith("mydomain.online");
+  });
+
+  it("logs Vercel removal success", async () => {
+    mockSupabase.removeDomain.mockResolvedValue({
+      success: true,
+      domain: { domain: "mydomain.online" },
+    });
+
+    const request = createRequest({ Authorization: "Bearer test-secret" });
+    await DELETE(request, { params: Promise.resolve({ domain: "mydomain.online" }) });
+
+    expect(mockSupabase.insertLog).toHaveBeenCalledWith(
+      "info",
+      "Removed mydomain.online from Vercel",
       expect.any(Object)
     );
   });

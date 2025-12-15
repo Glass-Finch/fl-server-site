@@ -32,9 +32,9 @@ export interface CommandResult {
   message: string;
   data?: unknown;
   followUp?: {
-    type: "purchase";
+    type: "purchase" | "removal";
     domain: string;
-    price: number;
+    price?: number;
   };
 }
 
@@ -48,6 +48,7 @@ export interface UseCommandParserResult {
   parseCommand: (input: string) => ParsedCommand;
   executeCommand: (command: ParsedCommand) => Promise<CommandResult>;
   executePurchase: (domain: string, overrideBudget?: boolean) => Promise<CommandResult>;
+  executeRemoval: (domain: string) => Promise<CommandResult>;
   isExecuting: boolean;
   lastResult: CommandResult | null;
 }
@@ -274,30 +275,17 @@ export function useCommandParser(options: UseCommandParserOptions): UseCommandPa
           }
 
           case "remove": {
-            onLog("info", `Removing domain: ${command.domain}...`);
+            // Prompt for confirmation instead of executing immediately
+            onLog("warn", `Remove ${command.domain} from Vercel and database? (y/n)`);
+            onLog("info", "Domain will remain in your NameSilo account");
 
-            const response = await fetch(
-              `${baseUrl}/api/domains/${encodeURIComponent(command.domain!)}/remove`,
-              {
-                method: "DELETE",
-                headers: { Authorization: `Bearer ${authToken}` },
-              }
-            );
-
-            const data: RemoveResponse = await response.json();
-
-            if (!data.success) {
-              onLog("error", `Remove failed: ${data.error}`);
-              const result: CommandResult = { success: false, message: data.error!, data };
-              setLastResult(result);
-              return result;
-            }
-
-            onLog("success", `Domain removed: ${data.domain}`);
             const result: CommandResult = {
               success: true,
-              message: `Removed ${data.domain}`,
-              data,
+              message: `Confirm removal of ${command.domain}`,
+              followUp: {
+                type: "removal",
+                domain: command.domain!,
+              },
             };
             setLastResult(result);
             return result;
@@ -411,10 +399,57 @@ export function useCommandParser(options: UseCommandParserOptions): UseCommandPa
     [onLog, authToken, baseUrl]
   );
 
+  const executeRemoval = useCallback(
+    async (domain: string): Promise<CommandResult> => {
+      setIsExecuting(true);
+
+      try {
+        onLog("info", `Removing: ${domain}...`);
+
+        const response = await fetch(
+          `${baseUrl}/api/domains/${encodeURIComponent(domain)}/remove`,
+          {
+            method: "DELETE",
+            headers: { Authorization: `Bearer ${authToken}` },
+          }
+        );
+
+        const data: RemoveResponse = await response.json();
+
+        if (!data.success) {
+          onLog("error", `Remove failed: ${data.error}`);
+          const result: CommandResult = { success: false, message: data.error!, data };
+          setLastResult(result);
+          return result;
+        }
+
+        onLog("success", `Domain removed: ${data.domain}`);
+        onLog("info", "Domain remains in your NameSilo account");
+        const result: CommandResult = {
+          success: true,
+          message: `Removed ${data.domain}`,
+          data,
+        };
+        setLastResult(result);
+        return result;
+      } catch (error) {
+        const message = error instanceof Error ? error.message : "Unknown error";
+        onLog("error", `Remove failed: ${message}`);
+        const result: CommandResult = { success: false, message };
+        setLastResult(result);
+        return result;
+      } finally {
+        setIsExecuting(false);
+      }
+    },
+    [onLog, authToken, baseUrl]
+  );
+
   return {
     parseCommand,
     executeCommand,
     executePurchase,
+    executeRemoval,
     isExecuting,
     lastResult,
   };

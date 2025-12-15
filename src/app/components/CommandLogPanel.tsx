@@ -44,12 +44,15 @@ export default function CommandLogPanel({
     domain: string;
     price: number;
   } | null>(null);
+  const [pendingRemoval, setPendingRemoval] = useState<{
+    domain: string;
+  } | null>(null);
 
   // Use the sync logs hook
   const { logs, isConnected, isLoading, addLocalLog } = useSyncLogs(100, 50);
 
   // Command parser
-  const { parseCommand, executeCommand, executePurchase, isExecuting } =
+  const { parseCommand, executeCommand, executePurchase, executeRemoval, isExecuting } =
     useCommandParser({
       onLog: addLocalLog,
       authToken,
@@ -88,9 +91,29 @@ export default function CommandLogPanel({
         return;
       }
 
-      // Cancel pending purchase if new command
+      // Check for removal confirmation
+      if (pendingRemoval && (trimmed === "y" || trimmed === "yes")) {
+        addLocalLog("info", `> ${trimmed}`, true);
+        setInputValue("");
+        const result = await executeRemoval(pendingRemoval.domain);
+        setPendingRemoval(null);
+        return result;
+      }
+
+      if (pendingRemoval && (trimmed === "n" || trimmed === "no")) {
+        addLocalLog("info", `> ${trimmed}`, true);
+        addLocalLog("info", "Removal cancelled");
+        setPendingRemoval(null);
+        setInputValue("");
+        return;
+      }
+
+      // Cancel pending actions if new command
       if (pendingPurchase) {
         setPendingPurchase(null);
+      }
+      if (pendingRemoval) {
+        setPendingRemoval(null);
       }
 
       // Log the command
@@ -105,13 +128,20 @@ export default function CommandLogPanel({
       if (result.followUp?.type === "purchase") {
         setPendingPurchase({
           domain: result.followUp.domain,
-          price: result.followUp.price,
+          price: result.followUp.price!,
+        });
+      }
+
+      // Check for removal follow-up
+      if (result.followUp?.type === "removal") {
+        setPendingRemoval({
+          domain: result.followUp.domain,
         });
       }
 
       return result;
     },
-    [parseCommand, executeCommand, executePurchase, addLocalLog, pendingPurchase]
+    [parseCommand, executeCommand, executePurchase, executeRemoval, addLocalLog, pendingPurchase, pendingRemoval]
   );
 
   // Handle key press
@@ -125,6 +155,10 @@ export default function CommandLogPanel({
       if (pendingPurchase) {
         setPendingPurchase(null);
         addLocalLog("info", "Purchase cancelled");
+      }
+      if (pendingRemoval) {
+        setPendingRemoval(null);
+        addLocalLog("info", "Removal cancelled");
       }
       setInputValue("");
     }
@@ -155,12 +189,29 @@ export default function CommandLogPanel({
     }
   };
 
+  const handleRemoveClick = () => {
+    if (inputValue.trim()) {
+      const domain = inputValue.trim();
+      setInputValue(`/remove ${domain}`);
+      setTimeout(() => handleExecuteCommand(`/remove ${domain}`), 50);
+    } else {
+      inputRef.current?.focus();
+      addLocalLog("info", "Enter a domain name to remove");
+    }
+  };
+
   const handleHelpClick = () => {
     handleExecuteCommand("/help");
   };
 
   const handlePurchaseClick = () => {
     if (pendingPurchase) {
+      handleExecuteCommand("y");
+    }
+  };
+
+  const handleRemovalConfirmClick = () => {
+    if (pendingRemoval) {
       handleExecuteCommand("y");
     }
   };
@@ -234,6 +285,8 @@ export default function CommandLogPanel({
                 placeholder={
                   pendingPurchase
                     ? `Purchase ${pendingPurchase.domain}? (y/n)`
+                    : pendingRemoval
+                    ? `Remove ${pendingRemoval.domain}? (y/n)`
                     : "domain.online or /help"
                 }
                 className="w-full bg-transparent border-none outline-none text-[var(--text-primary)] placeholder:text-[var(--text-muted)]/50"
@@ -273,6 +326,13 @@ export default function CommandLogPanel({
           disabled={isExecuting}
           title="Add existing NameSilo domain"
         />
+        <ActionButton
+          icon="trash"
+          label="REMOVE"
+          onClick={handleRemoveClick}
+          disabled={isExecuting}
+          title="Remove domain from system"
+        />
         {pendingPurchase && (
           <ActionButton
             icon="cart"
@@ -281,6 +341,16 @@ export default function CommandLogPanel({
             disabled={isExecuting}
             highlight
             title={`Purchase ${pendingPurchase.domain}`}
+          />
+        )}
+        {pendingRemoval && (
+          <ActionButton
+            icon="x"
+            label="DEL"
+            onClick={handleRemovalConfirmClick}
+            disabled={isExecuting}
+            danger
+            title={`Confirm removal of ${pendingRemoval.domain}`}
           />
         )}
         <div className="flex-1" />
@@ -327,13 +397,15 @@ function ActionButton({
   onClick,
   disabled,
   highlight,
+  danger,
   title,
 }: {
-  icon: "search" | "plus" | "help" | "cart";
+  icon: "search" | "plus" | "help" | "cart" | "trash" | "x";
   label: string;
   onClick: () => void;
   disabled?: boolean;
   highlight?: boolean;
+  danger?: boolean;
   title?: string;
 }) {
   const icons: Record<string, string> = {
@@ -341,6 +413,8 @@ function ActionButton({
     plus: "M12 4v16m8-8H4",
     help: "M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z",
     cart: "M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z",
+    trash: "M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16",
+    x: "M6 18L18 6M6 6l12 12",
   };
 
   return (
@@ -349,7 +423,9 @@ function ActionButton({
       disabled={disabled}
       title={title}
       className={`flex flex-col items-center gap-0.5 p-1.5 rounded transition-colors ${
-        highlight
+        danger
+          ? "text-[var(--status-failed)] hover:bg-[var(--status-failed)]/20"
+          : highlight
           ? "text-[var(--status-live)] hover:bg-[var(--status-live)]/20"
           : "text-[var(--text-muted)] hover:text-[var(--copper)] hover:bg-[var(--copper)]/10"
       } disabled:opacity-50 disabled:cursor-not-allowed`}
