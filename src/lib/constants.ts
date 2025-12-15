@@ -21,15 +21,15 @@ export const INITIAL_LOG_FETCH = 50;
 export const WAVEFORM_LERP_FACTOR = 0.08;
 /** Minimum wave amplitude in pixels */
 export const WAVEFORM_MIN_AMPLITUDE = 5;
-/** Multiplier for intensity-based amplitude boost */
-export const WAVEFORM_AMPLITUDE_MULTIPLIER = 20;
+/** Multiplier for intensity-based amplitude boost (increased for visible music response - Issue #95) */
+export const WAVEFORM_AMPLITUDE_MULTIPLIER = 35;
 /** Base phase speed for wave rolling */
 export const WAVEFORM_BASE_PHASE_SPEED = 0.03;
 /** Additional phase speed per intensity unit */
 export const WAVEFORM_PHASE_INTENSITY_FACTOR = 0.05;
-/** Idle breathing amplitude range */
-export const WAVEFORM_BREATH_MIN = 0.15;
-export const WAVEFORM_BREATH_RANGE = 0.1;
+/** Idle breathing amplitude range (nearly flat - Issue #95) */
+export const WAVEFORM_BREATH_MIN = 0.02;
+export const WAVEFORM_BREATH_RANGE = 0.01;
 
 // Waveform wave layers - each layer creates organic rolling effect
 export const WAVEFORM_LAYERS = [

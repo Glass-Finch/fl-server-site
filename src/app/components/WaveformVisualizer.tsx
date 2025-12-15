@@ -47,10 +47,13 @@ export default function WaveformVisualizer({
   const isVisibleRef = useRef(true);
 
   // Smooth transition refs for lerp interpolation
-  const targetIntensityRef = useRef(0.2);
-  const currentIntensityRef = useRef(0.2);
-  const targetBassRef = useRef(0.2);
-  const currentBassRef = useRef(0.2);
+  const targetIntensityRef = useRef(0.1);
+  const currentIntensityRef = useRef(0.1);
+  const targetBassRef = useRef(0.1);
+  const currentBassRef = useRef(0.1);
+  // Lerp phase speed to prevent jitter (Issue #95)
+  const targetPhaseSpeedRef = useRef(WAVEFORM_BASE_PHASE_SPEED);
+  const currentPhaseSpeedRef = useRef(WAVEFORM_BASE_PHASE_SPEED);
 
   // Issue #112: Pause animation when tab is hidden to save CPU
   useEffect(() => {
@@ -114,8 +117,11 @@ export default function WaveformVisualizer({
       // Amplitude: minimum + intensity-driven boost
       const amplitude = WAVEFORM_MIN_AMPLITUDE + (intensity + bassIntensity) * WAVEFORM_AMPLITUDE_MULTIPLIER;
 
-      // Roll speed: base speed + intensity boost
-      phaseRef.current += WAVEFORM_BASE_PHASE_SPEED + intensity * WAVEFORM_PHASE_INTENSITY_FACTOR;
+      // Roll speed: base speed + intensity boost (lerped to prevent jitter - Issue #95)
+      targetPhaseSpeedRef.current = WAVEFORM_BASE_PHASE_SPEED + intensity * WAVEFORM_PHASE_INTENSITY_FACTOR;
+      currentPhaseSpeedRef.current += (targetPhaseSpeedRef.current - currentPhaseSpeedRef.current) * WAVEFORM_LERP_FACTOR;
+      // Subtract phase for LEFT→RIGHT flow (Issue #95)
+      phaseRef.current -= currentPhaseSpeedRef.current;
 
       // Clear and prepare canvas
       ctx.clearRect(0, 0, width, height);

@@ -91,7 +91,10 @@ export function useSyncLogs(
         // Subscribe to new logs
         unsubscribe = subscribeToLogs((newLog) => {
           const entry = syncLogToLogEntry(newLog);
-          setLogs((prev) => [...prev.slice(-(maxLogs - 1)), entry]);
+          setLogs((prev) => {
+            const newLogs = [...prev, entry];
+            return newLogs.slice(-maxLogs);
+          });
         });
 
         setIsConnected(true);
@@ -125,7 +128,10 @@ export function useSyncLogs(
         message,
         isCommand,
       };
-      setLogs((prev) => [...prev.slice(-(maxLogs - 1)), entry]);
+      setLogs((prev) => {
+        const newLogs = [...prev, entry];
+        return newLogs.slice(-maxLogs);
+      });
     },
     [maxLogs]
   );

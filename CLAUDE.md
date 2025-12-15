@@ -479,6 +479,39 @@ npm run enable-domain <domain>        # Re-enable a domain
 npm run redirect-domain <domain> <url> # Set redirect
 ```
 
+### Supabase Migrations
+
+Migrations are stored in `supabase/migrations/`. To apply them:
+
+```bash
+# Check migration status
+supabase migration list
+
+# Push new migrations to remote database
+supabase db push
+
+# If old migrations fail (tables already exist), mark them as applied first:
+supabase migration repair --status applied 20251210000000 20251210000001 ...
+
+# Then push only new migrations
+supabase db push
+
+# Dry run to preview changes
+supabase db push --dry-run
+
+# Force push all migrations (use with caution)
+supabase db push --include-all
+```
+
+**Creating new migrations:**
+```bash
+# Create timestamped migration file
+supabase migration new my_migration_name
+# Edit: supabase/migrations/YYYYMMDDHHMMSS_my_migration_name.sql
+```
+
+**Docs:** [Supabase CLI Migrations](https://supabase.com/docs/reference/cli/supabase-db-push)
+
 ### Common Tasks
 
 **Check Sync Status:**

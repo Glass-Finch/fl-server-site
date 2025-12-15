@@ -4,9 +4,16 @@
  * Required env vars:
  * - SPOTIFY_CLIENT_ID
  * - SPOTIFY_CLIENT_SECRET
- * - SPOTIFY_REFRESH_TOKEN
+ * - SPOTIFY_REFRESH_TOKEN (only for initial setup, then stored in Supabase)
  * - SPOTIFY_PLAYLIST_ID
+ *
+ * Token storage (Issue #81):
+ * - Tokens are stored in Supabase for automatic rotation
+ * - When Spotify returns a new refresh_token, it's saved automatically
+ * - Falls back to env var for initial setup or if DB unavailable
  */
+
+import { getSpotifyTokens, saveSpotifyTokens } from "./supabase";
 
 const SPOTIFY_TOKEN_URL = "https://accounts.spotify.com/api/token";
 const SPOTIFY_API_BASE = "https://api.spotify.com/v1";
@@ -38,18 +45,45 @@ export interface PlaylistResponse {
 }
 
 /**
+ * Get the refresh token from Supabase or fall back to env var
+ * Returns the refresh token to use for token refresh
+ */
+async function getRefreshToken(): Promise<string> {
+  // Try Supabase first
+  try {
+    const storedTokens = await getSpotifyTokens();
+    if (storedTokens?.refresh_token) {
+      console.log("Using refresh token from Supabase");
+      return storedTokens.refresh_token;
+    }
+  } catch (err) {
+    console.warn("Failed to get tokens from Supabase, falling back to env var:", err);
+  }
+
+  // Fall back to env var (initial setup or DB unavailable)
+  const envToken = process.env.SPOTIFY_REFRESH_TOKEN;
+  if (!envToken) {
+    throw new Error("No refresh token available in Supabase or SPOTIFY_REFRESH_TOKEN env var");
+  }
+  console.log("Using refresh token from env var (will be saved to Supabase)");
+  return envToken;
+}
+
+/**
  * Refresh the Spotify access token using the stored refresh token
+ * Automatically saves new refresh tokens when Spotify rotates them (Issue #81)
  */
 async function refreshAccessToken(): Promise<string> {
   const clientId = process.env.SPOTIFY_CLIENT_ID;
   const clientSecret = process.env.SPOTIFY_CLIENT_SECRET;
-  const refreshToken = process.env.SPOTIFY_REFRESH_TOKEN;
 
-  if (!clientId || !clientSecret || !refreshToken) {
+  if (!clientId || !clientSecret) {
     throw new Error(
-      "Missing Spotify credentials: SPOTIFY_CLIENT_ID, SPOTIFY_CLIENT_SECRET, or SPOTIFY_REFRESH_TOKEN"
+      "Missing Spotify credentials: SPOTIFY_CLIENT_ID or SPOTIFY_CLIENT_SECRET"
     );
   }
+
+  const refreshToken = await getRefreshToken();
 
   const response = await fetch(SPOTIFY_TOKEN_URL, {
     method: "POST",
@@ -72,6 +106,23 @@ async function refreshAccessToken(): Promise<string> {
   cachedAccessToken = data.access_token;
   // Token expires in data.expires_in seconds, cache until 60s before expiry
   tokenExpiresAt = Date.now() + (data.expires_in - 60) * 1000;
+
+  // Save tokens to Supabase (handles token rotation - Issue #81)
+  // If Spotify returns a new refresh_token, save it; otherwise keep the current one
+  const newRefreshToken = data.refresh_token || refreshToken;
+  try {
+    await saveSpotifyTokens({
+      access_token: data.access_token,
+      refresh_token: newRefreshToken,
+      token_expires_at: new Date(tokenExpiresAt).toISOString(),
+    });
+    if (data.refresh_token) {
+      console.log("Spotify returned new refresh token - saved to Supabase");
+    }
+  } catch (err) {
+    // Don't fail the request if we can't save to Supabase
+    console.error("Failed to save tokens to Supabase:", err);
+  }
 
   return data.access_token;
 }

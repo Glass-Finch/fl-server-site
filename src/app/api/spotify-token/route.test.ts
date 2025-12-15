@@ -2,10 +2,22 @@
  * Spotify Token API Route Tests
  *
  * Tests for the Spotify access token refresh endpoint
+ * Issue #81: Tests Supabase token storage integration
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { GET } from "./route";
+
+// Mock Supabase functions
+vi.mock("@/lib/supabase", () => ({
+  getSpotifyTokens: vi.fn(),
+  saveSpotifyTokens: vi.fn(),
+}));
+
+import { getSpotifyTokens, saveSpotifyTokens } from "@/lib/supabase";
+
+const mockGetSpotifyTokens = vi.mocked(getSpotifyTokens);
+const mockSaveSpotifyTokens = vi.mocked(saveSpotifyTokens);
 
 // Mock global fetch
 const mockFetch = vi.fn();
@@ -19,6 +31,9 @@ beforeEach(() => {
   process.env.SPOTIFY_CLIENT_ID = "test-client-id";
   process.env.SPOTIFY_CLIENT_SECRET = "test-client-secret";
   process.env.SPOTIFY_REFRESH_TOKEN = "test-refresh-token";
+  // Default: no token in Supabase
+  mockGetSpotifyTokens.mockResolvedValue(null);
+  mockSaveSpotifyTokens.mockResolvedValue();
 });
 
 afterEach(() => {
@@ -50,14 +65,140 @@ describe("GET /api/spotify-token", () => {
       expect(json.error).toBe("Spotify credentials not configured");
     });
 
-    it("returns 500 when SPOTIFY_REFRESH_TOKEN is missing", async () => {
+    it("returns 500 when no refresh token available (env and Supabase)", async () => {
       delete process.env.SPOTIFY_REFRESH_TOKEN;
+      mockGetSpotifyTokens.mockResolvedValue(null);
 
       const response = await GET();
       const json = await response.json();
 
       expect(response.status).toBe(500);
-      expect(json.error).toBe("Spotify credentials not configured");
+      expect(json.error).toBe("No refresh token available");
+    });
+  });
+
+  describe("Supabase token storage (Issue #81)", () => {
+    it("uses refresh token from Supabase when available", async () => {
+      mockGetSpotifyTokens.mockResolvedValue({
+        access_token: "old-access-token",
+        refresh_token: "supabase-refresh-token",
+        token_expires_at: new Date().toISOString(),
+      });
+
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        json: () =>
+          Promise.resolve({
+            access_token: "new-access-token",
+            expires_in: 3600,
+          }),
+      });
+
+      await GET();
+
+      // Verify it used the Supabase token, not env var
+      const callArgs = mockFetch.mock.calls[0];
+      const body = callArgs[1].body as URLSearchParams;
+      expect(body.get("refresh_token")).toBe("supabase-refresh-token");
+    });
+
+    it("falls back to env var when Supabase returns null", async () => {
+      mockGetSpotifyTokens.mockResolvedValue(null);
+
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        json: () =>
+          Promise.resolve({
+            access_token: "new-access-token",
+            expires_in: 3600,
+          }),
+      });
+
+      await GET();
+
+      const callArgs = mockFetch.mock.calls[0];
+      const body = callArgs[1].body as URLSearchParams;
+      expect(body.get("refresh_token")).toBe("test-refresh-token");
+    });
+
+    it("falls back to env var when Supabase throws error", async () => {
+      mockGetSpotifyTokens.mockRejectedValue(new Error("DB connection failed"));
+
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        json: () =>
+          Promise.resolve({
+            access_token: "new-access-token",
+            expires_in: 3600,
+          }),
+      });
+
+      await GET();
+
+      const callArgs = mockFetch.mock.calls[0];
+      const body = callArgs[1].body as URLSearchParams;
+      expect(body.get("refresh_token")).toBe("test-refresh-token");
+    });
+
+    it("saves tokens to Supabase after successful refresh", async () => {
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        json: () =>
+          Promise.resolve({
+            access_token: "new-access-token",
+            expires_in: 3600,
+          }),
+      });
+
+      await GET();
+
+      expect(mockSaveSpotifyTokens).toHaveBeenCalledWith(
+        expect.objectContaining({
+          access_token: "new-access-token",
+          refresh_token: "test-refresh-token",
+        })
+      );
+    });
+
+    it("saves new refresh token when Spotify returns one (token rotation)", async () => {
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        json: () =>
+          Promise.resolve({
+            access_token: "new-access-token",
+            expires_in: 3600,
+            refresh_token: "rotated-refresh-token",
+          }),
+      });
+
+      await GET();
+
+      expect(mockSaveSpotifyTokens).toHaveBeenCalledWith(
+        expect.objectContaining({
+          access_token: "new-access-token",
+          refresh_token: "rotated-refresh-token",
+        })
+      );
+    });
+
+    it("continues even if Supabase save fails", async () => {
+      mockSaveSpotifyTokens.mockRejectedValue(new Error("DB write failed"));
+
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        json: () =>
+          Promise.resolve({
+            access_token: "new-access-token",
+            expires_in: 3600,
+          }),
+      });
+
+      const response = await GET();
+      const json = await response.json();
+
+      // Should still return success
+      expect(response.status).toBe(200);
+      expect(json.access_token).toBe("new-access-token");
     });
   });
 

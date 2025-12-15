@@ -5,20 +5,50 @@
  * Returns a fresh access token for use with Spotify Web Playback SDK
  *
  * Issue #12: Token endpoint for SDK
+ * Issue #81: Uses Supabase token storage with automatic rotation
  */
 
 import { NextResponse } from "next/server";
+import { getSpotifyTokens, saveSpotifyTokens } from "@/lib/supabase";
 
 const SPOTIFY_TOKEN_URL = "https://accounts.spotify.com/api/token";
+
+async function getRefreshToken(): Promise<string> {
+  // Try Supabase first (Issue #81)
+  try {
+    const storedTokens = await getSpotifyTokens();
+    if (storedTokens?.refresh_token) {
+      return storedTokens.refresh_token;
+    }
+  } catch (err) {
+    console.warn("Failed to get tokens from Supabase, falling back to env var:", err);
+  }
+
+  // Fall back to env var for initial setup
+  const envToken = process.env.SPOTIFY_REFRESH_TOKEN;
+  if (!envToken) {
+    throw new Error("No refresh token available");
+  }
+  return envToken;
+}
 
 export async function GET(): Promise<NextResponse> {
   const clientId = process.env.SPOTIFY_CLIENT_ID;
   const clientSecret = process.env.SPOTIFY_CLIENT_SECRET;
-  const refreshToken = process.env.SPOTIFY_REFRESH_TOKEN;
 
-  if (!clientId || !clientSecret || !refreshToken) {
+  if (!clientId || !clientSecret) {
     return NextResponse.json(
       { error: "Spotify credentials not configured" },
+      { status: 500 }
+    );
+  }
+
+  let refreshToken: string;
+  try {
+    refreshToken = await getRefreshToken();
+  } catch {
+    return NextResponse.json(
+      { error: "No refresh token available" },
       { status: 500 }
     );
   }
@@ -46,6 +76,20 @@ export async function GET(): Promise<NextResponse> {
     }
 
     const data = await response.json();
+
+    // Save tokens to Supabase, including new refresh token if provided (Issue #81)
+    const tokenExpiresAt = Date.now() + data.expires_in * 1000;
+    const newRefreshToken = data.refresh_token || refreshToken;
+
+    try {
+      await saveSpotifyTokens({
+        access_token: data.access_token,
+        refresh_token: newRefreshToken,
+        token_expires_at: new Date(tokenExpiresAt).toISOString(),
+      });
+    } catch (err) {
+      console.warn("Failed to save tokens to Supabase:", err);
+    }
 
     // Return token with expiry info
     return NextResponse.json({
