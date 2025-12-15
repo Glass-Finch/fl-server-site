@@ -3,12 +3,13 @@
  *
  * DELETE /api/domains/[domain]/remove
  *
- * Removes a domain from the system (Supabase database).
+ * Removes a domain from Vercel project and Supabase database.
  * Does NOT remove the domain from NameSilo - it stays in the registrar account.
  */
 
 import { NextRequest, NextResponse } from "next/server";
 import { removeDomain, insertLog } from "@/lib/supabase";
+import { removeDomain as removeFromVercel } from "@/lib/vercel";
 import { isAuthorized } from "@/lib/auth";
 
 export interface RemoveResponse {
@@ -38,7 +39,17 @@ export async function DELETE(
 
     await insertLog("info", `Remove requested: ${domain}`, { domain });
 
-    // Call shared function
+    // 1. Remove from Vercel first (so domain stops serving)
+    try {
+      await removeFromVercel(domain);
+      await insertLog("info", `Removed ${domain} from Vercel`, { domain });
+    } catch (vercelError) {
+      // Log but continue - domain might not be in Vercel
+      const vercelMsg = vercelError instanceof Error ? vercelError.message : "Unknown error";
+      await insertLog("warn", `Vercel removal warning: ${vercelMsg}`, { domain, error: vercelMsg });
+    }
+
+    // 2. Remove from database
     const result = await removeDomain(domain);
 
     if (!result.success) {
