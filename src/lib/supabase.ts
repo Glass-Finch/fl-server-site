@@ -60,6 +60,23 @@ export function getSupabaseClient(): SupabaseClient {
   return supabase;
 }
 
+/**
+ * Extract error message from any thrown value
+ * Handles Error instances, objects with message property, and other types
+ */
+function getErrorMessage(err: unknown): string {
+  if (err instanceof Error) {
+    return err.message;
+  }
+  if (typeof err === "object" && err !== null && "message" in err) {
+    return String((err as { message: unknown }).message);
+  }
+  if (typeof err === "string") {
+    return err;
+  }
+  return "Unknown error";
+}
+
 // -----------------------------------------------------------------------------
 // Domain operations
 // -----------------------------------------------------------------------------
@@ -547,8 +564,7 @@ export async function disableDomain(
       previousState: { disabled: existing.disabled },
     };
   } catch (err) {
-    const message = err instanceof Error ? err.message : "Unknown error";
-    return { success: false, error: message };
+    return { success: false, error: getErrorMessage(err) };
   }
 }
 
@@ -584,8 +600,7 @@ export async function enableDomain(
       },
     };
   } catch (err) {
-    const message = err instanceof Error ? err.message : "Unknown error";
-    return { success: false, error: message };
+    return { success: false, error: getErrorMessage(err) };
   }
 }
 
@@ -625,8 +640,7 @@ export async function setDomainRedirect(
       previousState: { redirect_to: existing.redirect_to },
     };
   } catch (err) {
-    const message = err instanceof Error ? err.message : "Unknown error";
-    return { success: false, error: message };
+    return { success: false, error: getErrorMessage(err) };
   }
 }
 
@@ -662,7 +676,6 @@ export async function removeDomain(
       previousState: existing,
     };
   } catch (err) {
-    const message = err instanceof Error ? err.message : "Unknown error";
-    return { success: false, error: message };
+    return { success: false, error: getErrorMessage(err) };
   }
 }

@@ -592,7 +592,17 @@ describe("sync route", () => {
       expect(json.domainsRegistered).toBe(1);
       expect(json.details.registered).toContain("newso.online ($2.99)");
       expect(mockNamesilo.registerDomain).toHaveBeenCalledWith("newso.online");
-      expect(mockSupabase.insertDomain).toHaveBeenCalled();
+      // Verify SPECIFIC domain data was inserted
+      expect(mockSupabase.insertDomain).toHaveBeenCalledWith(
+        expect.objectContaining({
+          domain: "newso.online",
+          label: "newso",
+          tld: "online",
+          cost_usd: 2.99,
+          track_id: "new-track",
+          track_name: "New Song",
+        })
+      );
       expect(mockBudget.recordDomainCost).toHaveBeenCalledWith(2.99);
     });
 
@@ -731,7 +741,13 @@ describe("sync route", () => {
 
       expect(json.domainsAddedToVercel).toBe(1);
       expect(mockVercel.addDomainToProject).toHaveBeenCalledWith("test.online");
-      expect(mockNamesilo.addDnsRecord).toHaveBeenCalled();
+      // Verify SPECIFIC DNS record was added
+      expect(mockNamesilo.addDnsRecord).toHaveBeenCalledWith(
+        "test.online",
+        "TXT",
+        "_vercel.test.online",
+        "verify123"
+      );
     });
 
     it("verifies pending domains", async () => {

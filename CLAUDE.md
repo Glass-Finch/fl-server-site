@@ -154,7 +154,10 @@ npm run build      # Build check
 |------|--------|
 | `src/lib/spotify.ts` | 100% ✅ |
 | `src/lib/supabase.ts` | 100% ✅ |
+| `src/lib/vercel.ts` | 100% ✅ |
+| `src/lib/auth.ts` | 100% ✅ |
 | `src/app/api/sync/route.ts` | 100% ✅ |
+| Domain management routes | 93-100% ✅ |
 | Other files | See issue #83 |
 
 ---
@@ -182,6 +185,7 @@ GitHub Actions (5 min cron)
 | `src/lib/vercel.ts` | Vercel domain setup |
 | `src/lib/supabase.ts` | Database operations |
 | `src/lib/budget.ts` | Spending limits |
+| `src/lib/auth.ts` | Shared API authentication |
 
 ### Database Tables (Supabase)
 
@@ -283,13 +287,19 @@ The waveform uses HTML5 Canvas with multi-layer sine waves:
 | #89 | LOW | Mobile waveform display |
 | #83 | LOW | Test coverage for remaining files |
 | #95 | MEDIUM | Waveform bugs (idle movement, direction, music response) |
-| #25 | HIGH | Manual domain management |
+
+### Recently Completed
+
+| # | Description |
+|---|-------------|
+| #25 | Manual domain management (all 9 user stories implemented) |
+| #91 | Strengthen weak test assertions |
 
 ---
 
-## Manual Domain Management (#25)
+## Manual Domain Management (#25) ✅ IMPLEMENTED
 
-### User Stories
+### User Stories (All Complete)
 
 #### US-1: Check Domain Availability
 **As a** dashboard user, **I want to** check if a domain is available for purchase, **so that** I can see the price and decide whether to buy it.
@@ -408,6 +418,22 @@ The waveform uses HTML5 Canvas with multi-layer sine waves:
 - **Icon Buttons**: Shortcuts that type command + hit Enter for user
 - **Auto-complete**: Inline grayed `.online` suggestion, Tab/Enter to accept
 - **Domain Table Actions**: Three-dot dropdown menu (⋮)
+
+### Implementation Details
+
+| Component | File |
+|-----------|------|
+| Command parser hook | `src/hooks/useCommandParser.ts` |
+| Log panel component | `src/app/components/CommandLogPanel.tsx` |
+| Domain actions menu | `src/app/components/DomainActionsMenu.tsx` |
+| Check API | `src/app/api/domains/check/route.ts` |
+| Purchase API | `src/app/api/domains/purchase/route.ts` |
+| Add existing API | `src/app/api/domains/add-existing/route.ts` |
+| Disable API | `src/app/api/domains/[domain]/disable/route.ts` |
+| Redirect API | `src/app/api/domains/[domain]/redirect/route.ts` |
+| DNS API | `src/app/api/domains/[domain]/dns/route.ts` |
+| Refresh API | `src/app/api/domains/[domain]/refresh/route.ts` |
+| Remove API | `src/app/api/domains/[domain]/remove/route.ts` |
 
 ---
 

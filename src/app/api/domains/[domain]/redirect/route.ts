@@ -10,6 +10,7 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { setDomainRedirect, insertLog } from "@/lib/supabase";
+import { isAuthorized } from "@/lib/auth";
 
 interface RedirectRequest {
   redirectUrl: string | null;
@@ -20,19 +21,6 @@ export interface RedirectResponse {
   domain?: string;
   redirectUrl?: string | null;
   error?: string;
-}
-
-// Authenticate request
-function isAuthorized(request: NextRequest): boolean {
-  const authHeader = request.headers.get("authorization");
-  const syncSecret = process.env.SYNC_SECRET;
-
-  if (!syncSecret) {
-    console.warn("SYNC_SECRET not configured");
-    return false;
-  }
-
-  return authHeader === `Bearer ${syncSecret}`;
 }
 
 // Validate URL format

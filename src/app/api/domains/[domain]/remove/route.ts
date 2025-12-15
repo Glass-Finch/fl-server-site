@@ -9,24 +9,12 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { removeDomain, insertLog } from "@/lib/supabase";
+import { isAuthorized } from "@/lib/auth";
 
 export interface RemoveResponse {
   success: boolean;
   domain?: string;
   error?: string;
-}
-
-// Authenticate request
-function isAuthorized(request: NextRequest): boolean {
-  const authHeader = request.headers.get("authorization");
-  const syncSecret = process.env.SYNC_SECRET;
-
-  if (!syncSecret) {
-    console.warn("SYNC_SECRET not configured");
-    return false;
-  }
-
-  return authHeader === `Bearer ${syncSecret}`;
 }
 
 export async function DELETE(

@@ -15,6 +15,7 @@ A dashboard that combines a Spotify player with automatic domain registration. W
 - **Synced Lyrics** - Karaoke-style lyrics from LRCLIB, synced to playback position
 - **Rolling Waveform** - Canvas-based multi-layer sine wave visualization synced to BPM via ReccoBeats API
 - **Domain Registry** - Live view of registered domains and sync logs
+- **Manual Domain Management** - CLI-style command panel for domain operations
 
 ### Automatic Domain Registration
 
@@ -68,6 +69,43 @@ npm run disable-domain <domain>   # Block a domain (404)
 npm run enable-domain <domain>    # Re-enable a domain
 npm run redirect-domain <d> <url> # Set redirect
 ```
+
+## Manual Domain Management
+
+The dashboard includes a CLI-style command panel for managing domains without using external tools.
+
+### Dashboard Commands
+
+| Command | Description |
+|---------|-------------|
+| `/check <domain>` | Check availability and price |
+| `/add <domain>` | Add existing NameSilo domain to system |
+| `/refresh <domain>` | Force DNS/verification status refresh |
+| `/help` | Show available commands |
+
+### Domain Actions Menu
+
+Click the ⋮ menu on any domain row for:
+- **Disable/Enable** - Block or restore domain access
+- **Set Redirect** - Redirect to another URL
+- **View DNS** - See DNS configuration details
+- **Refresh Status** - Force status refresh
+- **Remove** - Remove from system (keeps in NameSilo)
+
+### Management API Endpoints
+
+| Endpoint | Method | Description |
+|----------|--------|-------------|
+| `/api/domains/check` | POST | Check domain availability |
+| `/api/domains/purchase` | POST | Purchase and deploy domain |
+| `/api/domains/add-existing` | POST | Add owned domain to system |
+| `/api/domains/[domain]/disable` | POST | Disable/enable domain |
+| `/api/domains/[domain]/redirect` | POST | Set/clear redirect |
+| `/api/domains/[domain]/dns` | GET | Get DNS details |
+| `/api/domains/[domain]/refresh` | POST | Refresh domain status |
+| `/api/domains/[domain]/remove` | DELETE | Remove from system |
+
+All endpoints require `Authorization: Bearer <SYNC_SECRET>` header.
 
 ## Configuration
 

@@ -516,11 +516,14 @@ describe("namesilo", () => {
       // Should not throw
       await addDnsRecord("test.online", "TXT", "_vercel", "verify-token-123");
 
-      expect(mockFetch).toHaveBeenCalled();
+      // Verify SPECIFIC URL parameters
+      expect(mockFetch).toHaveBeenCalledTimes(1);
       const calledUrl = mockFetch.mock.calls[0][0] as string;
       expect(calledUrl).toContain("dnsAddRecord");
+      expect(calledUrl).toContain("domain=test.online");
       expect(calledUrl).toContain("rrtype=TXT");
       expect(calledUrl).toContain("rrhost=_vercel");
+      expect(calledUrl).toContain("rrvalue=verify-token-123");
     });
 
     it("throws on API error", async () => {

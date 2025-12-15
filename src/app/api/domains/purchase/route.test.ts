@@ -178,8 +178,11 @@ describe("POST /api/domains/purchase", () => {
     expect(response.status).toBe(200);
     expect(json.success).toBe(false);
     expect(json.error).toBe("Domain is not available for purchase");
-    // Should release lock even on failure
-    expect(mockSupabase.releaseSyncLock).toHaveBeenCalled();
+    // Should release lock even on failure - verify lock ID pattern
+    expect(mockSupabase.releaseSyncLock).toHaveBeenCalledTimes(1);
+    expect(mockSupabase.releaseSyncLock).toHaveBeenCalledWith(
+      expect.stringMatching(/^purchase-\d+$/)
+    );
   });
 
   it("requires budget override for premium domains over $50", async () => {
@@ -367,8 +370,11 @@ describe("POST /api/domains/purchase", () => {
 
     expect(response.status).toBe(500);
     expect(json.error).toBe("API error");
-    // Lock should ALWAYS be released
-    expect(mockSupabase.releaseSyncLock).toHaveBeenCalled();
+    // Lock should ALWAYS be released - verify lock ID pattern
+    expect(mockSupabase.releaseSyncLock).toHaveBeenCalledTimes(1);
+    expect(mockSupabase.releaseSyncLock).toHaveBeenCalledWith(
+      expect.stringMatching(/^purchase-\d+$/)
+    );
   });
 
   it("adds default TLD when not provided", async () => {

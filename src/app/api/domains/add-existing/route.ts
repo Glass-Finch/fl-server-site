@@ -13,6 +13,7 @@ import { verifyDomainOwnership } from "@/lib/namesilo";
 import { getDomainByName, insertDomain, insertLog } from "@/lib/supabase";
 import { validateDomain, parseDomainInput } from "@/lib/domain-validation";
 import { addDomainToProject } from "@/lib/vercel";
+import { isAuthorized } from "@/lib/auth";
 
 interface AddExistingRequest {
   domain: string;
@@ -22,19 +23,6 @@ export interface AddExistingResponse {
   success: boolean;
   domain?: string;
   error?: string;
-}
-
-// Authenticate request
-function isAuthorized(request: NextRequest): boolean {
-  const authHeader = request.headers.get("authorization");
-  const syncSecret = process.env.SYNC_SECRET;
-
-  if (!syncSecret) {
-    console.warn("SYNC_SECRET not configured");
-    return false;
-  }
-
-  return authHeader === `Bearer ${syncSecret}`;
 }
 
 export async function POST(request: NextRequest): Promise<NextResponse> {

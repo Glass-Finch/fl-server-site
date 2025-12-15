@@ -15,6 +15,7 @@ import {
 } from "@/lib/supabase";
 import { getDnsRecords } from "@/lib/namesilo";
 import { getDomainStatus, verifyDomain } from "@/lib/vercel";
+import { isAuthorized } from "@/lib/auth";
 
 export interface RefreshResponse {
   success: boolean;
@@ -29,19 +30,6 @@ export interface RefreshResponse {
 }
 
 const VERCEL_IP = "76.76.21.21";
-
-// Authenticate request
-function isAuthorized(request: NextRequest): boolean {
-  const authHeader = request.headers.get("authorization");
-  const syncSecret = process.env.SYNC_SECRET;
-
-  if (!syncSecret) {
-    console.warn("SYNC_SECRET not configured");
-    return false;
-  }
-
-  return authHeader === `Bearer ${syncSecret}`;
-}
 
 export async function POST(
   request: NextRequest,

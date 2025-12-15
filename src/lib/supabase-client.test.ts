@@ -207,7 +207,11 @@ describe("supabase-client", () => {
       const logs = await getRecentLogsClient();
 
       expect(logs).toEqual([]);
-      expect(consoleErrorSpy).toHaveBeenCalled();
+      // Verify SPECIFIC error message was logged
+      expect(consoleErrorSpy).toHaveBeenCalledWith(
+        "Failed to fetch logs:",
+        expect.objectContaining({ message: "Database error" })
+      );
     });
   });
 

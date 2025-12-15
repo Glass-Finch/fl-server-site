@@ -364,6 +364,17 @@ describe("supabase", () => {
 
       expect(result.size).toBe(0);
     });
+
+    it("throws on database error", async () => {
+      const { getAllProcessedTrackIds } = await import("./supabase");
+
+      mockClient.setNextResponse(null, { message: "Query failed", code: "42703" });
+
+      await expect(getAllProcessedTrackIds()).rejects.toMatchObject({
+        message: "Query failed",
+        code: "42703",
+      });
+    });
   });
 
   describe("insertDomain", () => {
@@ -472,6 +483,34 @@ describe("supabase", () => {
         domain_count: 1,
       });
     });
+
+    it("throws when update fails", async () => {
+      const { incrementDailySpend } = await import("./supabase");
+
+      // Existing record found
+      mockClient.setNextResponse({ date: "2025-12-10", total_cost_usd: 5, domain_count: 2 }, null);
+      // Update fails
+      mockClient.setNextResponse(null, { message: "Update failed", code: "23505" });
+
+      await expect(incrementDailySpend(2.99)).rejects.toMatchObject({
+        message: "Update failed",
+        code: "23505",
+      });
+    });
+
+    it("throws when insert fails", async () => {
+      const { incrementDailySpend } = await import("./supabase");
+
+      // No existing record
+      mockClient.setNextResponse(null, null);
+      // Insert fails
+      mockClient.setNextResponse(null, { message: "Insert failed", code: "23502" });
+
+      await expect(incrementDailySpend(2.99)).rejects.toMatchObject({
+        message: "Insert failed",
+        code: "23502",
+      });
+    });
   });
 
   describe("updateDomain", () => {
@@ -538,6 +577,17 @@ describe("supabase", () => {
 
       expect(result).toEqual([]);
     });
+
+    it("throws on database error", async () => {
+      const { getAllDomains } = await import("./supabase");
+
+      mockClient.setNextResponse(null, { message: "Connection timeout", code: "ETIMEDOUT" });
+
+      await expect(getAllDomains()).rejects.toMatchObject({
+        message: "Connection timeout",
+        code: "ETIMEDOUT",
+      });
+    });
   });
 
   describe("getDomainsNeedingVerification", () => {
@@ -550,6 +600,17 @@ describe("supabase", () => {
 
       expect(result).toHaveLength(1);
       expect(mockClient.from).toHaveBeenCalledWith("domains");
+    });
+
+    it("throws on database error", async () => {
+      const { getDomainsNeedingVerification } = await import("./supabase");
+
+      mockClient.setNextResponse(null, { message: "Database error", code: "42P01" });
+
+      await expect(getDomainsNeedingVerification()).rejects.toMatchObject({
+        message: "Database error",
+        code: "42P01",
+      });
     });
   });
 
@@ -620,6 +681,32 @@ describe("supabase", () => {
       expect(result).toHaveLength(2);
       expect(result[0].track?.id).toBe("track1");
       expect(result[1].track).toBeNull();
+    });
+
+    it("filters out null and primitive entries in tracks array", async () => {
+      const { getPlaylistFromCache } = await import("./supabase");
+
+      const mixedTracks = [
+        // Valid track
+        { added_at: "2025-12-10T00:00:00Z", track: { id: "track1", name: "Song 1", artists: [{ name: "Artist" }], album: { name: "Album" }, external_urls: { spotify: "url" } } },
+        // Invalid - null entry (not an object)
+        null,
+        // Invalid - string entry (not an object)
+        "invalid-string",
+        // Invalid - number entry (not an object)
+        12345,
+        // Invalid - track is a string (not null and not object)
+        { added_at: "2025-12-08T00:00:00Z", track: "not-an-object" },
+        // Invalid - track is a number (not null and not object)
+        { added_at: "2025-12-07T00:00:00Z", track: 999 },
+      ];
+      mockClient.setNextResponse({ id: "current", tracks: mixedTracks, snapshot_id: "snap123" }, null);
+
+      const result = await getPlaylistFromCache();
+
+      // Should only return the 1 valid track
+      expect(result).toHaveLength(1);
+      expect(result[0].track?.id).toBe("track1");
     });
 
     it("queries correct table and id", async () => {
@@ -1031,6 +1118,358 @@ describe("supabase", () => {
       const result = await getRecentLogs();
 
       expect(result).toEqual([]);
+    });
+  });
+
+describe("getErrorMessage (via domain functions)", () => {
+    it("extracts message from Error instance", async () => {
+      const { disableDomain } = await import("./supabase");
+
+      const existingDomain = createDomainFixture({ domain: "test.online" });
+      mockClient.setNextResponse(existingDomain, null);
+      // Simulate throwing an actual Error
+      mockClient.setNextResponse(null, new Error("Real error message"));
+
+      const result = await disableDomain("test.online");
+
+      expect(result.success).toBe(false);
+      expect(result.error).toBe("Real error message");
+    });
+
+    it("extracts message from object with message property", async () => {
+      const { disableDomain } = await import("./supabase");
+
+      const existingDomain = createDomainFixture({ domain: "test.online" });
+      mockClient.setNextResponse(existingDomain, null);
+      mockClient.setNextResponse(null, { message: "Object message" });
+
+      const result = await disableDomain("test.online");
+
+      expect(result.success).toBe(false);
+      expect(result.error).toBe("Object message");
+    });
+
+    it("handles string errors", async () => {
+      const { disableDomain } = await import("./supabase");
+
+      const existingDomain = createDomainFixture({ domain: "test.online" });
+      mockClient.setNextResponse(existingDomain, null);
+      mockClient.setNextResponse(null, "String error");
+
+      const result = await disableDomain("test.online");
+
+      expect(result.success).toBe(false);
+      expect(result.error).toBe("String error");
+    });
+
+    it("returns Unknown error for unhandled types", async () => {
+      const { disableDomain } = await import("./supabase");
+
+      const existingDomain = createDomainFixture({ domain: "test.online" });
+      mockClient.setNextResponse(existingDomain, null);
+      mockClient.setNextResponse(null, 12345); // number, not handled
+
+      const result = await disableDomain("test.online");
+
+      expect(result.success).toBe(false);
+      expect(result.error).toBe("Unknown error");
+    });
+
+  });
+
+  describe("disableDomain", () => {
+    it("returns error when domain not found", async () => {
+      const { disableDomain } = await import("./supabase");
+
+      // getDomainByName returns null
+      mockClient.setNextResponse(null, null);
+
+      const result = await disableDomain("notfound.online");
+
+      expect(result.success).toBe(false);
+      expect(result.error).toBe("Domain not found: notfound.online");
+    });
+
+    it("disables domain and returns previous state", async () => {
+      const { disableDomain } = await import("./supabase");
+
+      const existingDomain = createDomainFixture({ domain: "test.online", disabled: false });
+      const updatedDomain = { ...existingDomain, disabled: true };
+
+      // getDomainByName returns existing domain
+      mockClient.setNextResponse(existingDomain, null);
+      // updateDomain succeeds
+      mockClient.setNextResponse(updatedDomain, null);
+      // insertLog succeeds
+      mockClient.setNextResponse(null, null);
+
+      const result = await disableDomain("test.online");
+
+      expect(result.success).toBe(true);
+      expect(result.domain?.disabled).toBe(true);
+      expect(result.previousState).toEqual({ disabled: false });
+    });
+
+    it("calls updateDomain with disabled: true", async () => {
+      const { disableDomain } = await import("./supabase");
+
+      const existingDomain = createDomainFixture({ domain: "test.online", disabled: false });
+
+      mockClient.setNextResponse(existingDomain, null);
+      mockClient.setNextResponse({ ...existingDomain, disabled: true }, null);
+      mockClient.setNextResponse(null, null);
+
+      await disableDomain("test.online");
+
+      // Verify update was called with correct params
+      const calls = mockClient.getMethodCalls();
+      const updateCall = calls.find(c => c.method === "update");
+      expect(updateCall).toBeDefined();
+      expect(updateCall?.args[0]).toEqual({ disabled: true });
+    });
+
+    it("returns error on database failure", async () => {
+      const { disableDomain } = await import("./supabase");
+
+      const existingDomain = createDomainFixture({ domain: "test.online" });
+
+      mockClient.setNextResponse(existingDomain, null);
+      mockClient.setNextResponse(null, { message: "Database error" });
+
+      const result = await disableDomain("test.online");
+
+      expect(result.success).toBe(false);
+      expect(result.error).toBe("Database error");
+    });
+  });
+
+  describe("enableDomain", () => {
+    it("returns error when domain not found", async () => {
+      const { enableDomain } = await import("./supabase");
+
+      mockClient.setNextResponse(null, null);
+
+      const result = await enableDomain("notfound.online");
+
+      expect(result.success).toBe(false);
+      expect(result.error).toBe("Domain not found: notfound.online");
+    });
+
+    it("enables domain and clears redirect", async () => {
+      const { enableDomain } = await import("./supabase");
+
+      const existingDomain = createDomainFixture({
+        domain: "test.online",
+        disabled: true,
+        redirect_to: "https://old.com",
+      });
+      const updatedDomain = { ...existingDomain, disabled: false, redirect_to: null };
+
+      mockClient.setNextResponse(existingDomain, null);
+      mockClient.setNextResponse(updatedDomain, null);
+      mockClient.setNextResponse(null, null);
+
+      const result = await enableDomain("test.online");
+
+      expect(result.success).toBe(true);
+      expect(result.domain?.disabled).toBe(false);
+      expect(result.domain?.redirect_to).toBeNull();
+      expect(result.previousState).toEqual({
+        disabled: true,
+        redirect_to: "https://old.com",
+      });
+    });
+
+    it("calls updateDomain with disabled: false and redirect_to: null", async () => {
+      const { enableDomain } = await import("./supabase");
+
+      const existingDomain = createDomainFixture({ domain: "test.online", disabled: true });
+
+      mockClient.setNextResponse(existingDomain, null);
+      mockClient.setNextResponse({ ...existingDomain, disabled: false, redirect_to: null }, null);
+      mockClient.setNextResponse(null, null);
+
+      await enableDomain("test.online");
+
+      const calls = mockClient.getMethodCalls();
+      const updateCall = calls.find(c => c.method === "update");
+      expect(updateCall).toBeDefined();
+      expect(updateCall?.args[0]).toEqual({ disabled: false, redirect_to: null });
+    });
+
+    it("returns error on database failure", async () => {
+      const { enableDomain } = await import("./supabase");
+
+      const existingDomain = createDomainFixture({ domain: "test.online" });
+
+      mockClient.setNextResponse(existingDomain, null);
+      mockClient.setNextResponse(null, { message: "Connection refused" });
+
+      const result = await enableDomain("test.online");
+
+      expect(result.success).toBe(false);
+      expect(result.error).toBe("Connection refused");
+    });
+  });
+
+  describe("setDomainRedirect", () => {
+    it("returns error when domain not found", async () => {
+      const { setDomainRedirect } = await import("./supabase");
+
+      mockClient.setNextResponse(null, null);
+
+      const result = await setDomainRedirect("notfound.online", "https://target.com");
+
+      expect(result.success).toBe(false);
+      expect(result.error).toBe("Domain not found: notfound.online");
+    });
+
+    it("returns error for invalid URL", async () => {
+      const { setDomainRedirect } = await import("./supabase");
+
+      const existingDomain = createDomainFixture({ domain: "test.online" });
+      mockClient.setNextResponse(existingDomain, null);
+
+      const result = await setDomainRedirect("test.online", "not-a-valid-url");
+
+      expect(result.success).toBe(false);
+      expect(result.error).toBe("Invalid URL: not-a-valid-url");
+    });
+
+    it("sets redirect URL and returns previous state", async () => {
+      const { setDomainRedirect } = await import("./supabase");
+
+      const existingDomain = createDomainFixture({
+        domain: "test.online",
+        redirect_to: null,
+      });
+      const updatedDomain = { ...existingDomain, redirect_to: "https://newsite.com" };
+
+      mockClient.setNextResponse(existingDomain, null);
+      mockClient.setNextResponse(updatedDomain, null);
+      mockClient.setNextResponse(null, null);
+
+      const result = await setDomainRedirect("test.online", "https://newsite.com");
+
+      expect(result.success).toBe(true);
+      expect(result.domain?.redirect_to).toBe("https://newsite.com");
+      expect(result.previousState).toEqual({ redirect_to: null });
+    });
+
+    it("clears redirect when null is passed", async () => {
+      const { setDomainRedirect } = await import("./supabase");
+
+      const existingDomain = createDomainFixture({
+        domain: "test.online",
+        redirect_to: "https://old.com",
+      });
+      const updatedDomain = { ...existingDomain, redirect_to: null };
+
+      mockClient.setNextResponse(existingDomain, null);
+      mockClient.setNextResponse(updatedDomain, null);
+      mockClient.setNextResponse(null, null);
+
+      const result = await setDomainRedirect("test.online", null);
+
+      expect(result.success).toBe(true);
+      expect(result.domain?.redirect_to).toBeNull();
+      expect(result.previousState).toEqual({ redirect_to: "https://old.com" });
+    });
+
+    it("calls updateDomain with correct redirect_to value", async () => {
+      const { setDomainRedirect } = await import("./supabase");
+
+      const existingDomain = createDomainFixture({ domain: "test.online" });
+
+      mockClient.setNextResponse(existingDomain, null);
+      mockClient.setNextResponse({ ...existingDomain, redirect_to: "https://target.com" }, null);
+      mockClient.setNextResponse(null, null);
+
+      await setDomainRedirect("test.online", "https://target.com");
+
+      const calls = mockClient.getMethodCalls();
+      const updateCall = calls.find(c => c.method === "update");
+      expect(updateCall).toBeDefined();
+      expect(updateCall?.args[0]).toEqual({ redirect_to: "https://target.com" });
+    });
+
+    it("returns error on database failure", async () => {
+      const { setDomainRedirect } = await import("./supabase");
+
+      const existingDomain = createDomainFixture({ domain: "test.online" });
+
+      mockClient.setNextResponse(existingDomain, null);
+      mockClient.setNextResponse(null, { message: "Timeout" });
+
+      const result = await setDomainRedirect("test.online", "https://target.com");
+
+      expect(result.success).toBe(false);
+      expect(result.error).toBe("Timeout");
+    });
+  });
+
+  describe("removeDomain", () => {
+    it("returns error when domain not found", async () => {
+      const { removeDomain } = await import("./supabase");
+
+      mockClient.setNextResponse(null, null);
+
+      const result = await removeDomain("notfound.online");
+
+      expect(result.success).toBe(false);
+      expect(result.error).toBe("Domain not found: notfound.online");
+    });
+
+    it("removes domain and returns removed domain data", async () => {
+      const { removeDomain } = await import("./supabase");
+
+      const existingDomain = createDomainFixture({
+        domain: "test.online",
+        track_name: "Test Track",
+      });
+
+      mockClient.setNextResponse(existingDomain, null);
+      mockClient.setNextResponse(null, null); // delete succeeds
+      mockClient.setNextResponse(null, null); // insertLog succeeds
+
+      const result = await removeDomain("test.online");
+
+      expect(result.success).toBe(true);
+      expect(result.domain?.domain).toBe("test.online");
+      expect(result.previousState).toEqual(existingDomain);
+    });
+
+    it("calls delete with correct domain filter", async () => {
+      const { removeDomain } = await import("./supabase");
+
+      const existingDomain = createDomainFixture({ domain: "test.online" });
+
+      mockClient.setNextResponse(existingDomain, null);
+      mockClient.setNextResponse(null, null);
+      mockClient.setNextResponse(null, null);
+
+      await removeDomain("test.online");
+
+      expect(mockClient.from).toHaveBeenCalledWith("domains");
+      const calls = mockClient.getMethodCalls();
+      const deleteCall = calls.find(c => c.method === "delete");
+      expect(deleteCall).toBeDefined();
+      const eqCall = calls.find(c => c.method === "eq" && c.args[0] === "domain");
+      expect(eqCall?.args[1]).toBe("test.online");
+    });
+
+    it("returns error on database failure", async () => {
+      const { removeDomain } = await import("./supabase");
+
+      const existingDomain = createDomainFixture({ domain: "test.online" });
+
+      mockClient.setNextResponse(existingDomain, null);
+      mockClient.setNextResponse(null, { message: "Foreign key constraint" });
+
+      const result = await removeDomain("test.online");
+
+      expect(result.success).toBe(false);
+      expect(result.error).toBe("Foreign key constraint");
     });
   });
 });
