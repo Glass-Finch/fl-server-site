@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import WaveformVisualizer from "./components/WaveformVisualizer";
-import LogPanel from "./components/LogPanel";
+import CommandLogPanel from "./components/CommandLogPanel";
 import DomainTable from "./components/DomainTable";
 import SyncedLyrics from "./components/SyncedLyrics";
 import SpotifyPlayer from "./components/SpotifyPlayer";
@@ -32,6 +32,7 @@ interface Domain {
   verified: boolean;
   dnsConfigured: boolean;
   disabled: boolean;
+  redirectTo: string | null;
   error: string | null;
   dnsOk?: boolean;
   dnsIp?: string;
@@ -42,9 +43,10 @@ interface Domain {
 interface Props {
   initialTracks: Track[];
   initialDomains: Domain[];
+  authToken: string;
 }
 
-export default function Dashboard({ initialTracks, initialDomains }: Props) {
+export default function Dashboard({ initialTracks, initialDomains, authToken }: Props) {
   const [domains, setDomains] = useState(initialDomains);
   const [checking, setChecking] = useState(false);
   const [lastSync, setLastSync] = useState<Date | null>(null);
@@ -278,8 +280,12 @@ export default function Dashboard({ initialTracks, initialDomains }: Props) {
 
           {/* Domain table */}
           <div className="flex-1 p-5 overflow-hidden flex flex-col gap-4">
-            <DomainTable domains={domains} />
-            <LogPanel maxHeight="140px" />
+            <DomainTable
+              domains={domains}
+              authToken={authToken}
+              onActionComplete={checkStatus}
+            />
+            <CommandLogPanel authToken={authToken} maxHeight="140px" />
           </div>
         </div>
       </div>
