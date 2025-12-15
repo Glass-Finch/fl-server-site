@@ -6,9 +6,22 @@
  * - Fetching playlist tracks and snapshot_id
  * - Pagination handling
  * - Error handling for rate limits and auth errors
+ *
+ * Issue #131: Added Supabase mocks for token storage
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+
+// Mock Supabase functions (Issue #131)
+vi.mock("./supabase", () => ({
+  getSpotifyTokens: vi.fn(),
+  saveSpotifyTokens: vi.fn(),
+}));
+
+import { getSpotifyTokens, saveSpotifyTokens } from "./supabase";
+
+const mockGetSpotifyTokens = vi.mocked(getSpotifyTokens);
+const mockSaveSpotifyTokens = vi.mocked(saveSpotifyTokens);
 
 // Mock global fetch
 const mockFetch = vi.fn();
@@ -25,6 +38,10 @@ describe("spotify", () => {
     // Reset modules to clear cached token
     vi.resetModules();
     mockFetch.mockReset();
+
+    // Default Supabase mocks: no stored token, save succeeds
+    mockGetSpotifyTokens.mockResolvedValue(null);
+    mockSaveSpotifyTokens.mockResolvedValue();
   });
 
   afterEach(() => {
@@ -466,6 +483,196 @@ describe("spotify", () => {
           call[0].includes("accounts.spotify.com/api/token")
       );
       expect(tokenCalls).toHaveLength(1);
+    });
+  });
+
+  describe("Supabase token storage (Issue #131)", () => {
+    it("uses refresh token from Supabase when available", async () => {
+      mockGetSpotifyTokens.mockResolvedValue({
+        access_token: "old-access-token",
+        refresh_token: "supabase-refresh-token",
+        token_expires_at: new Date().toISOString(),
+      });
+
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        json: () =>
+          Promise.resolve({
+            access_token: "new-access-token",
+            expires_in: 3600,
+          }),
+      });
+
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        json: () =>
+          Promise.resolve({
+            snapshot_id: "snap",
+            tracks: { items: [], next: null },
+          }),
+      });
+
+      const { getAllPlaylistTracksWithSnapshot } = await import("./spotify");
+      await getAllPlaylistTracksWithSnapshot();
+
+      // Verify Supabase token was used
+      const tokenCall = mockFetch.mock.calls.find(
+        (call) => typeof call[0] === "string" && call[0].includes("accounts.spotify.com/api/token")
+      );
+      expect(tokenCall).toBeDefined();
+      const body = tokenCall![1].body as URLSearchParams;
+      expect(body.get("refresh_token")).toBe("supabase-refresh-token");
+    });
+
+    it("falls back to env var when Supabase returns null", async () => {
+      mockGetSpotifyTokens.mockResolvedValue(null);
+
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        json: () =>
+          Promise.resolve({
+            access_token: "new-access-token",
+            expires_in: 3600,
+          }),
+      });
+
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        json: () =>
+          Promise.resolve({
+            snapshot_id: "snap",
+            tracks: { items: [], next: null },
+          }),
+      });
+
+      const { getAllPlaylistTracksWithSnapshot } = await import("./spotify");
+      await getAllPlaylistTracksWithSnapshot();
+
+      const tokenCall = mockFetch.mock.calls.find(
+        (call) => typeof call[0] === "string" && call[0].includes("accounts.spotify.com/api/token")
+      );
+      const body = tokenCall![1].body as URLSearchParams;
+      expect(body.get("refresh_token")).toBe("test-refresh-token");
+    });
+
+    it("falls back to env var when Supabase throws error", async () => {
+      mockGetSpotifyTokens.mockRejectedValue(new Error("DB connection failed"));
+
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        json: () =>
+          Promise.resolve({
+            access_token: "new-access-token",
+            expires_in: 3600,
+          }),
+      });
+
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        json: () =>
+          Promise.resolve({
+            snapshot_id: "snap",
+            tracks: { items: [], next: null },
+          }),
+      });
+
+      const { getAllPlaylistTracksWithSnapshot } = await import("./spotify");
+      await getAllPlaylistTracksWithSnapshot();
+
+      const tokenCall = mockFetch.mock.calls.find(
+        (call) => typeof call[0] === "string" && call[0].includes("accounts.spotify.com/api/token")
+      );
+      const body = tokenCall![1].body as URLSearchParams;
+      expect(body.get("refresh_token")).toBe("test-refresh-token");
+    });
+
+    it("saves tokens to Supabase after successful refresh", async () => {
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        json: () =>
+          Promise.resolve({
+            access_token: "new-access-token",
+            expires_in: 3600,
+          }),
+      });
+
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        json: () =>
+          Promise.resolve({
+            snapshot_id: "snap",
+            tracks: { items: [], next: null },
+          }),
+      });
+
+      const { getAllPlaylistTracksWithSnapshot } = await import("./spotify");
+      await getAllPlaylistTracksWithSnapshot();
+
+      expect(mockSaveSpotifyTokens).toHaveBeenCalledWith(
+        expect.objectContaining({
+          access_token: "new-access-token",
+          refresh_token: "test-refresh-token",
+        })
+      );
+    });
+
+    it("saves rotated refresh token when Spotify returns one", async () => {
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        json: () =>
+          Promise.resolve({
+            access_token: "new-access-token",
+            expires_in: 3600,
+            refresh_token: "rotated-refresh-token",
+          }),
+      });
+
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        json: () =>
+          Promise.resolve({
+            snapshot_id: "snap",
+            tracks: { items: [], next: null },
+          }),
+      });
+
+      const { getAllPlaylistTracksWithSnapshot } = await import("./spotify");
+      await getAllPlaylistTracksWithSnapshot();
+
+      expect(mockSaveSpotifyTokens).toHaveBeenCalledWith(
+        expect.objectContaining({
+          access_token: "new-access-token",
+          refresh_token: "rotated-refresh-token",
+        })
+      );
+    });
+
+    it("continues even if Supabase save fails", async () => {
+      mockSaveSpotifyTokens.mockRejectedValue(new Error("DB write failed"));
+
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        json: () =>
+          Promise.resolve({
+            access_token: "new-access-token",
+            expires_in: 3600,
+          }),
+      });
+
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        json: () =>
+          Promise.resolve({
+            snapshot_id: "snap",
+            tracks: { items: [], next: null },
+          }),
+      });
+
+      const { getAllPlaylistTracksWithSnapshot } = await import("./spotify");
+      const result = await getAllPlaylistTracksWithSnapshot();
+
+      // Should still succeed despite Supabase failure
+      expect(result.snapshotId).toBe("snap");
     });
   });
 
