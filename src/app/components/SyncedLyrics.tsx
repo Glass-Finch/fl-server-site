@@ -58,7 +58,7 @@ export default function SyncedLyrics({
       <div
         className="lyrics-container h-full flex flex-col rounded-sm overflow-hidden"
       >
-        <div className="flex-shrink-0 px-0 py-0 border-b border-[var(--copper-border)] bg-[var(--bg-elevated)]">
+        <div className="flex-shrink-0 px-4 py-3 border-b border-[var(--copper-border)] bg-[var(--bg-elevated)]">
           <span className="text-xs font-mono uppercase tracking-wider text-[var(--text-muted)]">
             LYRICS
           </span>
@@ -75,7 +75,7 @@ export default function SyncedLyrics({
       className="lyrics-container h-full flex flex-col rounded-sm overflow-hidden"
     >
       {/* Header */}
-      <div className="flex-shrink-0 flex items-center justify-between px-0 py-0 border-b border-[var(--copper-border)] bg-[var(--bg-elevated)]">
+      <div className="flex-shrink-0 flex items-center justify-between px-4 py-3 border-b border-[var(--copper-border)] bg-[var(--bg-elevated)]">
         <div className="flex items-center gap-2 min-w-0">
           <span className="text-xs font-mono uppercase tracking-wider text-[var(--text-muted)] flex-shrink-0">
             LYRICS
