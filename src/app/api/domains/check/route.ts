@@ -12,6 +12,9 @@ import { checkAvailability } from "@/lib/namesilo";
 import { getDomainByName, insertLog } from "@/lib/supabase";
 import { validateDomain } from "@/lib/domain-validation";
 
+// Force dynamic rendering - this route uses searchParams
+export const dynamic = "force-dynamic";
+
 export interface DomainCheckResponse {
   domain: string;
   available: boolean;

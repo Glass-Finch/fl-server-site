@@ -489,8 +489,26 @@ gh workflow run sync.yml --repo Glass-Finch/fl-server-site
 **Enable Real Domain Registration:**
 Set `DRY_RUN=false` in Vercel environment variables.
 
-**Refresh Spotify Token:**
-Re-authorize via OAuth flow and update `SPOTIFY_REFRESH_TOKEN` in Vercel.
+**Refresh Spotify Token (Full OAuth Flow):**
+
+If you see "Invalid token scopes" errors, the refresh token needs to be regenerated with all required scopes.
+
+1. **Generate auth URL** (replace CLIENT_ID):
+```
+https://accounts.spotify.com/authorize?client_id=CLIENT_ID&response_type=code&redirect_uri=https://httpbin.org/anything&scope=streaming%20user-read-playback-state%20user-modify-playback-state%20user-read-currently-playing%20playlist-read-private
+```
+
+2. **Authorize and copy code** from the redirect URL (`?code=...`)
+
+3. **Exchange for refresh token:**
+```bash
+curl -X POST https://accounts.spotify.com/api/token \
+  -d "grant_type=authorization_code&code=CODE&redirect_uri=https://httpbin.org/anything&client_id=CLIENT_ID&client_secret=CLIENT_SECRET"
+```
+
+4. **Update `SPOTIFY_REFRESH_TOKEN`** in Vercel env vars and redeploy
+
+Required scopes: `streaming`, `user-read-playback-state`, `user-modify-playback-state`, `user-read-currently-playing`, `playlist-read-private`
 
 **Add Funds to NameSilo:**
 Go to <https://www.namesilo.com> and add account balance.
