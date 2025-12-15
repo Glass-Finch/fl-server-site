@@ -16,6 +16,7 @@ import {
 import { getDnsRecords } from "@/lib/namesilo";
 import { getDomainStatus, verifyDomain } from "@/lib/vercel";
 import { isAuthorized } from "@/lib/auth";
+import { VERCEL_IP } from "@/lib/constants";
 
 export interface RefreshResponse {
   success: boolean;
@@ -29,8 +30,6 @@ export interface RefreshResponse {
   error?: string;
 }
 
-const VERCEL_IP = "76.76.21.21";
-
 export async function POST(
   request: NextRequest,
   { params }: { params: Promise<{ domain: string }> }
@@ -41,7 +40,8 @@ export async function POST(
   }
 
   try {
-    const { domain } = await params;
+    const { domain: rawDomain } = await params;
+    const domain = rawDomain?.toLowerCase().trim();
 
     if (!domain) {
       return NextResponse.json(

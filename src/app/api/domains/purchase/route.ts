@@ -46,7 +46,15 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 
   try {
     // Parse request body
-    const body: PurchaseRequest = await request.json();
+    let body: PurchaseRequest;
+    try {
+      body = await request.json();
+    } catch {
+      return NextResponse.json(
+        { error: "Invalid JSON in request body" },
+        { status: 400 }
+      );
+    }
     const { domain: domainInput, overrideBudget = false } = body;
 
     if (!domainInput) {

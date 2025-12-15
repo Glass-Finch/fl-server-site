@@ -13,6 +13,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getDomainByName, insertLog } from "@/lib/supabase";
 import { getDnsRecords, getDomainInfo, DnsRecord } from "@/lib/namesilo";
 import { isAuthorized } from "@/lib/auth";
+import { VERCEL_IP } from "@/lib/constants";
 
 export interface DnsDetailsResponse {
   success: boolean;
@@ -40,8 +41,6 @@ export interface DnsDetailsResponse {
   error?: string;
 }
 
-const VERCEL_IP = "76.76.21.21";
-
 export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ domain: string }> }
@@ -52,7 +51,8 @@ export async function GET(
   }
 
   try {
-    const { domain } = await params;
+    const { domain: rawDomain } = await params;
+    const domain = rawDomain?.toLowerCase().trim();
 
     if (!domain) {
       return NextResponse.json(

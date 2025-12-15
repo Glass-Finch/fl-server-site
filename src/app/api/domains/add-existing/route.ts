@@ -33,7 +33,15 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 
   try {
     // Parse request body
-    const body: AddExistingRequest = await request.json();
+    let body: AddExistingRequest;
+    try {
+      body = await request.json();
+    } catch {
+      return NextResponse.json(
+        { error: "Invalid JSON in request body" },
+        { status: 400 }
+      );
+    }
     const { domain: domainInput } = body;
 
     if (!domainInput) {

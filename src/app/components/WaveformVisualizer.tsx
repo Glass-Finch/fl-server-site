@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import type { FrequencyBands } from "../../hooks/useAudioAnalyser";
+import { COPPER_RGB, BREATHING_CYCLE_MS } from "@/lib/constants";
 
 interface WaveformVisualizerProps {
   frequencyData?: FrequencyBands | null;
@@ -66,7 +67,7 @@ export default function WaveformVisualizer({
         targetBassRef.current = frequencyData.bassAverage ?? frequencyData.average;
       } else {
         // Idle: gentle breathing (0.1-0.25 range)
-        const breathPhase = (Date.now() % 4000) / 4000;
+        const breathPhase = (Date.now() % BREATHING_CYCLE_MS) / BREATHING_CYCLE_MS;
         const breathValue = 0.15 + 0.1 * Math.sin(breathPhase * Math.PI * 2);
         targetIntensityRef.current = breathValue;
         targetBassRef.current = breathValue;
@@ -109,11 +110,11 @@ export default function WaveformVisualizer({
       }
 
       // Copper glow effect - intensity-driven
-      ctx.shadowColor = "rgba(184, 115, 51, 0.6)";
+      ctx.shadowColor = `rgba(${COPPER_RGB}, 0.6)`;
       ctx.shadowBlur = 4 + intensity * 12; // 4-16px blur
 
       // Copper stroke with dynamic opacity
-      ctx.strokeStyle = `rgba(184, 115, 51, ${0.7 + intensity * 0.3})`;
+      ctx.strokeStyle = `rgba(${COPPER_RGB}, ${0.7 + intensity * 0.3})`;
       ctx.lineWidth = 1;
       ctx.stroke();
 

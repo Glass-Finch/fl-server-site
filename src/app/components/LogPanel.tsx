@@ -7,6 +7,7 @@ import {
   SyncLog,
   LogLevel,
 } from "@/lib/supabase-client";
+import { levelColors, levelPrefixes } from "@/lib/log-styles";
 
 export interface LogEntry {
   timestamp: string;
@@ -18,20 +19,6 @@ interface LogPanelProps {
   logs?: LogEntry[]; // Legacy prop for backwards compatibility
   maxHeight?: string;
 }
-
-const levelColors = {
-  info: "var(--text-muted)",
-  warn: "var(--status-propagating)",
-  error: "var(--status-failed)",
-  success: "var(--status-live)",
-};
-
-const levelPrefixes = {
-  info: "",
-  warn: "WARN: ",
-  error: "ERROR: ",
-  success: "",
-};
 
 function formatTimestamp(isoString: string): string {
   const date = new Date(isoString);
