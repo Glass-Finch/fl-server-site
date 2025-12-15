@@ -329,7 +329,12 @@ describe("vercel", () => {
       // Should not throw
       await removeDomain("test.online");
 
-      expect(mockFetch).toHaveBeenCalled();
+      // Verify SPECIFIC URL was called
+      expect(mockFetch).toHaveBeenCalledWith(
+        expect.stringContaining("/v9/projects/"),
+        expect.objectContaining({ method: "DELETE" })
+      );
+      expect(mockFetch.mock.calls[0][0]).toContain("test.online");
     });
 
     it("succeeds silently when domain not found (404)", async () => {
@@ -340,7 +345,11 @@ describe("vercel", () => {
       // Should not throw
       await removeDomain("notfound.online");
 
-      expect(mockFetch).toHaveBeenCalled();
+      // Verify SPECIFIC URL was called even for 404
+      expect(mockFetch).toHaveBeenCalledWith(
+        expect.stringContaining("notfound.online"),
+        expect.objectContaining({ method: "DELETE" })
+      );
     });
 
     it("throws on other errors", async () => {

@@ -41,13 +41,18 @@ export default async function Home() {
     verified: d.vercel_verified,
     dnsConfigured: d.vercel_nameservers_set,
     disabled: d.disabled,
+    redirectTo: d.redirect_to || null,
     error: d.last_error,
   }));
+
+  // Auth token for domain management (server-side only)
+  const authToken = process.env.SYNC_SECRET || "";
 
   return (
     <Dashboard
       initialTracks={allTracks}
       initialDomains={domainData}
+      authToken={authToken}
     />
   );
 }

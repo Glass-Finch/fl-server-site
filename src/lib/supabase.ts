@@ -60,6 +60,23 @@ export function getSupabaseClient(): SupabaseClient {
   return supabase;
 }
 
+/**
+ * Extract error message from any thrown value
+ * Handles Error instances, objects with message property, and other types
+ */
+function getErrorMessage(err: unknown): string {
+  if (err instanceof Error) {
+    return err.message;
+  }
+  if (typeof err === "object" && err !== null && "message" in err) {
+    return String((err as { message: unknown }).message);
+  }
+  if (typeof err === "string") {
+    return err;
+  }
+  return "Unknown error";
+}
+
 // -----------------------------------------------------------------------------
 // Domain operations
 // -----------------------------------------------------------------------------
@@ -508,5 +525,157 @@ export async function upsertPlaylistCache(
   if (error) {
     console.error("Failed to update playlist cache:", error);
     throw error;
+  }
+}
+
+// -----------------------------------------------------------------------------
+// Domain management operations (shared by CLI scripts and API endpoints)
+// -----------------------------------------------------------------------------
+
+export interface DomainManagementResult {
+  success: boolean;
+  domain?: Domain;
+  error?: string;
+  previousState?: Partial<Domain>;
+}
+
+/**
+ * Disable a domain (blocks access with 404)
+ * Used by: CLI scripts/disable-domain.ts, API /api/domains/[domain]/disable
+ */
+export async function disableDomain(
+  domainName: string
+): Promise<DomainManagementResult> {
+  const existing = await getDomainByName(domainName);
+
+  if (!existing) {
+    return { success: false, error: `Domain not found: ${domainName}` };
+  }
+
+  try {
+    const updated = await updateDomain(domainName, { disabled: true });
+    await insertLog("info", `Domain disabled: ${domainName}`, {
+      domain: domainName,
+      previousDisabled: existing.disabled,
+    });
+    return {
+      success: true,
+      domain: updated,
+      previousState: { disabled: existing.disabled },
+    };
+  } catch (err) {
+    return { success: false, error: getErrorMessage(err) };
+  }
+}
+
+/**
+ * Enable a domain (restores access, clears redirect)
+ * Used by: CLI scripts/enable-domain.ts, API /api/domains/[domain]/disable
+ */
+export async function enableDomain(
+  domainName: string
+): Promise<DomainManagementResult> {
+  const existing = await getDomainByName(domainName);
+
+  if (!existing) {
+    return { success: false, error: `Domain not found: ${domainName}` };
+  }
+
+  try {
+    const updated = await updateDomain(domainName, {
+      disabled: false,
+      redirect_to: null,
+    });
+    await insertLog("info", `Domain enabled: ${domainName}`, {
+      domain: domainName,
+      previousDisabled: existing.disabled,
+      previousRedirect: existing.redirect_to,
+    });
+    return {
+      success: true,
+      domain: updated,
+      previousState: {
+        disabled: existing.disabled,
+        redirect_to: existing.redirect_to,
+      },
+    };
+  } catch (err) {
+    return { success: false, error: getErrorMessage(err) };
+  }
+}
+
+/**
+ * Set a redirect URL for a domain
+ * Used by: CLI scripts/redirect-domain.ts, API /api/domains/[domain]/redirect
+ */
+export async function setDomainRedirect(
+  domainName: string,
+  redirectUrl: string | null
+): Promise<DomainManagementResult> {
+  const existing = await getDomainByName(domainName);
+
+  if (!existing) {
+    return { success: false, error: `Domain not found: ${domainName}` };
+  }
+
+  // Validate URL if provided
+  if (redirectUrl) {
+    try {
+      new URL(redirectUrl);
+    } catch {
+      return { success: false, error: `Invalid URL: ${redirectUrl}` };
+    }
+  }
+
+  try {
+    const updated = await updateDomain(domainName, { redirect_to: redirectUrl });
+    await insertLog("info", `Domain redirect ${redirectUrl ? "set" : "cleared"}: ${domainName}`, {
+      domain: domainName,
+      redirectTo: redirectUrl,
+      previousRedirect: existing.redirect_to,
+    });
+    return {
+      success: true,
+      domain: updated,
+      previousState: { redirect_to: existing.redirect_to },
+    };
+  } catch (err) {
+    return { success: false, error: getErrorMessage(err) };
+  }
+}
+
+/**
+ * Remove a domain from the system (keeps in NameSilo, removes from DB)
+ * Used by: API /api/domains/[domain]/remove
+ */
+export async function removeDomain(
+  domainName: string
+): Promise<DomainManagementResult> {
+  const existing = await getDomainByName(domainName);
+
+  if (!existing) {
+    return { success: false, error: `Domain not found: ${domainName}` };
+  }
+
+  try {
+    const client = getSupabaseClient();
+    const { error } = await client
+      .from("domains")
+      .delete()
+      .eq("domain", domainName);
+
+    if (error) throw error;
+
+    await insertLog("warn", `Domain removed from system: ${domainName}`, {
+      domain: domainName,
+      trackName: existing.track_name,
+    });
+    return {
+      success: true,
+      domain: existing,
+      previousState: existing,
+    };
+  } catch (err) {
+    return { success: false, error: getErrorMessage(err) };
   }
 }

@@ -385,3 +385,190 @@ export async function findAvailableDomain(
 
   return null;
 }
+
+// -----------------------------------------------------------------------------
+// Domain ownership verification (for "Add Existing" flow)
+// -----------------------------------------------------------------------------
+
+export interface OwnedDomain {
+  domain: string;
+  created: string;
+  expires: string;
+  status: string;
+  locked: boolean;
+  private: boolean;
+  auto_renew: boolean;
+}
+
+interface ListDomainsResponse {
+  reply: {
+    code: string | number;
+    detail: string;
+    domains?: {
+      domain: string | string[];
+    };
+  };
+}
+
+interface DomainInfoResponse {
+  reply: {
+    code: string | number;
+    detail: string;
+    created?: string;
+    expires?: string;
+    status?: string;
+    locked?: string; // "Yes" or "No"
+    private?: string; // "Yes" or "No"
+    auto_renew?: string; // "Yes" or "No"
+  };
+}
+
+/**
+ * List all domains owned by the NameSilo account
+ * Used to verify ownership before adding existing domains
+ */
+export async function listOwnedDomains(): Promise<OwnedDomain[]> {
+  const apiKey = getApiKey();
+  const url = `${NAMESILO_API_BASE}/listDomains?version=1&type=json&key=${apiKey}`;
+
+  const response = await rateLimitedFetch(url);
+
+  if (!response.ok) {
+    throw new Error(`NameSilo API error: ${response.status}`);
+  }
+
+  const data: ListDomainsResponse = await response.json();
+  const reply = data.reply;
+
+  if (String(reply.code) !== "300") {
+    throw new Error(`NameSilo error ${reply.code}: ${reply.detail}`);
+  }
+
+  // Parse domains list
+  // Response format: reply.domains.domain can be string or array
+  if (!reply.domains || !reply.domains.domain) {
+    return [];
+  }
+
+  const domainNames = Array.isArray(reply.domains.domain)
+    ? reply.domains.domain
+    : [reply.domains.domain];
+
+  // For each domain, we could fetch detailed info, but that would be slow
+  // For now, return basic info - can enhance later if needed
+  return domainNames.map((domain) => ({
+    domain,
+    created: "",
+    expires: "",
+    status: "Active",
+    locked: false,
+    private: false,
+    auto_renew: false,
+  }));
+}
+
+/**
+ * Get detailed info for a specific domain
+ * Used for DNS details view
+ */
+export async function getDomainInfo(domain: string): Promise<OwnedDomain | null> {
+  const apiKey = getApiKey();
+  const url = `${NAMESILO_API_BASE}/getDomainInfo?version=1&type=json&key=${apiKey}&domain=${encodeURIComponent(domain)}`;
+
+  const response = await rateLimitedFetch(url);
+
+  if (!response.ok) {
+    throw new Error(`NameSilo API error: ${response.status}`);
+  }
+
+  const data: DomainInfoResponse = await response.json();
+  const reply = data.reply;
+
+  // Code 300 = success, other codes may mean domain not found
+  if (String(reply.code) !== "300") {
+    return null;
+  }
+
+  return {
+    domain,
+    created: reply.created || "",
+    expires: reply.expires || "",
+    status: reply.status || "Unknown",
+    locked: reply.locked === "Yes",
+    private: reply.private === "Yes",
+    auto_renew: reply.auto_renew === "Yes",
+  };
+}
+
+/**
+ * Verify that a domain is owned by this NameSilo account
+ * Returns true if owned, false otherwise
+ */
+export async function verifyDomainOwnership(domain: string): Promise<boolean> {
+  try {
+    const owned = await listOwnedDomains();
+    return owned.some((d) => d.domain.toLowerCase() === domain.toLowerCase());
+  } catch (err) {
+    console.error("Failed to verify domain ownership:", err);
+    return false;
+  }
+}
+
+/**
+ * Get DNS records for a domain
+ * Used for DNS details view
+ */
+export interface DnsRecord {
+  record_id: string;
+  type: string;
+  host: string;
+  value: string;
+  ttl: number;
+  distance?: number; // For MX records
+}
+
+export async function getDnsRecords(domain: string): Promise<DnsRecord[]> {
+  const apiKey = getApiKey();
+  const url = `${NAMESILO_API_BASE}/dnsListRecords?version=1&type=json&key=${apiKey}&domain=${encodeURIComponent(domain)}`;
+
+  const response = await rateLimitedFetch(url);
+
+  if (!response.ok) {
+    throw new Error(`NameSilo DNS API error: ${response.status}`);
+  }
+
+  interface DnsListResponse {
+    reply: {
+      code: string | number;
+      detail: string;
+      resource_record?: Array<{
+        record_id: string;
+        type: string;
+        host: string;
+        value: string;
+        ttl: string | number;
+        distance?: string | number;
+      }>;
+    };
+  }
+
+  const data: DnsListResponse = await response.json();
+  const reply = data.reply;
+
+  if (String(reply.code) !== "300") {
+    throw new Error(`NameSilo DNS error ${reply.code}: ${reply.detail}`);
+  }
+
+  return (reply.resource_record || []).map((r) => ({
+    record_id: r.record_id,
+    type: r.type,
+    host: r.host,
+    value: r.value,
+    ttl: typeof r.ttl === "number" ? r.ttl : parseInt(String(r.ttl), 10),
+    distance: r.distance
+      ? typeof r.distance === "number"
+        ? r.distance
+        : parseInt(String(r.distance), 10)
+      : undefined,
+  }));
+}

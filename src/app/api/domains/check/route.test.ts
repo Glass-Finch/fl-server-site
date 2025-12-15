@@ -1,0 +1,157 @@
+/**
+ * Domain Check API Route Tests
+ */
+
+import { describe, it, expect, vi, beforeEach, Mock } from "vitest";
+import { NextRequest } from "next/server";
+import { GET } from "./route";
+
+// Mock dependencies
+vi.mock("@/lib/namesilo", () => ({
+  checkAvailability: vi.fn(),
+}));
+
+vi.mock("@/lib/supabase", () => ({
+  getDomainByName: vi.fn(),
+  insertLog: vi.fn(),
+}));
+
+// Helper to create test request
+function createRequest(domain: string): NextRequest {
+  return new NextRequest(
+    new URL(`http://localhost/api/domains/check?domain=${encodeURIComponent(domain)}`),
+    { method: "GET" }
+  );
+}
+
+describe("GET /api/domains/check", () => {
+  let mockNamesilo: { checkAvailability: Mock };
+  let mockSupabase: { getDomainByName: Mock; insertLog: Mock };
+
+  beforeEach(async () => {
+    vi.clearAllMocks();
+    mockNamesilo = await import("@/lib/namesilo") as unknown as typeof mockNamesilo;
+    mockSupabase = await import("@/lib/supabase") as unknown as typeof mockSupabase;
+    mockSupabase.insertLog.mockResolvedValue(undefined);
+  });
+
+  it("returns 400 when domain parameter is missing", async () => {
+    const request = new NextRequest(
+      new URL("http://localhost/api/domains/check"),
+      { method: "GET" }
+    );
+
+    const response = await GET(request);
+    const json = await response.json();
+
+    expect(response.status).toBe(400);
+    expect(json.error).toBe("Missing domain parameter");
+  });
+
+  it("returns 400 for invalid domain format", async () => {
+    const request = createRequest("ab"); // Too short
+
+    const response = await GET(request);
+    const json = await response.json();
+
+    expect(response.status).toBe(400);
+    expect(json.error).toBe("Domain must be at least 3 characters");
+  });
+
+  it("returns alreadyManaged when domain exists in system", async () => {
+    mockSupabase.getDomainByName.mockResolvedValue({ id: "123", domain: "mydomain.online" });
+
+    const request = createRequest("mydomain.online");
+    const response = await GET(request);
+    const json = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(json.available).toBe(false);
+    expect(json.alreadyManaged).toBe(true);
+    expect(json.reason).toBe("Domain is already managed in this system");
+  });
+
+  it("returns available domain with price", async () => {
+    mockSupabase.getDomainByName.mockResolvedValue(null);
+    mockNamesilo.checkAvailability.mockResolvedValue({
+      available: [
+        { domain: "newdomain.online", price: 2.99, premium: 0, renew: 8.99 },
+      ],
+      unavailable: [],
+    });
+
+    const request = createRequest("newdomain.online");
+    const response = await GET(request);
+    const json = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(json.available).toBe(true);
+    expect(json.domain).toBe("newdomain.online");
+    expect(json.price).toBe(2.99);
+    expect(json.isPremium).toBe(false);
+  });
+
+  it("returns premium flag for premium domains", async () => {
+    mockSupabase.getDomainByName.mockResolvedValue(null);
+    mockNamesilo.checkAvailability.mockResolvedValue({
+      available: [
+        { domain: "premium.online", price: 199.99, premium: 1, renew: 19.99 },
+      ],
+      unavailable: [],
+    });
+
+    const request = createRequest("premium.online");
+    const response = await GET(request);
+    const json = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(json.available).toBe(true);
+    expect(json.isPremium).toBe(true);
+  });
+
+  it("returns unavailable for taken domains", async () => {
+    mockSupabase.getDomainByName.mockResolvedValue(null);
+    mockNamesilo.checkAvailability.mockResolvedValue({
+      available: [],
+      unavailable: ["taken.online"],
+    });
+
+    const request = createRequest("taken.online");
+    const response = await GET(request);
+    const json = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(json.available).toBe(false);
+    expect(json.reason).toBe("Domain is already registered by someone else");
+  });
+
+  it("handles API errors gracefully", async () => {
+    mockSupabase.getDomainByName.mockResolvedValue(null);
+    mockNamesilo.checkAvailability.mockRejectedValue(new Error("API timeout"));
+
+    const request = createRequest("mydomain.online");
+    const response = await GET(request);
+    const json = await response.json();
+
+    expect(response.status).toBe(500);
+    expect(json.error).toBe("API timeout");
+  });
+
+  it("adds default TLD when not provided", async () => {
+    mockSupabase.getDomainByName.mockResolvedValue(null);
+    mockNamesilo.checkAvailability.mockResolvedValue({
+      available: [
+        { domain: "mydomain.online", price: 2.99, premium: 0, renew: 8.99 },
+      ],
+      unavailable: [],
+    });
+
+    const request = createRequest("mydomain");
+    const response = await GET(request);
+    const json = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(json.domain).toBe("mydomain.online");
+    expect(mockNamesilo.checkAvailability).toHaveBeenCalledWith(["mydomain.online"]);
+  });
+});
