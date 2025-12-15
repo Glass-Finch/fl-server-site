@@ -13,7 +13,7 @@ A dashboard that combines a Spotify player with automatic domain registration. W
 
 - **Spotify Player** - Custom Web Playback SDK player with playlist display
 - **Synced Lyrics** - Karaoke-style lyrics from LRCLIB, synced to playback position
-- **BPM-Driven Waveform** - Animated copper waveform synced to track tempo via ReccoBeats API
+- **Rolling Waveform** - Canvas-based multi-layer sine wave visualization synced to BPM via ReccoBeats API
 - **Domain Registry** - Live view of registered domains and sync logs
 
 ### Automatic Domain Registration

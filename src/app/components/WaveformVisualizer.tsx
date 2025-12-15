@@ -1,116 +1,140 @@
 "use client";
 
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useRef } from "react";
 import type { FrequencyBands } from "../../hooks/useAudioAnalyser";
 
 interface WaveformVisualizerProps {
-  orientation?: "horizontal" | "vertical";
   frequencyData?: FrequencyBands | null;
   isTransitioning?: boolean;
+  isPlaying?: boolean;
 }
 
 /**
- * Waveform visualizer - 1px line that oscillates with the music
+ * Rolling waveform visualizer using HTML5 Canvas
  *
- * The line is always 1px thick but its position moves up/down
- * (or left/right for vertical orientation) by up to 25px based
- * on audio intensity. Creates a wobbling/fluctuating effect
- * synced to the BPM.
+ * Draws a continuous multi-layer sine wave that:
+ * - Rolls horizontally from left to right
+ * - Amplitude responds to audio intensity (via ReccoBeats data)
+ * - Glow effect intensifies with beat
+ * - Smooth transitions between play/pause states
+ *
+ * Issue #16: Enhance waveform with directional flow animation
  */
 export default function WaveformVisualizer({
-  orientation = "horizontal",
   frequencyData = null,
   isTransitioning = false,
+  isPlaying = true,
 }: WaveformVisualizerProps) {
-  const [intensity, setIntensity] = useState(0.3);
-  const animationRef = useRef<number | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const phaseRef = useRef(0);
+  const animationRef = useRef<number>(0);
 
-  // Use frequency data from useSimulatedAudio hook
-  // The hook provides breathing animation when not playing
+  // Smooth transition refs for lerp interpolation
+  const targetIntensityRef = useRef(0.2);
+  const currentIntensityRef = useRef(0.2);
+  const targetBassRef = useRef(0.2);
+  const currentBassRef = useRef(0.2);
+
   useEffect(() => {
-    // If we have frequency data, use it directly
-    // useSimulatedAudio handles both playing (BPM-sync) and idle (breathing) states
-    if (frequencyData && frequencyData.average > 0.01) {
-      // Amplify average for more dynamic range (0-1 maps to 0-1 intensity)
-      setIntensity(Math.min(1, frequencyData.average * 1.5));
-      return;
-    }
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
 
-    // Fallback: internal breathing animation (safety net if hook fails)
-    // Note: useSimulatedAudio always provides data, so this rarely triggers.
-    // Kept as defensive fallback in case upstream hook behavior changes.
-    const breathe = () => {
-      const now = Date.now();
-      const phase = (now % 4000) / 4000; // 4 second cycle
-      // Range 0.2-0.5 for visible breathing animation (11-20px line)
-      const breath = 0.35 + 0.15 * Math.sin(phase * Math.PI * 2);
-      setIntensity(breath);
-      animationRef.current = requestAnimationFrame(breathe);
+    // Handle canvas sizing with devicePixelRatio for sharp rendering
+    const resize = () => {
+      const rect = canvas.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = rect.width * dpr;
+      canvas.height = rect.height * dpr;
+      // Reset transform before scaling to prevent accumulation
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.scale(dpr, dpr);
+    };
+    resize();
+    window.addEventListener("resize", resize);
+
+    const draw = () => {
+      const dpr = window.devicePixelRatio || 1;
+      const width = canvas.width / dpr;
+      const height = canvas.height / dpr;
+      const centerY = height / 2;
+
+      // Target intensity from frequency data or idle breathing
+      if (isPlaying && frequencyData && frequencyData.average > 0.01) {
+        targetIntensityRef.current = frequencyData.average;
+        targetBassRef.current = frequencyData.bassAverage ?? frequencyData.average;
+      } else {
+        // Idle: gentle breathing (0.1-0.25 range)
+        const breathPhase = (Date.now() % 4000) / 4000;
+        const breathValue = 0.15 + 0.1 * Math.sin(breathPhase * Math.PI * 2);
+        targetIntensityRef.current = breathValue;
+        targetBassRef.current = breathValue;
+      }
+
+      // Smooth lerp interpolation for transitions (~500ms to settle)
+      const lerp = 0.08;
+      currentIntensityRef.current += (targetIntensityRef.current - currentIntensityRef.current) * lerp;
+      currentBassRef.current += (targetBassRef.current - currentBassRef.current) * lerp;
+
+      const intensity = currentIntensityRef.current;
+      const bassIntensity = currentBassRef.current;
+
+      // Amplitude: 5px minimum, up to 25px on beat
+      const amplitude = 5 + (intensity + bassIntensity) * 20;
+
+      // Roll speed: base speed + intensity boost
+      phaseRef.current += 0.03 + intensity * 0.05;
+
+      // Clear and prepare canvas
+      ctx.clearRect(0, 0, width, height);
+
+      // Reset shadow before drawing (important for clean rendering)
+      ctx.shadowColor = "transparent";
+      ctx.shadowBlur = 0;
+
+      ctx.beginPath();
+
+      // Multi-layer sine waves for organic rolling effect
+      for (let x = 0; x <= width; x += 2) {
+        const wave1 = Math.sin(x * 0.04 + phaseRef.current);
+        const wave2 = Math.sin(x * 0.025 + phaseRef.current * 1.3) * 0.6;
+        const wave3 = Math.sin(x * 0.015 + phaseRef.current * 0.8) * 0.3;
+
+        // Combine waves and normalize
+        const y = centerY + amplitude * (wave1 + wave2 + wave3) / 1.9;
+
+        if (x === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+
+      // Copper glow effect - intensity-driven
+      ctx.shadowColor = "rgba(184, 115, 51, 0.6)";
+      ctx.shadowBlur = 4 + intensity * 12; // 4-16px blur
+
+      // Copper stroke with dynamic opacity
+      ctx.strokeStyle = `rgba(184, 115, 51, ${0.7 + intensity * 0.3})`;
+      ctx.lineWidth = 1;
+      ctx.stroke();
+
+      animationRef.current = requestAnimationFrame(draw);
     };
 
-    breathe();
+    draw();
 
     return () => {
+      window.removeEventListener("resize", resize);
       if (animationRef.current) {
         cancelAnimationFrame(animationRef.current);
       }
     };
-  }, [frequencyData]);
+  }, [frequencyData, isPlaying]);
 
-  // Line is always 1px thick, but its vertical position oscillates
-  // up to 25px above/below center in time with the music
-  const LINE_THICKNESS = 1;
-  const MAX_DISPLACEMENT = 25;
-
-  // Calculate vertical displacement - oscillates with time, amplitude driven by intensity
-  // The sin wave creates up/down movement, intensity controls how far it moves
-  const displacement = Math.sin(Date.now() * 0.008) * intensity * MAX_DISPLACEMENT;
-  const glowIntensity = intensity > 0.5 ? intensity * 0.3 : 0;
-
-  // Fade opacity during track transitions
-  const transitionOpacity = isTransitioning ? 0.2 : 1;
-
-  if (orientation === "vertical") {
-    // For vertical, displacement is horizontal (left/right)
-    const horizontalDisplacement = Math.sin(Date.now() * 0.008) * intensity * MAX_DISPLACEMENT;
-    return (
-      <div
-        className="h-full w-full flex items-center justify-center transition-opacity duration-150"
-        style={{ opacity: transitionOpacity }}
-      >
-        <div
-          style={{
-            width: `${LINE_THICKNESS}px`,
-            height: "80%",
-            transform: `translateX(${horizontalDisplacement}px)`,
-            backgroundColor: `rgba(184, 115, 51, ${0.6 + intensity * 0.4})`,
-            boxShadow: glowIntensity > 0
-              ? `0 0 ${glowIntensity * 20}px rgba(184, 115, 51, ${glowIntensity})`
-              : "none",
-          }}
-        />
-      </div>
-    );
-  }
-
-  // Horizontal orientation (default) - connects left panel to right panel
-  // Line moves up/down (translateY) in time with the music
   return (
-    <div
-      className="w-full h-full flex items-center justify-center transition-opacity duration-150"
-      style={{ opacity: transitionOpacity }}
-    >
-      <div
-        style={{
-          height: `${LINE_THICKNESS}px`,
-          width: "100%",
-          transform: `translateY(${displacement}px)`,
-          backgroundColor: `rgba(184, 115, 51, ${0.6 + intensity * 0.4})`,
-          boxShadow: glowIntensity > 0
-            ? `0 0 ${glowIntensity * 12}px rgba(184, 115, 51, ${glowIntensity})`
-            : "none",
-        }}
-      />
-    </div>
+    <canvas
+      ref={canvasRef}
+      className="w-full h-full transition-opacity duration-150"
+      style={{ opacity: isTransitioning ? 0.2 : 1 }}
+    />
   );
 }

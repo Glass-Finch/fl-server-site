@@ -251,9 +251,9 @@ export default function Dashboard({ initialTracks, initialDomains }: Props) {
         <div className="hidden md:block md:w-[140px] md:flex-shrink-0 bg-[var(--bg-primary)] relative">
           <div className="absolute left-0 right-0 top-1/2 -translate-y-1/2">
             <WaveformVisualizer
-              orientation="horizontal"
               frequencyData={frequencyData}
               isTransitioning={isTransitioning}
+              isPlaying={playerState.isPlaying}
             />
           </div>
         </div>
