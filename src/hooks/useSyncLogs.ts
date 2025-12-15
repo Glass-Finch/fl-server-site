@@ -29,6 +29,7 @@ export interface UseSyncLogsResult {
   logs: LogEntry[];
   isConnected: boolean;
   isLoading: boolean;
+  error: Error | null;
   addLocalLog: (level: LogLevel, message: string, isCommand?: boolean) => void;
   clearLogs: () => void;
 }
@@ -72,6 +73,7 @@ export function useSyncLogs(
   const [logs, setLogs] = useState<LogEntry[]>([]);
   const [isConnected, setIsConnected] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<Error | null>(null);
 
   // Fetch initial logs and subscribe to realtime updates
   useEffect(() => {
@@ -96,6 +98,7 @@ export function useSyncLogs(
       } catch (err) {
         console.error("Failed to initialize logs:", err);
         setIsConnected(false);
+        setError(err instanceof Error ? err : new Error("Failed to initialize logs"));
       } finally {
         setIsLoading(false);
       }
@@ -138,6 +141,7 @@ export function useSyncLogs(
     logs,
     isConnected,
     isLoading,
+    error,
     addLocalLog,
     clearLogs,
   };

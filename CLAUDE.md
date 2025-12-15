@@ -150,15 +150,25 @@ npm run build      # Build check
 
 ### Current Coverage
 
-| File | Status |
-|------|--------|
+**Overall: 79.74%** (510 tests passing)
+
+| File | Coverage |
+|------|----------|
 | `src/lib/spotify.ts` | 100% ✅ |
 | `src/lib/supabase.ts` | 100% ✅ |
 | `src/lib/vercel.ts` | 100% ✅ |
 | `src/lib/auth.ts` | 100% ✅ |
+| `src/lib/reccobeats.ts` | 100% ✅ |
 | `src/app/api/sync/route.ts` | 100% ✅ |
-| Domain management routes | 93-100% ✅ |
-| Other files | See issue #83 |
+| `src/app/api/lyrics/route.ts` | 100% ✅ |
+| `src/app/api/spotify-token/route.ts` | 100% ✅ |
+| Domain management routes | 90-97% ✅ |
+| `src/hooks/useSyncLogs.ts` | tested ✅ |
+| `src/hooks/useAudioAnalyser.ts` | tested ✅ |
+| `src/lib/namesilo.ts` | 67% ⚠️ |
+| `src/lib/lrclib.ts` | 2% ⚠️ |
+| `src/lib/spotify-player.ts` | 0% ❌ |
+| `src/app/api/status/route.ts` | 0% ❌ |
 
 ---
 
