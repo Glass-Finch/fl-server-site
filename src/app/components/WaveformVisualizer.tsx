@@ -2,7 +2,22 @@
 
 import { useEffect, useRef } from "react";
 import type { FrequencyBands } from "../../hooks/useAudioAnalyser";
-import { COPPER_RGB, BREATHING_CYCLE_MS } from "@/lib/constants";
+import {
+  COPPER_RGB,
+  BREATHING_CYCLE_MS,
+  WAVEFORM_LERP_FACTOR,
+  WAVEFORM_MIN_AMPLITUDE,
+  WAVEFORM_AMPLITUDE_MULTIPLIER,
+  WAVEFORM_BASE_PHASE_SPEED,
+  WAVEFORM_PHASE_INTENSITY_FACTOR,
+  WAVEFORM_BREATH_MIN,
+  WAVEFORM_BREATH_RANGE,
+  WAVEFORM_LAYERS,
+  WAVEFORM_GLOW_MIN,
+  WAVEFORM_GLOW_MULTIPLIER,
+  WAVEFORM_STROKE_OPACITY_BASE,
+  WAVEFORM_STROKE_OPACITY_BOOST,
+} from "@/lib/constants";
 
 interface WaveformVisualizerProps {
   frequencyData?: FrequencyBands | null;
@@ -29,12 +44,25 @@ export default function WaveformVisualizer({
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const phaseRef = useRef(0);
   const animationRef = useRef<number>(0);
+  const isVisibleRef = useRef(true);
 
   // Smooth transition refs for lerp interpolation
-  const targetIntensityRef = useRef(0.2);
-  const currentIntensityRef = useRef(0.2);
-  const targetBassRef = useRef(0.2);
-  const currentBassRef = useRef(0.2);
+  const targetIntensityRef = useRef(0.1);
+  const currentIntensityRef = useRef(0.1);
+  const targetBassRef = useRef(0.1);
+  const currentBassRef = useRef(0.1);
+  // Lerp phase speed to prevent jitter (Issue #95)
+  const targetPhaseSpeedRef = useRef(WAVEFORM_BASE_PHASE_SPEED);
+  const currentPhaseSpeedRef = useRef(WAVEFORM_BASE_PHASE_SPEED);
+
+  // Issue #112: Pause animation when tab is hidden to save CPU
+  useEffect(() => {
+    const handleVisibilityChange = () => {
+      isVisibleRef.current = !document.hidden;
+    };
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    return () => document.removeEventListener("visibilitychange", handleVisibilityChange);
+  }, []);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -56,6 +84,12 @@ export default function WaveformVisualizer({
     window.addEventListener("resize", resize);
 
     const draw = () => {
+      // Skip rendering when tab is hidden (Issue #112)
+      if (!isVisibleRef.current) {
+        animationRef.current = requestAnimationFrame(draw);
+        return;
+      }
+
       const dpr = window.devicePixelRatio || 1;
       const width = canvas.width / dpr;
       const height = canvas.height / dpr;
@@ -66,26 +100,28 @@ export default function WaveformVisualizer({
         targetIntensityRef.current = frequencyData.average;
         targetBassRef.current = frequencyData.bassAverage ?? frequencyData.average;
       } else {
-        // Idle: gentle breathing (0.1-0.25 range)
+        // Idle: gentle breathing animation
         const breathPhase = (Date.now() % BREATHING_CYCLE_MS) / BREATHING_CYCLE_MS;
-        const breathValue = 0.15 + 0.1 * Math.sin(breathPhase * Math.PI * 2);
+        const breathValue = WAVEFORM_BREATH_MIN + WAVEFORM_BREATH_RANGE * Math.sin(breathPhase * Math.PI * 2);
         targetIntensityRef.current = breathValue;
         targetBassRef.current = breathValue;
       }
 
-      // Smooth lerp interpolation for transitions (~500ms to settle)
-      const lerp = 0.08;
-      currentIntensityRef.current += (targetIntensityRef.current - currentIntensityRef.current) * lerp;
-      currentBassRef.current += (targetBassRef.current - currentBassRef.current) * lerp;
+      // Smooth lerp interpolation for transitions
+      currentIntensityRef.current += (targetIntensityRef.current - currentIntensityRef.current) * WAVEFORM_LERP_FACTOR;
+      currentBassRef.current += (targetBassRef.current - currentBassRef.current) * WAVEFORM_LERP_FACTOR;
 
       const intensity = currentIntensityRef.current;
       const bassIntensity = currentBassRef.current;
 
-      // Amplitude: 5px minimum, up to 25px on beat
-      const amplitude = 5 + (intensity + bassIntensity) * 20;
+      // Amplitude: minimum + intensity-driven boost
+      const amplitude = WAVEFORM_MIN_AMPLITUDE + (intensity + bassIntensity) * WAVEFORM_AMPLITUDE_MULTIPLIER;
 
-      // Roll speed: base speed + intensity boost
-      phaseRef.current += 0.03 + intensity * 0.05;
+      // Roll speed: base speed + intensity boost (lerped to prevent jitter - Issue #95)
+      targetPhaseSpeedRef.current = WAVEFORM_BASE_PHASE_SPEED + intensity * WAVEFORM_PHASE_INTENSITY_FACTOR;
+      currentPhaseSpeedRef.current += (targetPhaseSpeedRef.current - currentPhaseSpeedRef.current) * WAVEFORM_LERP_FACTOR;
+      // Subtract phase for LEFT→RIGHT flow (Issue #95)
+      phaseRef.current -= currentPhaseSpeedRef.current;
 
       // Clear and prepare canvas
       ctx.clearRect(0, 0, width, height);
@@ -98,12 +134,16 @@ export default function WaveformVisualizer({
 
       // Multi-layer sine waves for organic rolling effect
       for (let x = 0; x <= width; x += 2) {
-        const wave1 = Math.sin(x * 0.04 + phaseRef.current);
-        const wave2 = Math.sin(x * 0.025 + phaseRef.current * 1.3) * 0.6;
-        const wave3 = Math.sin(x * 0.015 + phaseRef.current * 0.8) * 0.3;
+        // Combine wave layers from config
+        let combinedWave = 0;
+        let totalAmplitude = 0;
+        for (const layer of WAVEFORM_LAYERS) {
+          combinedWave += Math.sin(x * layer.frequency + phaseRef.current * layer.phaseMultiplier) * layer.amplitude;
+          totalAmplitude += layer.amplitude;
+        }
 
-        // Combine waves and normalize
-        const y = centerY + amplitude * (wave1 + wave2 + wave3) / 1.9;
+        // Normalize and apply amplitude
+        const y = centerY + amplitude * combinedWave / totalAmplitude;
 
         if (x === 0) ctx.moveTo(x, y);
         else ctx.lineTo(x, y);
@@ -111,10 +151,10 @@ export default function WaveformVisualizer({
 
       // Copper glow effect - intensity-driven
       ctx.shadowColor = `rgba(${COPPER_RGB}, 0.6)`;
-      ctx.shadowBlur = 4 + intensity * 12; // 4-16px blur
+      ctx.shadowBlur = WAVEFORM_GLOW_MIN + intensity * WAVEFORM_GLOW_MULTIPLIER;
 
       // Copper stroke with dynamic opacity
-      ctx.strokeStyle = `rgba(${COPPER_RGB}, ${0.7 + intensity * 0.3})`;
+      ctx.strokeStyle = `rgba(${COPPER_RGB}, ${WAVEFORM_STROKE_OPACITY_BASE + intensity * WAVEFORM_STROKE_OPACITY_BOOST})`;
       ctx.lineWidth = 1;
       ctx.stroke();
 

@@ -250,8 +250,8 @@ export default function Dashboard({ initialTracks, initialDomains, authToken }: 
         </div>
 
         {/* Center Waveform Bridge */}
-        <div className="hidden md:block md:w-[140px] md:flex-shrink-0 bg-[var(--bg-primary)] relative">
-          <div className="absolute left-0 right-0 top-1/2 -translate-y-1/2">
+        <div className="hidden md:block md:w-[140px] md:flex-shrink-0 bg-[var(--bg-primary)] relative overflow-visible">
+          <div className="absolute left-0 right-0 top-1/2 -translate-y-1/2 h-40 overflow-visible">
             <WaveformVisualizer
               frequencyData={frequencyData}
               isTransitioning={isTransitioning}

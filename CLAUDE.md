@@ -150,15 +150,25 @@ npm run build      # Build check
 
 ### Current Coverage
 
-| File | Status |
-|------|--------|
+**Overall: 79.74%** (510 tests passing)
+
+| File | Coverage |
+|------|----------|
 | `src/lib/spotify.ts` | 100% ✅ |
 | `src/lib/supabase.ts` | 100% ✅ |
 | `src/lib/vercel.ts` | 100% ✅ |
 | `src/lib/auth.ts` | 100% ✅ |
+| `src/lib/reccobeats.ts` | 100% ✅ |
 | `src/app/api/sync/route.ts` | 100% ✅ |
-| Domain management routes | 93-100% ✅ |
-| Other files | See issue #83 |
+| `src/app/api/lyrics/route.ts` | 100% ✅ |
+| `src/app/api/spotify-token/route.ts` | 100% ✅ |
+| Domain management routes | 90-97% ✅ |
+| `src/hooks/useSyncLogs.ts` | tested ✅ |
+| `src/hooks/useAudioAnalyser.ts` | tested ✅ |
+| `src/lib/namesilo.ts` | 67% ⚠️ |
+| `src/lib/lrclib.ts` | 2% ⚠️ |
+| `src/lib/spotify-player.ts` | 0% ❌ |
+| `src/app/api/status/route.ts` | 0% ❌ |
 
 ---
 
@@ -468,6 +478,39 @@ npm run disable-domain <domain>       # Block a domain (404)
 npm run enable-domain <domain>        # Re-enable a domain
 npm run redirect-domain <domain> <url> # Set redirect
 ```
+
+### Supabase Migrations
+
+Migrations are stored in `supabase/migrations/`. To apply them:
+
+```bash
+# Check migration status
+supabase migration list
+
+# Push new migrations to remote database
+supabase db push
+
+# If old migrations fail (tables already exist), mark them as applied first:
+supabase migration repair --status applied 20251210000000 20251210000001 ...
+
+# Then push only new migrations
+supabase db push
+
+# Dry run to preview changes
+supabase db push --dry-run
+
+# Force push all migrations (use with caution)
+supabase db push --include-all
+```
+
+**Creating new migrations:**
+```bash
+# Create timestamped migration file
+supabase migration new my_migration_name
+# Edit: supabase/migrations/YYYYMMDDHHMMSS_my_migration_name.sql
+```
+
+**Docs:** [Supabase CLI Migrations](https://supabase.com/docs/reference/cli/supabase-db-push)
 
 ### Common Tasks
 

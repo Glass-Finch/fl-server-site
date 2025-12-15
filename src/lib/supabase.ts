@@ -679,3 +679,61 @@ export async function removeDomain(
     return { success: false, error: getErrorMessage(err) };
   }
 }
+
+// -----------------------------------------------------------------------------
+// Spotify token storage (Issue #81 - automatic token rotation)
+// -----------------------------------------------------------------------------
+
+export interface SpotifyTokens {
+  access_token: string;
+  refresh_token: string;
+  token_expires_at: string;
+}
+
+/**
+ * Get Spotify tokens from database
+ * Returns null if no tokens stored (first-time setup)
+ */
+export async function getSpotifyTokens(): Promise<SpotifyTokens | null> {
+  const client = getSupabaseClient();
+
+  const { data, error } = await client
+    .from("spotify_tokens")
+    .select("access_token, refresh_token, token_expires_at")
+    .eq("id", "singleton")
+    .single();
+
+  if (error) {
+    // PGRST116 = no rows returned (tokens not yet stored)
+    if (error.code === "PGRST116") {
+      return null;
+    }
+    console.error("Failed to fetch Spotify tokens:", error);
+    throw error;
+  }
+
+  return data;
+}
+
+/**
+ * Save Spotify tokens to database
+ * Handles both initial storage and token rotation
+ */
+export async function saveSpotifyTokens(tokens: SpotifyTokens): Promise<void> {
+  const client = getSupabaseClient();
+
+  const { error } = await client
+    .from("spotify_tokens")
+    .upsert({
+      id: "singleton",
+      access_token: tokens.access_token,
+      refresh_token: tokens.refresh_token,
+      token_expires_at: tokens.token_expires_at,
+      updated_at: new Date().toISOString(),
+    });
+
+  if (error) {
+    console.error("Failed to save Spotify tokens:", error);
+    throw error;
+  }
+}

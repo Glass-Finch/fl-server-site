@@ -152,41 +152,25 @@ export default function CommandLogPanel({
     }
   };
 
+  // DRY helper for command button handlers
+  const createCommandHandler = useCallback(
+    (command: string, emptyMessage: string) => () => {
+      if (inputValue.trim()) {
+        const domain = inputValue.trim();
+        setInputValue(`/${command} ${domain}`);
+        setTimeout(() => handleExecuteCommand(`/${command} ${domain}`), UI_COMMAND_DELAY_MS);
+      } else {
+        inputRef.current?.focus();
+        addLocalLog("info", emptyMessage);
+      }
+    },
+    [inputValue, handleExecuteCommand, addLocalLog]
+  );
+
   // Action button handlers
-  const handleCheckClick = () => {
-    if (inputValue.trim()) {
-      // If there's input, check that domain
-      const domain = inputValue.trim();
-      setInputValue(`/check ${domain}`);
-      setTimeout(() => handleExecuteCommand(`/check ${domain}`), UI_COMMAND_DELAY_MS);
-    } else {
-      // Focus input and show hint
-      inputRef.current?.focus();
-      addLocalLog("info", "Enter a domain name to check availability");
-    }
-  };
-
-  const handleAddClick = () => {
-    if (inputValue.trim()) {
-      const domain = inputValue.trim();
-      setInputValue(`/add ${domain}`);
-      setTimeout(() => handleExecuteCommand(`/add ${domain}`), UI_COMMAND_DELAY_MS);
-    } else {
-      inputRef.current?.focus();
-      addLocalLog("info", "Enter a domain name to add from NameSilo");
-    }
-  };
-
-  const handleRemoveClick = () => {
-    if (inputValue.trim()) {
-      const domain = inputValue.trim();
-      setInputValue(`/remove ${domain}`);
-      setTimeout(() => handleExecuteCommand(`/remove ${domain}`), UI_COMMAND_DELAY_MS);
-    } else {
-      inputRef.current?.focus();
-      addLocalLog("info", "Enter a domain name to remove");
-    }
-  };
+  const handleCheckClick = createCommandHandler("check", "Enter a domain name to check availability");
+  const handleAddClick = createCommandHandler("add", "Enter a domain name to add from NameSilo");
+  const handleRemoveClick = createCommandHandler("remove", "Enter a domain name to remove");
 
   const handleHelpClick = () => {
     handleExecuteCommand("/help");
