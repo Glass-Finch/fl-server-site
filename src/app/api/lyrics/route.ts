@@ -5,6 +5,8 @@
  * Returns both plain and synced lyrics
  */
 
+export const dynamic = "force-dynamic";
+
 import { NextRequest, NextResponse } from "next/server";
 
 const LRCLIB_API = "https://lrclib.net/api/get";

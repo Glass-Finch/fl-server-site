@@ -8,6 +8,8 @@
  * Issue #81: Uses Supabase token storage with automatic rotation
  */
 
+export const dynamic = "force-dynamic";
+
 import { NextResponse } from "next/server";
 import { getSpotifyTokens, saveSpotifyTokens } from "@/lib/supabase";
 

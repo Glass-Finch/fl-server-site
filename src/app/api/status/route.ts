@@ -5,6 +5,8 @@
  * GET /api/status?check=true - Also runs live DNS/HTTP checks
  */
 
+export const dynamic = "force-dynamic";
+
 import { NextRequest, NextResponse } from "next/server";
 import { getAllDomains, getPlaylistFromCache } from "@/lib/supabase";
 import { getPlaylistId } from "@/lib/spotify";

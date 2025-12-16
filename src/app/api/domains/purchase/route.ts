@@ -22,6 +22,9 @@ import { validateDomain, parseDomainInput } from "@/lib/domain-validation";
 import { addDomainToProject } from "@/lib/vercel";
 import { isAuthorized } from "@/lib/auth";
 
+// Force dynamic rendering - this route reads headers for auth
+export const dynamic = "force-dynamic";
+
 interface PurchaseRequest {
   domain: string;
   overrideBudget?: boolean;
@@ -115,6 +118,18 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     }
 
     const price = availableInfo.price;
+
+    // Validate price is non-negative
+    if (price < 0) {
+      await insertLog("error", `Invalid price from registrar: ${domain} ($${price})`, {
+        domain,
+        price,
+      });
+      return NextResponse.json<PurchaseResponse>(
+        { success: false, error: "Invalid price returned from registrar" },
+        { status: 400 }
+      );
+    }
 
     // Premium domain warning
     if (availableInfo.premium === 1 && price > 50 && !overrideBudget) {

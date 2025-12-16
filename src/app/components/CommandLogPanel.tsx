@@ -13,7 +13,7 @@ import { useRef, useEffect, useState, useCallback, KeyboardEvent } from "react";
 import { useSyncLogs, LogEntry, LogLevel } from "@/hooks/useSyncLogs";
 import { useCommandParser, CommandResult } from "@/hooks/useCommandParser";
 import { getAutocompleteSuggestion } from "@/lib/domain-validation";
-import { UI_COMMAND_DELAY_MS, MAX_LOG_ENTRIES, INITIAL_LOG_FETCH } from "@/lib/constants";
+import { UI_COMMAND_DELAY_MS, MAX_LOG_ENTRIES, INITIAL_LOG_FETCH, CONFIRMATION_TIMEOUT_MS } from "@/lib/constants";
 import { levelColors, levelPrefixes } from "@/lib/log-styles";
 
 interface CommandLogPanelProps {
@@ -56,6 +56,24 @@ export default function CommandLogPanel({
     }
   }, [logs]);
 
+  // Auto-cancel pending confirmations after timeout (Issue #114)
+  useEffect(() => {
+    if (!pendingPurchase && !pendingRemoval) return;
+
+    const timeout = setTimeout(() => {
+      if (pendingPurchase) {
+        setPendingPurchase(null);
+        addLocalLog("info", "Purchase cancelled (timeout after 60s)");
+      }
+      if (pendingRemoval) {
+        setPendingRemoval(null);
+        addLocalLog("info", "Removal cancelled (timeout after 60s)");
+      }
+    }, CONFIRMATION_TIMEOUT_MS);
+
+    return () => clearTimeout(timeout);
+  }, [pendingPurchase, pendingRemoval, addLocalLog]);
+
   // Handle command execution
   const handleExecuteCommand = useCallback(
     async (input: string) => {
@@ -66,8 +84,9 @@ export default function CommandLogPanel({
       if (pendingPurchase && (trimmed === "y" || trimmed === "yes")) {
         addLocalLog("info", `> ${trimmed}`, true);
         setInputValue("");
-        const result = await executePurchase(pendingPurchase.domain);
-        setPendingPurchase(null);
+        const domain = pendingPurchase.domain;
+        setPendingPurchase(null); // Clear before async to prevent timeout race
+        const result = await executePurchase(domain);
         return result;
       }
 
@@ -83,8 +102,9 @@ export default function CommandLogPanel({
       if (pendingRemoval && (trimmed === "y" || trimmed === "yes")) {
         addLocalLog("info", `> ${trimmed}`, true);
         setInputValue("");
-        const result = await executeRemoval(pendingRemoval.domain);
-        setPendingRemoval(null);
+        const domain = pendingRemoval.domain;
+        setPendingRemoval(null); // Clear before async to prevent timeout race
+        const result = await executeRemoval(domain);
         return result;
       }
 

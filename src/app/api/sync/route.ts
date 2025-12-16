@@ -11,6 +11,8 @@
  * Requires Authorization header with SYNC_SECRET
  */
 
+export const dynamic = "force-dynamic";
+
 import { NextRequest, NextResponse } from "next/server";
 import { getAllPlaylistTracksWithSnapshot, PlaylistTrack } from "@/lib/spotify";
 import { generateDomainCandidates, parseDomain } from "@/lib/domain-generator";

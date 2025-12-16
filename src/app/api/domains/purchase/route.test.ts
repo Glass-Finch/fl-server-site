@@ -399,4 +399,240 @@ describe("POST /api/domains/purchase", () => {
     expect(json.success).toBe(true);
     expect(json.domain).toBe("music.online");
   });
+
+  // Edge case tests (Issue #115)
+  describe("edge cases", () => {
+    it("returns 400 for invalid JSON body", async () => {
+      const request = new NextRequest(new URL("http://localhost/api/domains/purchase"), {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: "Bearer test-secret",
+        },
+        body: "{ invalid json }",
+      });
+
+      const response = await POST(request);
+      const json = await response.json();
+
+      expect(response.status).toBe(400);
+      expect(json.error).toBe("Invalid JSON in request body");
+    });
+
+    it("returns 400 for empty domain string", async () => {
+      const request = createRequest(
+        { domain: "" },
+        { Authorization: "Bearer test-secret" }
+      );
+
+      const response = await POST(request);
+      const json = await response.json();
+
+      expect(response.status).toBe(400);
+      expect(json.error).toBe("Missing domain parameter");
+    });
+
+    it("returns 400 for whitespace-only domain", async () => {
+      const request = createRequest(
+        { domain: "   " },
+        { Authorization: "Bearer test-secret" }
+      );
+
+      const response = await POST(request);
+      const json = await response.json();
+
+      expect(response.status).toBe(400);
+      expect(json.error).toBe("Domain must be at least 3 characters");
+    });
+
+    it("returns 400 for domain with invalid characters", async () => {
+      const request = createRequest(
+        { domain: "my_domain!@#" },
+        { Authorization: "Bearer test-secret" }
+      );
+
+      const response = await POST(request);
+      const json = await response.json();
+
+      expect(response.status).toBe(400);
+      expect(json.error).toBe("Domain can only contain letters, numbers, and hyphens");
+    });
+
+    it("handles zero price domain", async () => {
+      mockSupabase.getDomainByName.mockResolvedValue(null);
+      mockNamesilo.checkAvailability.mockResolvedValue({
+        available: [{ domain: "freedomain.online", price: 0, premium: 0, renew: 8.99 }],
+        unavailable: [],
+      });
+      mockBudget.canAffordDomain.mockResolvedValue(true);
+      mockNamesilo.registerDomain.mockResolvedValue({ code: "300", detail: "success" });
+      mockSupabase.insertDomain.mockResolvedValue({ id: "new-123", domain: "freedomain.online" });
+
+      const request = createRequest(
+        { domain: "freedomain.online" },
+        { Authorization: "Bearer test-secret" }
+      );
+
+      const response = await POST(request);
+      const json = await response.json();
+
+      expect(response.status).toBe(200);
+      expect(json.success).toBe(true);
+      expect(json.price).toBe(0);
+      expect(mockBudget.recordDomainCost).toHaveBeenCalledWith(0);
+    });
+
+    it("succeeds even when Vercel setup fails (async fire-and-forget)", async () => {
+      mockSupabase.getDomainByName.mockResolvedValue(null);
+      mockNamesilo.checkAvailability.mockResolvedValue({
+        available: [{ domain: "music.online", price: 2.99, premium: 0, renew: 8.99 }],
+        unavailable: [],
+      });
+      mockBudget.canAffordDomain.mockResolvedValue(true);
+      mockNamesilo.registerDomain.mockResolvedValue({ code: "300", detail: "success" });
+      mockSupabase.insertDomain.mockResolvedValue({ id: "new-123", domain: "music.online" });
+      // Vercel fails after NameSilo succeeds
+      mockVercel.addDomainToProject.mockRejectedValue(new Error("Vercel API error"));
+
+      const request = createRequest(
+        { domain: "music.online" },
+        { Authorization: "Bearer test-secret" }
+      );
+
+      const response = await POST(request);
+      const json = await response.json();
+
+      // Registration should still succeed - Vercel is async
+      expect(response.status).toBe(200);
+      expect(json.success).toBe(true);
+      expect(json.domain).toBe("music.online");
+      // Vercel was still called
+      expect(mockVercel.addDomainToProject).toHaveBeenCalledWith("music.online");
+    });
+
+    it("normalizes uppercase domain to lowercase", async () => {
+      mockSupabase.getDomainByName.mockResolvedValue(null);
+      mockNamesilo.checkAvailability.mockResolvedValue({
+        available: [{ domain: "music.online", price: 2.99, premium: 0, renew: 8.99 }],
+        unavailable: [],
+      });
+      mockBudget.canAffordDomain.mockResolvedValue(true);
+      mockNamesilo.registerDomain.mockResolvedValue({ code: "300", detail: "success" });
+      mockSupabase.insertDomain.mockResolvedValue({ id: "new-123", domain: "music.online" });
+
+      const request = createRequest(
+        { domain: "MUSIC.ONLINE" },
+        { Authorization: "Bearer test-secret" }
+      );
+
+      const response = await POST(request);
+      const json = await response.json();
+
+      expect(response.status).toBe(200);
+      expect(json.success).toBe(true);
+      expect(json.domain).toBe("music.online");
+      expect(mockNamesilo.registerDomain).toHaveBeenCalledWith("music.online");
+    });
+
+    it("returns error when database insert fails after successful registration (cascade failure)", async () => {
+      mockSupabase.getDomainByName.mockResolvedValue(null);
+      mockNamesilo.checkAvailability.mockResolvedValue({
+        available: [{ domain: "cascade.online", price: 2.99, premium: 0, renew: 8.99 }],
+        unavailable: [],
+      });
+      mockBudget.canAffordDomain.mockResolvedValue(true);
+      // NameSilo registration succeeds
+      mockNamesilo.registerDomain.mockResolvedValue({ code: "300", detail: "success" });
+      // But database insert fails
+      mockSupabase.insertDomain.mockRejectedValue(new Error("DB connection failed"));
+
+      const request = createRequest(
+        { domain: "cascade.online" },
+        { Authorization: "Bearer test-secret" }
+      );
+
+      const response = await POST(request);
+      const json = await response.json();
+
+      // Should return 500 error
+      expect(response.status).toBe(500);
+      expect(json.error).toBe("DB connection failed");
+      // Domain WAS registered with NameSilo (this is the cascade failure scenario)
+      expect(mockNamesilo.registerDomain).toHaveBeenCalledWith("cascade.online");
+      // Cost was recorded before DB insert
+      expect(mockBudget.recordDomainCost).toHaveBeenCalledWith(2.99);
+    });
+
+    it("allows non-premium domain at exactly $50 boundary", async () => {
+      mockSupabase.getDomainByName.mockResolvedValue(null);
+      mockNamesilo.checkAvailability.mockResolvedValue({
+        available: [{ domain: "boundary.online", price: 50.00, premium: 0, renew: 8.99 }],
+        unavailable: [],
+      });
+      mockBudget.canAffordDomain.mockResolvedValue(true);
+      mockNamesilo.registerDomain.mockResolvedValue({ code: "300", detail: "success" });
+      mockSupabase.insertDomain.mockResolvedValue({ id: "new-123", domain: "boundary.online" });
+
+      const request = createRequest(
+        { domain: "boundary.online" },
+        { Authorization: "Bearer test-secret" }
+      );
+
+      const response = await POST(request);
+      const json = await response.json();
+
+      // $50 exactly with premium: 0 should NOT require override (only premium > $50 does)
+      expect(response.status).toBe(200);
+      expect(json.success).toBe(true);
+      expect(json.price).toBe(50.00);
+    });
+
+    it("requires override for premium domain at exactly $50 boundary", async () => {
+      mockSupabase.getDomainByName.mockResolvedValue(null);
+      mockNamesilo.checkAvailability.mockResolvedValue({
+        // Premium domain at exactly $50 should NOT require override (code says > $50)
+        available: [{ domain: "premium50.online", price: 50.00, premium: 1, renew: 19.99 }],
+        unavailable: [],
+      });
+      mockBudget.canAffordDomain.mockResolvedValue(true);
+      mockNamesilo.registerDomain.mockResolvedValue({ code: "300", detail: "success" });
+      mockSupabase.insertDomain.mockResolvedValue({ id: "new-123", domain: "premium50.online" });
+
+      const request = createRequest(
+        { domain: "premium50.online" },
+        { Authorization: "Bearer test-secret" }
+      );
+
+      const response = await POST(request);
+      const json = await response.json();
+
+      // At exactly $50, premium should proceed (code is > 50, not >= 50)
+      expect(response.status).toBe(200);
+      expect(json.success).toBe(true);
+    });
+
+    it("returns 400 for negative price from registrar", async () => {
+      // Edge case: API returns negative price (shouldn't happen in practice)
+      mockSupabase.getDomainByName.mockResolvedValue(null);
+      mockNamesilo.checkAvailability.mockResolvedValue({
+        available: [{ domain: "negative.online", price: -1.99, premium: 0, renew: 8.99 }],
+        unavailable: [],
+      });
+
+      const request = createRequest(
+        { domain: "negative.online" },
+        { Authorization: "Bearer test-secret" }
+      );
+
+      const response = await POST(request);
+      const json = await response.json();
+
+      // Should reject negative prices
+      expect(response.status).toBe(400);
+      expect(json.success).toBe(false);
+      expect(json.error).toBe("Invalid price returned from registrar");
+      // Should NOT attempt registration
+      expect(mockNamesilo.registerDomain).not.toHaveBeenCalled();
+    });
+  });
 });

@@ -5,6 +5,7 @@
 import { describe, it, expect, vi, beforeEach, Mock } from "vitest";
 import { NextRequest } from "next/server";
 import { GET } from "./route";
+import { getTlds } from "@/config/tlds";
 
 // Mock dependencies
 vi.mock("@/lib/namesilo", () => ({
@@ -153,5 +154,91 @@ describe("GET /api/domains/check", () => {
     expect(response.status).toBe(200);
     expect(json.domain).toBe("mydomain.online");
     expect(mockNamesilo.checkAvailability).toHaveBeenCalledWith(["mydomain.online"]);
+  });
+
+  // Edge case tests (Issue #115)
+  describe("edge cases", () => {
+    it("returns 400 for empty string domain", async () => {
+      const request = createRequest("");
+
+      const response = await GET(request);
+      const json = await response.json();
+
+      expect(response.status).toBe(400);
+      expect(json.error).toBe("Missing domain parameter");
+    });
+
+    it("returns 400 for whitespace-only domain", async () => {
+      const request = createRequest("   ");
+
+      const response = await GET(request);
+      const json = await response.json();
+
+      expect(response.status).toBe(400);
+      expect(json.error).toBe("Domain must be at least 3 characters");
+    });
+
+    it("returns 400 for domain with invalid characters", async () => {
+      const request = createRequest("my_domain!@#");
+
+      const response = await GET(request);
+      const json = await response.json();
+
+      expect(response.status).toBe(400);
+      expect(json.error).toBe("Domain can only contain letters, numbers, and hyphens");
+    });
+
+    it("handles domain with uppercase letters (case insensitive)", async () => {
+      mockSupabase.getDomainByName.mockResolvedValue(null);
+      mockNamesilo.checkAvailability.mockResolvedValue({
+        available: [
+          { domain: "mydomain.online", price: 2.99, premium: 0, renew: 8.99 },
+        ],
+        unavailable: [],
+      });
+
+      const request = createRequest("MyDomain.Online");
+      const response = await GET(request);
+      const json = await response.json();
+
+      expect(response.status).toBe(200);
+      // Should normalize to lowercase
+      expect(json.domain).toBe("mydomain.online");
+    });
+
+    it("returns 400 for TLD-only input (e.g., '.online')", async () => {
+      // Use configured TLD to make test flexible
+      const tld = getTlds()[0];
+      const request = createRequest(`.${tld}`);
+
+      const response = await GET(request);
+      const json = await response.json();
+
+      expect(response.status).toBe(400);
+      expect(json.error).toBe("Domain must be at least 3 characters");
+    });
+
+    it("returns unknown status when domain not in available or unavailable list", async () => {
+      // Edge case: NameSilo returns neither available nor unavailable
+      // (Could happen with invalid TLD or API anomaly)
+      mockSupabase.getDomainByName.mockResolvedValue(null);
+      mockNamesilo.checkAvailability.mockResolvedValue({
+        available: [], // Not in available list
+        unavailable: [], // Not in unavailable list either
+      });
+
+      const request = createRequest("mystery.online");
+      const response = await GET(request);
+      const json = await response.json();
+
+      expect(response.status).toBe(200);
+      expect(json.available).toBe(false);
+      expect(json.reason).toBe("Unable to determine availability");
+      expect(mockSupabase.insertLog).toHaveBeenCalledWith(
+        "warn",
+        "Unknown status for: mystery.online",
+        { domain: "mystery.online" }
+      );
+    });
   });
 });

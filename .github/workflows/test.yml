@@ -32,6 +32,17 @@ jobs:
       - name: Lint
         run: npm run lint
 
+      - name: Build
+        run: npm run build 2>&1 | tee build.log
+
+      - name: Check for Dynamic Server Usage Warnings
+        run: |
+          if grep -q "Dynamic server usage" build.log; then
+            echo "::error::Found Dynamic server usage warnings:"
+            grep "Dynamic server usage" build.log
+            exit 1
+          fi
+
       - name: Run tests
         run: npm run test:ci
         env:

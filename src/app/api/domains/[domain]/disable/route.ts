@@ -14,6 +14,10 @@ import {
   insertLog,
 } from "@/lib/supabase";
 import { isAuthorized } from "@/lib/auth";
+import { normalizeDomainParam } from "@/lib/route-utils";
+
+// Force dynamic rendering - this route reads headers for auth
+export const dynamic = "force-dynamic";
 
 interface DisableRequest {
   disabled: boolean;
@@ -37,7 +41,7 @@ export async function POST(
 
   try {
     const { domain: rawDomain } = await params;
-    const domain = rawDomain?.toLowerCase().trim();
+    const domain = normalizeDomainParam(rawDomain);
 
     if (!domain) {
       return NextResponse.json(

@@ -332,4 +332,44 @@ describe("POST /api/domains/add-existing", () => {
     expect(json.success).toBe(true);
     expect(json.domain).toBe("music.online");
   });
+
+  // Edge case tests (Issue #115)
+  describe("edge cases", () => {
+    it("returns 400 for invalid JSON body", async () => {
+      const request = new NextRequest(new URL("http://localhost/api/domains/add-existing"), {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: "Bearer test-secret",
+        },
+        body: "{ invalid json }",
+      });
+
+      const response = await POST(request);
+      const json = await response.json();
+
+      expect(response.status).toBe(400);
+      expect(json.error).toBe("Invalid JSON in request body");
+      expect(mockNamesilo.verifyDomainOwnership).not.toHaveBeenCalled();
+    });
+
+    it("normalizes uppercase domain to lowercase", async () => {
+      mockSupabase.getDomainByName.mockResolvedValue(null);
+      mockNamesilo.verifyDomainOwnership.mockResolvedValue(true);
+      mockSupabase.insertDomain.mockResolvedValue({ id: "new-456", domain: "music.online" });
+
+      const request = createRequest(
+        { domain: "MUSIC.ONLINE" },
+        { Authorization: "Bearer test-secret" }
+      );
+
+      const response = await POST(request);
+      const json = await response.json();
+
+      expect(response.status).toBe(200);
+      expect(json.success).toBe(true);
+      expect(json.domain).toBe("music.online");
+      expect(mockNamesilo.verifyDomainOwnership).toHaveBeenCalledWith("music.online");
+    });
+  });
 });

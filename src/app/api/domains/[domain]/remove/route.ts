@@ -11,6 +11,10 @@ import { NextRequest, NextResponse } from "next/server";
 import { removeDomain, insertLog } from "@/lib/supabase";
 import { removeDomain as removeFromVercel } from "@/lib/vercel";
 import { isAuthorized } from "@/lib/auth";
+import { normalizeDomainParam } from "@/lib/route-utils";
+
+// Force dynamic rendering - this route reads headers for auth
+export const dynamic = "force-dynamic";
 
 export interface RemoveResponse {
   success: boolean;
@@ -29,7 +33,7 @@ export async function DELETE(
 
   try {
     const { domain: rawDomain } = await params;
-    const domain = rawDomain?.toLowerCase().trim();
+    const domain = normalizeDomainParam(rawDomain);
 
     if (!domain) {
       return NextResponse.json(

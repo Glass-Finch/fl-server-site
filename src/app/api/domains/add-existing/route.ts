@@ -15,6 +15,9 @@ import { validateDomain, parseDomainInput } from "@/lib/domain-validation";
 import { addDomainToProject } from "@/lib/vercel";
 import { isAuthorized } from "@/lib/auth";
 
+// Force dynamic rendering - this route reads headers for auth
+export const dynamic = "force-dynamic";
+
 interface AddExistingRequest {
   domain: string;
 }

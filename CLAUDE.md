@@ -148,6 +148,17 @@ npm run test:ci    # Single run with coverage
 npm run build      # Build check
 ```
 
+### CI Build Verification
+
+The CI workflow runs `npm run build` and fails if "Dynamic server usage" warnings are detected.
+
+Routes using `searchParams`, `cookies`, or `headers` must declare:
+```typescript
+export const dynamic = "force-dynamic";
+```
+
+Without this declaration, Next.js may statically analyze the route incorrectly, causing runtime errors.
+
 ### Current Coverage
 
 **Overall: 79.74%** (510 tests passing)
