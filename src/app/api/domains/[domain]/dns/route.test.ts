@@ -242,4 +242,6 @@ describe("GET /api/domains/[domain]/dns", () => {
     expect(json.success).toBe(false);
     expect(json.error).toBe("Database connection failed");
   });
+
+  // Domain param normalization (empty, whitespace, uppercase) is tested in route-utils.test.ts
 });

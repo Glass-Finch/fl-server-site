@@ -172,4 +172,169 @@ describe("POST /api/domains/[domain]/redirect", () => {
     expect(response.status).toBe(500);
     expect(json.error).toBe("Database error");
   });
+
+  // Edge case tests (Issue #115)
+  describe("edge cases", () => {
+    it("returns 400 for invalid JSON body", async () => {
+      const request = new NextRequest(
+        new URL("http://localhost/api/domains/mydomain.online/redirect"),
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: "Bearer test-secret",
+          },
+          body: "{ invalid json }",
+        }
+      );
+
+      const response = await POST(request, { params: Promise.resolve({ domain: "mydomain.online" }) });
+      const json = await response.json();
+
+      expect(response.status).toBe(400);
+      expect(json.error).toBe("Invalid JSON in request body");
+    });
+
+    it("handles very long URL (2000+ chars)", async () => {
+      const longPath = "a".repeat(2000);
+      const longUrl = `https://target.com/${longPath}`;
+
+      mockSupabase.setDomainRedirect.mockResolvedValue({
+        success: true,
+        domain: { domain: "mydomain.online", redirect_to: longUrl },
+      });
+
+      const request = createRequest(
+        { redirectUrl: longUrl },
+        { Authorization: "Bearer test-secret" }
+      );
+
+      const response = await POST(request, { params: Promise.resolve({ domain: "mydomain.online" }) });
+      const json = await response.json();
+
+      expect(response.status).toBe(200);
+      expect(json.success).toBe(true);
+      expect(mockSupabase.setDomainRedirect).toHaveBeenCalledWith("mydomain.online", longUrl);
+    });
+
+    it("clears redirect when redirectUrl key is missing from body", async () => {
+      mockSupabase.setDomainRedirect.mockResolvedValue({
+        success: true,
+        domain: { domain: "mydomain.online", redirect_to: null },
+      });
+
+      const request = new NextRequest(
+        new URL("http://localhost/api/domains/mydomain.online/redirect"),
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: "Bearer test-secret",
+          },
+          body: JSON.stringify({}),
+        }
+      );
+
+      const response = await POST(request, { params: Promise.resolve({ domain: "mydomain.online" }) });
+      const json = await response.json();
+
+      expect(response.status).toBe(200);
+      expect(json.success).toBe(true);
+      expect(mockSupabase.setDomainRedirect).toHaveBeenCalledWith("mydomain.online", null);
+    });
+
+    it("accepts localhost URL", async () => {
+      mockSupabase.setDomainRedirect.mockResolvedValue({
+        success: true,
+        domain: { domain: "mydomain.online", redirect_to: "http://localhost:3000" },
+      });
+
+      const request = createRequest(
+        { redirectUrl: "http://localhost:3000" },
+        { Authorization: "Bearer test-secret" }
+      );
+
+      const response = await POST(request, { params: Promise.resolve({ domain: "mydomain.online" }) });
+      const json = await response.json();
+
+      expect(response.status).toBe(200);
+      expect(json.success).toBe(true);
+    });
+
+    it("returns 400 for non-string redirectUrl value", async () => {
+      const request = new NextRequest(
+        new URL("http://localhost/api/domains/mydomain.online/redirect"),
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: "Bearer test-secret",
+          },
+          body: JSON.stringify({ redirectUrl: 12345 }),
+        }
+      );
+
+      const response = await POST(request, { params: Promise.resolve({ domain: "mydomain.online" }) });
+      const json = await response.json();
+
+      expect(response.status).toBe(400);
+      expect(json.error).toContain("must be a string or null");
+    });
+
+    it("normalizes uppercase domain to lowercase", async () => {
+      mockSupabase.setDomainRedirect.mockResolvedValue({
+        success: true,
+        domain: { domain: "mydomain.online", redirect_to: "https://target.com" },
+      });
+
+      const request = createRequest(
+        { redirectUrl: "https://target.com" },
+        { Authorization: "Bearer test-secret" }
+      );
+
+      const response = await POST(request, { params: Promise.resolve({ domain: "MYDOMAIN.ONLINE" }) });
+      const json = await response.json();
+
+      expect(response.status).toBe(200);
+      expect(json.success).toBe(true);
+      expect(mockSupabase.setDomainRedirect).toHaveBeenCalledWith("mydomain.online", "https://target.com");
+    });
+
+    it("returns 400 for empty string URL", async () => {
+      const request = createRequest(
+        { redirectUrl: "" },
+        { Authorization: "Bearer test-secret" }
+      );
+
+      const response = await POST(request, { params: Promise.resolve({ domain: "mydomain.online" }) });
+      const json = await response.json();
+
+      expect(response.status).toBe(400);
+      expect(json.error).toContain("Invalid redirect URL");
+    });
+
+    it("accepts URL with non-standard port", async () => {
+      mockSupabase.setDomainRedirect.mockResolvedValue({
+        success: true,
+        domain: { domain: "mydomain.online", redirect_to: "https://target.com:8080/path" },
+      });
+
+      const request = createRequest(
+        { redirectUrl: "https://target.com:8080/path" },
+        { Authorization: "Bearer test-secret" }
+      );
+
+      const response = await POST(request, { params: Promise.resolve({ domain: "mydomain.online" }) });
+      const json = await response.json();
+
+      expect(response.status).toBe(200);
+      expect(json.success).toBe(true);
+      expect(mockSupabase.setDomainRedirect).toHaveBeenCalledWith(
+        "mydomain.online",
+        "https://target.com:8080/path"
+      );
+    });
+
+    // Domain param normalization (empty, whitespace) is tested in route-utils.test.ts
+  });
 });

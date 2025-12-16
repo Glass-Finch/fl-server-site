@@ -15,6 +15,8 @@ export const BREATHING_CYCLE_MS = 4000;
 export const UI_COMMAND_DELAY_MS = 50;
 export const MAX_LOG_ENTRIES = 100;
 export const INITIAL_LOG_FETCH = 50;
+/** Auto-cancel pending purchase/removal confirmations after this duration */
+export const CONFIRMATION_TIMEOUT_MS = 60000; // 60 seconds
 
 // Waveform animation - smoothing and amplitude
 /** Lerp factor for smooth intensity transitions (~500ms settle time) */

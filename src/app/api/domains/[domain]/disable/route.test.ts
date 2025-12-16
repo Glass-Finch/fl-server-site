@@ -150,4 +150,89 @@ describe("POST /api/domains/[domain]/disable", () => {
     expect(response.status).toBe(500);
     expect(json.error).toBe("Database error");
   });
+
+  // Edge case tests (Issue #115)
+  describe("edge cases", () => {
+    it("returns 400 for invalid JSON body", async () => {
+      const request = new NextRequest(
+        new URL("http://localhost/api/domains/mydomain.online/disable"),
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: "Bearer test-secret",
+          },
+          body: "{ invalid json }",
+        }
+      );
+
+      const response = await POST(request, { params: Promise.resolve({ domain: "mydomain.online" }) });
+      const json = await response.json();
+
+      expect(response.status).toBe(400);
+      expect(json.error).toBe("Invalid JSON in request body");
+    });
+
+    it("returns 400 for string 'true' instead of boolean", async () => {
+      const request = new NextRequest(
+        new URL("http://localhost/api/domains/mydomain.online/disable"),
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: "Bearer test-secret",
+          },
+          body: JSON.stringify({ disabled: "true" }),
+        }
+      );
+
+      const response = await POST(request, { params: Promise.resolve({ domain: "mydomain.online" }) });
+      const json = await response.json();
+
+      expect(response.status).toBe(400);
+      expect(json.error).toContain("must be boolean");
+    });
+
+    it("returns 400 for null disabled value", async () => {
+      const request = new NextRequest(
+        new URL("http://localhost/api/domains/mydomain.online/disable"),
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: "Bearer test-secret",
+          },
+          body: JSON.stringify({ disabled: null }),
+        }
+      );
+
+      const response = await POST(request, { params: Promise.resolve({ domain: "mydomain.online" }) });
+      const json = await response.json();
+
+      expect(response.status).toBe(400);
+      expect(json.error).toBe("Missing or invalid 'disabled' parameter (must be boolean)");
+    });
+
+    // Domain param normalization (empty, whitespace, uppercase) is tested in route-utils.test.ts
+
+    it("returns 400 for empty object body (no disabled key)", async () => {
+      const request = new NextRequest(
+        new URL("http://localhost/api/domains/mydomain.online/disable"),
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: "Bearer test-secret",
+          },
+          body: JSON.stringify({}),
+        }
+      );
+
+      const response = await POST(request, { params: Promise.resolve({ domain: "mydomain.online" }) });
+      const json = await response.json();
+
+      expect(response.status).toBe(400);
+      expect(json.error).toBe("Missing or invalid 'disabled' parameter (must be boolean)");
+    });
+  });
 });

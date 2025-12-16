@@ -16,7 +16,11 @@ import {
 import { getDnsRecords } from "@/lib/namesilo";
 import { getDomainStatus, verifyDomain } from "@/lib/vercel";
 import { isAuthorized } from "@/lib/auth";
+import { normalizeDomainParam } from "@/lib/route-utils";
 import { VERCEL_IP } from "@/lib/constants";
+
+// Force dynamic rendering - this route reads headers for auth
+export const dynamic = "force-dynamic";
 
 export interface RefreshResponse {
   success: boolean;
@@ -41,7 +45,7 @@ export async function POST(
 
   try {
     const { domain: rawDomain } = await params;
-    const domain = rawDomain?.toLowerCase().trim();
+    const domain = normalizeDomainParam(rawDomain);
 
     if (!domain) {
       return NextResponse.json(

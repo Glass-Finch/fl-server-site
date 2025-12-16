@@ -174,4 +174,95 @@ describe("DELETE /api/domains/[domain]/remove", () => {
       expect.any(Object)
     );
   });
+
+  // Edge case tests (Issue #115)
+  describe("edge cases", () => {
+    it("returns error when DB fails after Vercel success", async () => {
+      // Vercel succeeds
+      mockVercel.removeDomain.mockResolvedValue(undefined);
+      // But DB fails
+      mockSupabase.removeDomain.mockResolvedValue({
+        success: false,
+        error: "Database constraint error",
+      });
+
+      const request = createRequest({ Authorization: "Bearer test-secret" });
+      const response = await DELETE(request, { params: Promise.resolve({ domain: "mydomain.online" }) });
+      const json = await response.json();
+
+      expect(response.status).toBe(200);
+      expect(json.success).toBe(false);
+      expect(json.error).toBe("Database constraint error");
+      // Vercel was still called
+      expect(mockVercel.removeDomain).toHaveBeenCalledWith("mydomain.online");
+    });
+
+    it("normalizes uppercase domain to lowercase", async () => {
+      mockSupabase.removeDomain.mockResolvedValue({
+        success: true,
+        domain: { domain: "mydomain.online" },
+      });
+
+      const request = createRequest({ Authorization: "Bearer test-secret" });
+      const response = await DELETE(request, { params: Promise.resolve({ domain: "MYDOMAIN.ONLINE" }) });
+      const json = await response.json();
+
+      expect(response.status).toBe(200);
+      expect(json.success).toBe(true);
+      expect(mockVercel.removeDomain).toHaveBeenCalledWith("mydomain.online");
+      expect(mockSupabase.removeDomain).toHaveBeenCalledWith("mydomain.online");
+    });
+
+    it("trims whitespace from domain parameter", async () => {
+      mockSupabase.removeDomain.mockResolvedValue({
+        success: true,
+        domain: { domain: "mydomain.online" },
+      });
+
+      const request = createRequest({ Authorization: "Bearer test-secret" });
+      const response = await DELETE(request, { params: Promise.resolve({ domain: "  mydomain.online  " }) });
+      const json = await response.json();
+
+      expect(response.status).toBe(200);
+      expect(json.success).toBe(true);
+      expect(mockVercel.removeDomain).toHaveBeenCalledWith("mydomain.online");
+      expect(mockSupabase.removeDomain).toHaveBeenCalledWith("mydomain.online");
+    });
+
+    it("returns 400 for empty domain parameter", async () => {
+      const request = createRequest({ Authorization: "Bearer test-secret" });
+      const response = await DELETE(request, { params: Promise.resolve({ domain: "" }) });
+      const json = await response.json();
+
+      expect(response.status).toBe(400);
+      expect(json.error).toBe("Missing domain parameter");
+      expect(mockVercel.removeDomain).not.toHaveBeenCalled();
+      expect(mockSupabase.removeDomain).not.toHaveBeenCalled();
+    });
+
+    it("returns 400 for whitespace-only domain parameter", async () => {
+      const request = createRequest({ Authorization: "Bearer test-secret" });
+      const response = await DELETE(request, { params: Promise.resolve({ domain: "   " }) });
+      const json = await response.json();
+
+      expect(response.status).toBe(400);
+      expect(json.error).toBe("Missing domain parameter");
+      expect(mockVercel.removeDomain).not.toHaveBeenCalled();
+      expect(mockSupabase.removeDomain).not.toHaveBeenCalled();
+    });
+
+    it("handles DB throwing an exception after Vercel success", async () => {
+      // Vercel succeeds
+      mockVercel.removeDomain.mockResolvedValue(undefined);
+      // DB throws exception
+      mockSupabase.removeDomain.mockRejectedValue(new Error("Connection timeout"));
+
+      const request = createRequest({ Authorization: "Bearer test-secret" });
+      const response = await DELETE(request, { params: Promise.resolve({ domain: "mydomain.online" }) });
+      const json = await response.json();
+
+      expect(response.status).toBe(500);
+      expect(json.error).toBe("Connection timeout");
+    });
+  });
 });
