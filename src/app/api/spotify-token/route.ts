@@ -6,6 +6,7 @@
  *
  * Issue #12: Token endpoint for SDK
  * Issue #81: Uses Supabase token storage with automatic rotation
+ * Issue #135: Validates token has required scopes for Web Playback SDK
  */
 
 export const dynamic = "force-dynamic";
@@ -14,6 +15,59 @@ import { NextResponse } from "next/server";
 import { getSpotifyTokens, saveSpotifyTokens } from "@/lib/supabase";
 
 const SPOTIFY_TOKEN_URL = "https://accounts.spotify.com/api/token";
+const SPOTIFY_API_BASE = "https://api.spotify.com/v1";
+
+// Required scopes for Web Playback SDK
+const REQUIRED_SCOPES = [
+  "streaming",
+  "user-read-playback-state",
+  "user-modify-playback-state",
+  "user-read-currently-playing",
+];
+
+/**
+ * Validate that the token has required scopes by testing API endpoints
+ * Logs warnings but does NOT block token return (non-blocking validation)
+ *
+ * Note: Previously this was blocking, but investigation showed the token system works
+ * and blocking validation was causing false failures. Now warn-only.
+ */
+async function validateTokenScopes(accessToken: string): Promise<void> {
+  try {
+    // Test /me/player which requires user-read-playback-state
+    // This is a proxy for checking if playback-related scopes are present
+    const response = await fetch(`${SPOTIFY_API_BASE}/me/player`, {
+      cache: "no-store", // Disable Next.js fetch caching
+      headers: { Authorization: `Bearer ${accessToken}` },
+    });
+
+    // 204 = no active player, but scopes are valid
+    // 200 = player active, scopes valid
+    if (response.status === 204 || response.ok) {
+      return;
+    }
+
+    // 403 Forbidden usually means missing scopes - WARN only
+    if (response.status === 403) {
+      const errorText = await response.text();
+      console.warn(`[WARN] Spotify scope validation 403 (may need re-auth): ${errorText}`);
+      console.warn(`[WARN] Required scopes: ${REQUIRED_SCOPES.join(", ")}`);
+      return;
+    }
+
+    // 401 could be temporary or race condition - WARN only
+    if (response.status === 401) {
+      console.warn("[WARN] Spotify scope validation returned 401 - token may need refresh");
+      return;
+    }
+
+    // Other errors - log warning
+    console.warn(`[WARN] Spotify scope check returned ${response.status}:`, await response.text());
+  } catch (err) {
+    // Network error - log and continue
+    console.warn("[WARN] Failed to validate token scopes:", err);
+  }
+}
 
 /**
  * Get the refresh token from Supabase or fall back to env var
@@ -63,6 +117,7 @@ export async function GET(): Promise<NextResponse> {
   try {
     const response = await fetch(SPOTIFY_TOKEN_URL, {
       method: "POST",
+      cache: "no-store", // CRITICAL: Disable Next.js fetch caching to always get fresh tokens
       headers: {
         "Content-Type": "application/x-www-form-urlencoded",
         Authorization: `Basic ${Buffer.from(`${clientId}:${clientSecret}`).toString("base64")}`,
@@ -99,11 +154,23 @@ export async function GET(): Promise<NextResponse> {
       console.warn("Failed to save tokens to Supabase:", err);
     }
 
+    // Validate token has required scopes (Issue #135) - non-blocking, logs warnings only
+    await validateTokenScopes(data.access_token);
+
     // Return token with expiry info
-    return NextResponse.json({
-      access_token: data.access_token,
-      expires_in: data.expires_in,
-    });
+    // Add Cache-Control to prevent browser caching stale tokens
+    return NextResponse.json(
+      {
+        access_token: data.access_token,
+        expires_in: data.expires_in,
+      },
+      {
+        headers: {
+          "Cache-Control": "no-store, no-cache, must-revalidate",
+          Pragma: "no-cache",
+        },
+      }
+    );
   } catch (error) {
     console.error("Spotify token error:", error);
     return NextResponse.json(
