@@ -64,8 +64,17 @@ const tokenCache = {
 };
 
 /**
+ * Clear the token cache. Call this when API calls fail with 401.
+ */
+function clearTokenCache(): void {
+  tokenCache.token = null;
+  tokenCache.expiresAt = 0;
+}
+
+/**
  * Get cached token or fetch fresh one.
  * Tokens cached for 50 minutes (valid for 1 hour, 10 min buffer).
+ * Clears cache on fetch failure to ensure fresh retry.
  */
 async function getToken(): Promise<string> {
   if (tokenCache.token && Date.now() < tokenCache.expiresAt) {
@@ -74,6 +83,8 @@ async function getToken(): Promise<string> {
 
   const res = await fetch("/api/spotify-token");
   if (!res.ok) {
+    // Clear cache on error to force fresh fetch next time
+    clearTokenCache();
     throw new Error(`Token fetch failed: ${res.status}`);
   }
 
@@ -81,6 +92,35 @@ async function getToken(): Promise<string> {
   tokenCache.token = access_token;
   tokenCache.expiresAt = Date.now() + 50 * 60 * 1000; // 50 minutes
   return access_token;
+}
+
+/**
+ * Make Spotify API call with automatic 401 retry.
+ * If call returns 401, clears token cache and retries once with fresh token.
+ */
+async function spotifyApiFetch(
+  url: string,
+  options: RequestInit = {}
+): Promise<Response> {
+  const token = await getToken();
+  const headers = {
+    ...options.headers,
+    Authorization: `Bearer ${token}`,
+  };
+
+  const response = await fetch(url, { ...options, headers });
+
+  // On 401, clear cache and retry once with fresh token
+  if (response.status === 401) {
+    clearTokenCache();
+    const freshToken = await getToken();
+    return fetch(url, {
+      ...options,
+      headers: { ...options.headers, Authorization: `Bearer ${freshToken}` },
+    });
+  }
+
+  return response;
 }
 
 /**
@@ -246,14 +286,9 @@ export function useSpotifyPlayer(): {
 
       // Use Spotify Web API to seek (SDK doesn't have seek method exposed)
       try {
-        const access_token = await getToken();
-
-        await fetch(
+        await spotifyApiFetch(
           `https://api.spotify.com/v1/me/player/seek?position_ms=${Math.floor(positionMs)}`,
-          {
-            method: "PUT",
-            headers: { Authorization: `Bearer ${access_token}` },
-          }
+          { method: "PUT" }
         );
       } catch (err) {
         console.error("Seek failed:", err);
@@ -266,14 +301,9 @@ export function useSpotifyPlayer(): {
       setState((prev) => ({ ...prev, volume }));
 
       try {
-        const access_token = await getToken();
-
-        await fetch(
+        await spotifyApiFetch(
           `https://api.spotify.com/v1/me/player/volume?volume_percent=${Math.floor(volume * 100)}`,
-          {
-            method: "PUT",
-            headers: { Authorization: `Bearer ${access_token}` },
-          }
+          { method: "PUT" }
         );
       } catch (err) {
         console.error("Volume change failed:", err);
@@ -284,11 +314,8 @@ export function useSpotifyPlayer(): {
       if (!state.deviceId) return;
 
       try {
-        const access_token = await getToken();
-
-        await fetch("https://api.spotify.com/v1/me/player/next", {
+        await spotifyApiFetch("https://api.spotify.com/v1/me/player/next", {
           method: "POST",
-          headers: { Authorization: `Bearer ${access_token}` },
         });
       } catch (err) {
         console.error("Skip next failed:", err);
@@ -299,11 +326,8 @@ export function useSpotifyPlayer(): {
       if (!state.deviceId) return;
 
       try {
-        const access_token = await getToken();
-
-        await fetch("https://api.spotify.com/v1/me/player/previous", {
+        await spotifyApiFetch("https://api.spotify.com/v1/me/player/previous", {
           method: "POST",
-          headers: { Authorization: `Bearer ${access_token}` },
         });
       } catch (err) {
         console.error("Skip previous failed:", err);
@@ -314,14 +338,9 @@ export function useSpotifyPlayer(): {
       if (!state.deviceId) return;
 
       try {
-        const access_token = await getToken();
-
-        await fetch("https://api.spotify.com/v1/me/player", {
+        await spotifyApiFetch("https://api.spotify.com/v1/me/player", {
           method: "PUT",
-          headers: {
-            Authorization: `Bearer ${access_token}`,
-            "Content-Type": "application/json",
-          },
+          headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             device_ids: [state.deviceId],
             play: true,
@@ -336,18 +355,16 @@ export function useSpotifyPlayer(): {
       if (!state.deviceId) return;
 
       try {
-        const access_token = await getToken();
-
-        await fetch(`https://api.spotify.com/v1/me/player/play?device_id=${state.deviceId}`, {
-          method: "PUT",
-          headers: {
-            Authorization: `Bearer ${access_token}`,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            uris: [`spotify:track:${trackId}`],
-          }),
-        });
+        await spotifyApiFetch(
+          `https://api.spotify.com/v1/me/player/play?device_id=${state.deviceId}`,
+          {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              uris: [`spotify:track:${trackId}`],
+            }),
+          }
+        );
       } catch (err) {
         console.error("Play track failed:", err);
       }

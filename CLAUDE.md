@@ -161,22 +161,24 @@ Without this declaration, Next.js may statically analyze the route incorrectly, 
 
 ### Current Coverage
 
-**Overall: 79.74%** (510 tests passing)
+**Overall: ~80%** (568 tests passing)
 
 | File | Coverage |
 |------|----------|
-| `src/lib/spotify.ts` | 100% ✅ |
-| `src/lib/supabase.ts` | 100% ✅ |
+| `src/lib/spotify.ts` | 96% ✅ |
+| `src/lib/supabase.ts` | 97% ✅ |
 | `src/lib/vercel.ts` | 100% ✅ |
 | `src/lib/auth.ts` | 100% ✅ |
 | `src/lib/reccobeats.ts` | 100% ✅ |
+| `src/lib/route-utils.ts` | 100% ✅ |
+| `src/lib/domain-validation.ts` | 100% ✅ |
 | `src/app/api/sync/route.ts` | 100% ✅ |
 | `src/app/api/lyrics/route.ts` | 100% ✅ |
-| `src/app/api/spotify-token/route.ts` | 100% ✅ |
-| Domain management routes | 90-97% ✅ |
+| Domain management routes | 96-100% ✅ |
 | `src/hooks/useSyncLogs.ts` | tested ✅ |
 | `src/hooks/useAudioAnalyser.ts` | tested ✅ |
 | `src/lib/namesilo.ts` | 67% ⚠️ |
+| `src/app/api/spotify-token/route.ts` | 58% ⚠️ |
 | `src/lib/lrclib.ts` | 2% ⚠️ |
 | `src/lib/spotify-player.ts` | 0% ❌ |
 | `src/app/api/status/route.ts` | 0% ❌ |
@@ -218,6 +220,7 @@ GitHub Actions (5 min cron)
 | `sync_locks` | Prevents concurrent syncs (5 min timeout) |
 | `sync_logs` | Real-time dashboard logging |
 | `playlist_cache` | Cached playlist (avoids rate limits) |
+| `spotify_tokens` | Auto-rotating Spotify access tokens |
 
 ### Domain Registration Flow
 
@@ -298,23 +301,6 @@ The waveform uses HTML5 Canvas with multi-layer sine waves:
 - **AbortController:** Proper request cancellation on rapid track changes
 - **Graceful fallback:** Returns `{ tempo: 120, energy: 0.5 }` if API fails
 - **Idle breathing:** Gentle 4s breathing cycle when not playing
-
----
-
-## Open Issues
-
-| # | Priority | Description |
-|---|----------|-------------|
-| #89 | LOW | Mobile waveform display |
-| #83 | LOW | Test coverage for remaining files |
-| #95 | MEDIUM | Waveform bugs (idle movement, direction, music response) |
-
-### Recently Completed
-
-| # | Description |
-|---|-------------|
-| #25 | Manual domain management (all 9 user stories implemented) |
-| #91 | Strengthen weak test assertions |
 
 ---
 
@@ -543,9 +529,14 @@ gh workflow run sync.yml --repo Glass-Finch/fl-server-site
 **Enable Real Domain Registration:**
 Set `DRY_RUN=false` in Vercel environment variables.
 
-**Refresh Spotify Token (Full OAuth Flow):**
+**Spotify Token Management:**
 
-If you see "Invalid token scopes" errors, the refresh token needs to be regenerated with all required scopes.
+Tokens auto-rotate via Supabase (`spotify_tokens` table). Manual OAuth is only needed for:
+- Initial setup
+- Adding new scopes
+- Recovery after 6+ months of inactivity
+
+**Manual OAuth Flow (if needed):**
 
 1. **Generate auth URL** (replace CLIENT_ID):
 ```
@@ -560,7 +551,7 @@ curl -X POST https://accounts.spotify.com/api/token \
   -d "grant_type=authorization_code&code=CODE&redirect_uri=https://httpbin.org/anything&client_id=CLIENT_ID&client_secret=CLIENT_SECRET"
 ```
 
-4. **Update `SPOTIFY_REFRESH_TOKEN`** in Vercel env vars and redeploy
+4. **Update `SPOTIFY_REFRESH_TOKEN`** in Vercel env vars (used as fallback)
 
 Required scopes: `streaming`, `user-read-playback-state`, `user-modify-playback-state`, `user-read-currently-playing`, `playlist-read-private`
 

@@ -175,7 +175,7 @@ Add secrets to repo (Settings → Secrets → Actions):
 |-------|----------|
 | Domain not verifying | DNS propagation takes 1-60 min, sync retries automatically |
 | Budget exceeded | Check with `npm run list-domains` |
-| Spotify token expired | Re-authorize via OAuth flow |
+| Spotify token issues | Tokens auto-rotate. Re-authorize only if unused 6+ months or adding scopes |
 | NameSilo rate limited | Code includes delays, wait and retry |
 
 ## License

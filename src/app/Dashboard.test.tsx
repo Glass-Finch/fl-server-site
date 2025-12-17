@@ -13,6 +13,19 @@ import { render, screen } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import Dashboard from "./Dashboard";
 
+// Mock siriwave library (can't create canvas context in jsdom)
+vi.mock("siriwave", () => {
+  return {
+    default: class MockSiriWave {
+      setAmplitude() {}
+      setSpeed() {}
+      start() {}
+      stop() {}
+      dispose() {}
+    },
+  };
+});
+
 // Mock the hooks and libraries
 vi.mock("../hooks/useSpotifyPlayer", () => ({
   useSpotifyPlayer: vi.fn(() => ({
