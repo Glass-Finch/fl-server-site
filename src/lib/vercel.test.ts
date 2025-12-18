@@ -471,15 +471,4 @@ describe("vercel", () => {
       expect(result?.host).toBe("_vercel");
     });
   });
-
-  describe("VERCEL_NAMESERVERS constant", () => {
-    it("exports correct nameservers", async () => {
-      const { VERCEL_NAMESERVERS } = await import("./vercel");
-
-      expect(VERCEL_NAMESERVERS).toEqual([
-        "ns1.vercel-dns.com",
-        "ns2.vercel-dns.com",
-      ]);
-    });
-  });
 });

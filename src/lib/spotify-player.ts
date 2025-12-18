@@ -302,7 +302,15 @@ export async function initSpotifyPlayer(
       },
 
       togglePlay: async () => {
-        await player?.togglePlay();
+        if (!player) {
+          throw new Error("Player not initialized");
+        }
+        try {
+          await player.togglePlay();
+        } catch (err) {
+          console.error("Toggle play failed:", err);
+          throw err;
+        }
       },
 
       getAnalyserNode: () => analyserNode,

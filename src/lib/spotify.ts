@@ -327,3 +327,44 @@ export async function getCurrentlyPlaying(): Promise<CurrentlyPlaying | null> {
     return null;
   }
 }
+
+/**
+ * Playlist cover image shape from Spotify API
+ */
+interface PlaylistImage {
+  url: string;
+  height: number | null;
+  width: number | null;
+}
+
+/**
+ * Get playlist name and cover in one call
+ * Fetches both in parallel for efficiency
+ *
+ * Note: Cover image URLs are temporary and expire in < 1 day, so fetch on page load
+ * API docs: https://developer.spotify.com/documentation/web-api/reference/get-playlist-cover
+ */
+export async function getPlaylistInfo(playlistId?: string): Promise<{
+  name: string;
+  cover: string | null;
+} | null> {
+  const id = playlistId || process.env.SPOTIFY_PLAYLIST_ID;
+  if (!id) {
+    return null;
+  }
+
+  try {
+    const [playlist, images] = await Promise.all([
+      spotifyFetch<{ name: string }>(`/playlists/${id}?fields=name`),
+      spotifyFetch<PlaylistImage[]>(`/playlists/${id}/images`),
+    ]);
+
+    return {
+      name: playlist?.name || "Playlist",
+      cover: images?.[0]?.url || null,
+    };
+  } catch (error) {
+    console.error("Failed to get playlist info:", error);
+    return null;
+  }
+}

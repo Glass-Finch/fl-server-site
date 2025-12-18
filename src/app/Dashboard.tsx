@@ -44,9 +44,11 @@ interface Props {
   initialTracks: Track[];
   initialDomains: Domain[];
   authToken: string;
+  playlistCover: string | null;
+  playlistName: string | null;
 }
 
-export default function Dashboard({ initialTracks, initialDomains, authToken }: Props) {
+export default function Dashboard({ initialTracks, initialDomains, authToken, playlistCover, playlistName }: Props) {
   const [domains, setDomains] = useState(initialDomains);
   const [checking, setChecking] = useState(false);
   const [lastSync, setLastSync] = useState<Date | null>(null);
@@ -204,6 +206,8 @@ export default function Dashboard({ initialTracks, initialDomains, authToken }: 
                 addedAt: t.addedAt,
               }))}
               onPlayTrack={playerControls.playTrack}
+              playlistCover={playlistCover}
+              playlistName={playlistName}
             />
           </div>
 

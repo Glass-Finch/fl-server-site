@@ -16,9 +16,8 @@ import {
   addDomainToProject,
   verifyDomain,
   parseVerificationInfo,
-  VERCEL_NAMESERVERS,
 } from "../src/lib/vercel";
-import { addDnsRecord, changeNameServers } from "../src/lib/namesilo";
+import { addDnsRecord, setVercelARecord } from "../src/lib/namesilo";
 
 async function main() {
   console.log("=".repeat(60));
@@ -70,16 +69,16 @@ async function main() {
     }
   }
 
-  // Step 3: Update nameservers
+  // Step 3: Set A records to point to Vercel
   const needingNameservers = await getDomainsNeedingNameservers();
-  console.log(`\n3. Domains needing nameserver update: ${needingNameservers.length}`);
+  console.log(`\n3. Domains needing A record setup: ${needingNameservers.length}`);
 
   for (const domain of needingNameservers) {
-    console.log(`   Updating nameservers for ${domain.domain}...`);
+    console.log(`   Setting A record for ${domain.domain}...`);
     try {
-      await changeNameServers(domain.domain, VERCEL_NAMESERVERS);
+      await setVercelARecord(domain.domain);
       await updateDomain(domain.domain, { vercel_nameservers_set: true });
-      console.log(`   ✓ Nameservers updated to Vercel`);
+      console.log(`   ✓ A record set to Vercel IP`);
     } catch (error) {
       console.log(`   ✗ Error: ${error}`);
     }

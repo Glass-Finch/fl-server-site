@@ -7,6 +7,7 @@ import {
   BREATHING_CYCLE_MS,
   WAVEFORM_BREATH_MIN,
   WAVEFORM_BREATH_RANGE,
+  WAVEFORM_ACTIVE_MULTIPLIER,
 } from "@/lib/constants";
 
 // Copper color for siriwave
@@ -43,9 +44,9 @@ export default function WaveformVisualizer({
     if (!siriWaveRef.current) return;
 
     if (isPlaying && frequencyData && frequencyData.average > 0.01) {
-      // Active playback: amplitude from audio intensity
-      const amplitude = Math.min(frequencyData.average * 2, 1);
-      const speed = 0.04 + frequencyData.average * 0.08;
+      // Active playback: amplitude from audio intensity with larger spread
+      const amplitude = Math.min(frequencyData.average * WAVEFORM_ACTIVE_MULTIPLIER, 1);
+      const speed = 0.04 + frequencyData.average * 0.12;
       siriWaveRef.current.setAmplitude(amplitude);
       siriWaveRef.current.setSpeed(speed);
     } else {

@@ -1,5 +1,6 @@
 import { getAllDomains, getPlaylistFromCache } from "@/lib/supabase";
 import type { PlaylistTrack } from "@/lib/spotify";
+import { getPlaylistInfo } from "@/lib/spotify";
 import Dashboard from "./Dashboard";
 
 // ISR: Revalidate every 5 minutes (#70)
@@ -11,11 +12,13 @@ export default async function Home() {
   // Tracks come from Supabase cache to avoid Spotify rate limits (#78)
   let tracks: PlaylistTrack[] = [];
   let domains: Awaited<ReturnType<typeof getAllDomains>> = [];
+  let playlistInfo: { name: string; cover: string | null } | null = null;
 
   try {
-    [tracks, domains] = await Promise.all([
+    [tracks, domains, playlistInfo] = await Promise.all([
       getPlaylistFromCache(),
       getAllDomains(),
+      getPlaylistInfo(),
     ]);
   } catch (error) {
     console.error("Failed to fetch initial data:", error);
@@ -53,6 +56,8 @@ export default async function Home() {
       initialTracks={allTracks}
       initialDomains={domainData}
       authToken={authToken}
+      playlistCover={playlistInfo?.cover || null}
+      playlistName={playlistInfo?.name || null}
     />
   );
 }

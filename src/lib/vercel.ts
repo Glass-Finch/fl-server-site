@@ -11,12 +11,6 @@
 
 const VERCEL_API_BASE = "https://api.vercel.com";
 
-// Vercel nameservers
-export const VERCEL_NAMESERVERS = [
-  "ns1.vercel-dns.com",
-  "ns2.vercel-dns.com",
-];
-
 // -----------------------------------------------------------------------------
 // Types
 // -----------------------------------------------------------------------------

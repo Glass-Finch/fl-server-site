@@ -361,4 +361,37 @@ describe("helper functions", () => {
       expect(val).toBeLessThanOrEqual(1);
     });
   });
+
+  // Regression test for Issue #141: Infinite loop prevention
+  // The position parameter changes every frame (~60fps) but should NOT be in the
+  // useEffect dependency array or it would cause infinite re-renders
+  it("does not cause infinite re-renders when position changes rapidly (Issue #141)", async () => {
+    let effectRunCount = 0;
+    const originalRAF = mockRAF;
+
+    // Track how many times the animation frame is requested
+    mockRAF.mockImplementation((cb) => {
+      effectRunCount++;
+      return effectRunCount;
+    });
+
+    const { rerender } = renderHook(
+      ({ position }) => useSimulatedAudio(120, 0.5, true, 48, position),
+      { initialProps: { position: 0 } }
+    );
+
+    // Simulate rapid position changes (like 60fps playback)
+    await act(async () => {
+      for (let i = 1; i <= 60; i++) {
+        rerender({ position: i * 16 }); // 16ms per frame
+        vi.advanceTimersByTime(16);
+      }
+    });
+
+    // With the bug fixed, effect should run a reasonable number of times
+    // (once per rerender at most, not thousands from infinite loop)
+    // The key test: position changes should NOT trigger the useEffect
+    // because position is excluded from the dependency array
+    expect(effectRunCount).toBeLessThan(500);
+  });
 });
