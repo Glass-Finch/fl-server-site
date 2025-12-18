@@ -89,6 +89,18 @@ function setupSpotifySDK(MockPlayerClass: ReturnType<typeof createMockSpotifyPla
   };
 }
 
+/**
+ * Combined setup helper - creates mock player, class, and sets up SDK.
+ * Returns all pieces for verification. Always includes listeners for event tests.
+ */
+function setupPlayerTest(options: Omit<MockPlayerInstanceOptions, "listeners"> = {}) {
+  const listeners: ListenerMap = {};
+  const mockPlayerInstance = createMockPlayerInstance({ listeners, ...options });
+  const MockSpotifyPlayer = createMockSpotifyPlayerClass(mockPlayerInstance);
+  setupSpotifySDK(MockSpotifyPlayer);
+  return { mockPlayerInstance, MockSpotifyPlayer, listeners };
+}
+
 // ============================================================================
 
 describe("spotify-player", () => {
@@ -122,10 +134,7 @@ describe("spotify-player", () => {
     // ========================================================================
 
     it("creates player with correct options when SDK is loaded", async () => {
-      const mockPlayerInstance = createMockPlayerInstance();
-      const MockSpotifyPlayer = createMockSpotifyPlayerClass(mockPlayerInstance);
-      setupSpotifySDK(MockSpotifyPlayer);
-
+      const { MockSpotifyPlayer } = setupPlayerTest();
       const controller = await initSpotifyPlayer();
 
       expect(controller).not.toBeNull();
@@ -136,10 +145,7 @@ describe("spotify-player", () => {
     });
 
     it("returns controller with all required methods", async () => {
-      const mockPlayerInstance = createMockPlayerInstance();
-      const MockSpotifyPlayer = createMockSpotifyPlayerClass(mockPlayerInstance);
-      setupSpotifySDK(MockSpotifyPlayer);
-
+      setupPlayerTest();
       const controller = await initSpotifyPlayer();
 
       // Verify controller is not null and all methods are callable functions
@@ -153,10 +159,7 @@ describe("spotify-player", () => {
     });
 
     it("initializes with correct default state", async () => {
-      const mockPlayerInstance = createMockPlayerInstance();
-      const MockSpotifyPlayer = createMockSpotifyPlayerClass(mockPlayerInstance);
-      setupSpotifySDK(MockSpotifyPlayer);
-
+      setupPlayerTest();
       const controller = await initSpotifyPlayer();
       const state = controller!.getState();
 
@@ -176,11 +179,7 @@ describe("spotify-player", () => {
     // ========================================================================
 
     it("handles 'ready' event - updates state with device ID", async () => {
-      const listeners: ListenerMap = {};
-      const mockPlayerInstance = createMockPlayerInstance({ listeners });
-      const MockSpotifyPlayer = createMockSpotifyPlayerClass(mockPlayerInstance);
-      setupSpotifySDK(MockSpotifyPlayer);
-
+      const { listeners } = setupPlayerTest();
       const onStateChange = vi.fn();
       await initSpotifyPlayer(onStateChange);
 
@@ -196,11 +195,7 @@ describe("spotify-player", () => {
     });
 
     it("handles 'not_ready' event - clears device ID", async () => {
-      const listeners: ListenerMap = {};
-      const mockPlayerInstance = createMockPlayerInstance({ listeners });
-      const MockSpotifyPlayer = createMockSpotifyPlayerClass(mockPlayerInstance);
-      setupSpotifySDK(MockSpotifyPlayer);
-
+      const { listeners } = setupPlayerTest();
       const onStateChange = vi.fn();
       await initSpotifyPlayer(onStateChange);
 
@@ -215,11 +210,7 @@ describe("spotify-player", () => {
     });
 
     it("handles 'player_state_changed' with track - updates playback info", async () => {
-      const listeners: ListenerMap = {};
-      const mockPlayerInstance = createMockPlayerInstance({ listeners });
-      const MockSpotifyPlayer = createMockSpotifyPlayerClass(mockPlayerInstance);
-      setupSpotifySDK(MockSpotifyPlayer);
-
+      const { listeners } = setupPlayerTest();
       const onStateChange = vi.fn();
       await initSpotifyPlayer(onStateChange);
 
@@ -256,11 +247,7 @@ describe("spotify-player", () => {
     });
 
     it("handles 'player_state_changed' with null - clears playback state", async () => {
-      const listeners: ListenerMap = {};
-      const mockPlayerInstance = createMockPlayerInstance({ listeners });
-      const MockSpotifyPlayer = createMockSpotifyPlayerClass(mockPlayerInstance);
-      setupSpotifySDK(MockSpotifyPlayer);
-
+      const { listeners } = setupPlayerTest();
       const onStateChange = vi.fn();
       await initSpotifyPlayer(onStateChange);
 
@@ -281,11 +268,7 @@ describe("spotify-player", () => {
     // ========================================================================
 
     it("handles 'initialization_error' event", async () => {
-      const listeners: ListenerMap = {};
-      const mockPlayerInstance = createMockPlayerInstance({ listeners });
-      const MockSpotifyPlayer = createMockSpotifyPlayerClass(mockPlayerInstance);
-      setupSpotifySDK(MockSpotifyPlayer);
-
+      const { listeners } = setupPlayerTest();
       const onStateChange = vi.fn();
       const onError = vi.fn();
       await initSpotifyPlayer(onStateChange, onError);
@@ -301,11 +284,7 @@ describe("spotify-player", () => {
     });
 
     it("handles 'authentication_error' event", async () => {
-      const listeners: ListenerMap = {};
-      const mockPlayerInstance = createMockPlayerInstance({ listeners });
-      const MockSpotifyPlayer = createMockSpotifyPlayerClass(mockPlayerInstance);
-      setupSpotifySDK(MockSpotifyPlayer);
-
+      const { listeners } = setupPlayerTest();
       const onStateChange = vi.fn();
       const onError = vi.fn();
       await initSpotifyPlayer(onStateChange, onError);
@@ -321,11 +300,7 @@ describe("spotify-player", () => {
     });
 
     it("handles 'account_error' event - requires premium", async () => {
-      const listeners: ListenerMap = {};
-      const mockPlayerInstance = createMockPlayerInstance({ listeners });
-      const MockSpotifyPlayer = createMockSpotifyPlayerClass(mockPlayerInstance);
-      setupSpotifySDK(MockSpotifyPlayer);
-
+      const { listeners } = setupPlayerTest();
       const onStateChange = vi.fn();
       const onError = vi.fn();
       await initSpotifyPlayer(onStateChange, onError);
@@ -342,11 +317,7 @@ describe("spotify-player", () => {
     });
 
     it("handles 'playback_error' event", async () => {
-      const listeners: ListenerMap = {};
-      const mockPlayerInstance = createMockPlayerInstance({ listeners });
-      const MockSpotifyPlayer = createMockSpotifyPlayerClass(mockPlayerInstance);
-      setupSpotifySDK(MockSpotifyPlayer);
-
+      const { listeners } = setupPlayerTest();
       const onStateChange = vi.fn();
       const onError = vi.fn();
       await initSpotifyPlayer(onStateChange, onError);
@@ -366,10 +337,7 @@ describe("spotify-player", () => {
     // ========================================================================
 
     it("connect() calls player.connect and returns success", async () => {
-      const mockPlayerInstance = createMockPlayerInstance();
-      const MockSpotifyPlayer = createMockSpotifyPlayerClass(mockPlayerInstance);
-      setupSpotifySDK(MockSpotifyPlayer);
-
+      const { mockPlayerInstance } = setupPlayerTest();
       const controller = await initSpotifyPlayer();
       const success = await controller!.connect();
 
@@ -378,10 +346,7 @@ describe("spotify-player", () => {
     });
 
     it("togglePlay() calls player.togglePlay", async () => {
-      const mockPlayerInstance = createMockPlayerInstance();
-      const MockSpotifyPlayer = createMockSpotifyPlayerClass(mockPlayerInstance);
-      setupSpotifySDK(MockSpotifyPlayer);
-
+      const { mockPlayerInstance } = setupPlayerTest();
       const controller = await initSpotifyPlayer();
       await controller!.togglePlay();
 
@@ -389,10 +354,7 @@ describe("spotify-player", () => {
     });
 
     it("disconnect() cleans up player and resets state", async () => {
-      const mockPlayerInstance = createMockPlayerInstance();
-      const MockSpotifyPlayer = createMockSpotifyPlayerClass(mockPlayerInstance);
-      setupSpotifySDK(MockSpotifyPlayer);
-
+      const { mockPlayerInstance } = setupPlayerTest();
       const onStateChange = vi.fn();
       const controller = await initSpotifyPlayer(onStateChange);
 
@@ -414,12 +376,7 @@ describe("spotify-player", () => {
     // ========================================================================
 
     it("handles connect failure", async () => {
-      const mockPlayerInstance = createMockPlayerInstance({
-        connect: vi.fn().mockResolvedValue(false),
-      });
-      const MockSpotifyPlayer = createMockSpotifyPlayerClass(mockPlayerInstance);
-      setupSpotifySDK(MockSpotifyPlayer);
-
+      setupPlayerTest({ connect: vi.fn().mockResolvedValue(false) });
       const onStateChange = vi.fn();
       const controller = await initSpotifyPlayer(onStateChange);
 
@@ -431,12 +388,7 @@ describe("spotify-player", () => {
     });
 
     it("togglePlay throws when player not initialized", async () => {
-      const mockPlayerInstance = createMockPlayerInstance({
-        togglePlay: vi.fn().mockRejectedValue(new Error("Playback error")),
-      });
-      const MockSpotifyPlayer = createMockSpotifyPlayerClass(mockPlayerInstance);
-      setupSpotifySDK(MockSpotifyPlayer);
-
+      setupPlayerTest({ togglePlay: vi.fn().mockRejectedValue(new Error("Playback error")) });
       const controller = await initSpotifyPlayer();
       await expect(controller!.togglePlay()).rejects.toThrow("Playback error");
     });
@@ -523,10 +475,7 @@ describe("spotify-player", () => {
     });
 
     it("returns null on token fetch failure", async () => {
-      const mockPlayerInstance = createMockPlayerInstance();
-      const MockSpotifyPlayer = createMockSpotifyPlayerClass(mockPlayerInstance);
-      setupSpotifySDK(MockSpotifyPlayer);
-
+      setupPlayerTest();
       mockFetch.mockResolvedValue({
         ok: false,
         status: 401,
@@ -542,11 +491,7 @@ describe("spotify-player", () => {
     });
 
     it("handles track with no album art", async () => {
-      const listeners: ListenerMap = {};
-      const mockPlayerInstance = createMockPlayerInstance({ listeners });
-      const MockSpotifyPlayer = createMockSpotifyPlayerClass(mockPlayerInstance);
-      setupSpotifySDK(MockSpotifyPlayer);
-
+      const { listeners } = setupPlayerTest();
       const onStateChange = vi.fn();
       await initSpotifyPlayer(onStateChange);
 
@@ -583,11 +528,7 @@ describe("spotify-player", () => {
         }
       } as unknown as typeof AudioContext;
 
-      const listeners: ListenerMap = {};
-      const mockPlayerInstance = createMockPlayerInstance({ listeners });
-      const MockSpotifyPlayer = createMockSpotifyPlayerClass(mockPlayerInstance);
-      setupSpotifySDK(MockSpotifyPlayer);
-
+      const { listeners } = setupPlayerTest();
       const consoleSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
       const controller = await initSpotifyPlayer();
 
@@ -608,11 +549,7 @@ describe("spotify-player", () => {
     });
 
     it("getAnalyserNode and getAudioContext return initialized values", async () => {
-      const listeners: ListenerMap = {};
-      const mockPlayerInstance = createMockPlayerInstance({ listeners });
-      const MockSpotifyPlayer = createMockSpotifyPlayerClass(mockPlayerInstance);
-      setupSpotifySDK(MockSpotifyPlayer);
-
+      const { listeners } = setupPlayerTest();
       const controller = await initSpotifyPlayer();
 
       // Before ready event, should be null
@@ -722,10 +659,7 @@ describe("spotify-player", () => {
     });
 
     it("togglePlay throws after disconnect (player set to null)", async () => {
-      const mockPlayerInstance = createMockPlayerInstance();
-      const MockSpotifyPlayer = createMockSpotifyPlayerClass(mockPlayerInstance);
-      setupSpotifySDK(MockSpotifyPlayer);
-
+      const { mockPlayerInstance } = setupPlayerTest();
       const controller = await initSpotifyPlayer();
 
       // Disconnect sets player to null
@@ -737,10 +671,7 @@ describe("spotify-player", () => {
     });
 
     it("connect returns false after disconnect (player set to null)", async () => {
-      const mockPlayerInstance = createMockPlayerInstance();
-      const MockSpotifyPlayer = createMockSpotifyPlayerClass(mockPlayerInstance);
-      setupSpotifySDK(MockSpotifyPlayer);
-
+      setupPlayerTest();
       const controller = await initSpotifyPlayer();
 
       // Disconnect sets player to null
