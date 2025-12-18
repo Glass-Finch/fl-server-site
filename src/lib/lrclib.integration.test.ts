@@ -32,14 +32,15 @@ describe("LRCLIB API Integration", () => {
       TRACKS.bohemianRhapsody.artist
     );
 
-    // Should return lyrics
+    // Should return lyrics with correct metadata
     expect(result).not.toBeNull();
-    expect(result!.trackName).toBeTruthy();
-    expect(result!.artistName).toBeTruthy();
+    expect(result!.trackName.toLowerCase()).toContain("bohemian");
+    expect(result!.artistName.toLowerCase()).toContain("queen");
 
     // Should have plain lyrics with recognizable content
-    expect(result!.lyrics).toBeTruthy();
-    expect(result!.lyrics?.toLowerCase()).toContain("mama");
+    expect(typeof result!.lyrics).toBe("string");
+    expect(result!.lyrics!.length).toBeGreaterThan(100);
+    expect(result!.lyrics!.toLowerCase()).toContain("mama");
 
     // Verify response structure
     expect(result).toHaveProperty("trackName");
