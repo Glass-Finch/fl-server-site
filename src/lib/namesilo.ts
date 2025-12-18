@@ -242,39 +242,6 @@ export async function addDnsRecord(
 }
 
 /**
- * Change nameservers for a domain
- * Used to point domain to Vercel after verification
- */
-export async function changeNameServers(
-  domain: string,
-  nameservers: string[]
-): Promise<void> {
-  const apiKey = getApiKey();
-
-  // Build nameserver params (ns1, ns2, ns3, ...)
-  const nsParams = nameservers
-    .slice(0, 13) // Max 13 nameservers
-    .map((ns, i) => `ns${i + 1}=${encodeURIComponent(ns)}`)
-    .join("&");
-
-  const url = `${NAMESILO_API_BASE}/changeNameServers?version=1&type=json&key=${apiKey}&domain=${encodeURIComponent(domain)}&${nsParams}`;
-
-  const response = await rateLimitedFetch(url);
-
-  if (!response.ok) {
-    throw new Error(`NameSilo nameserver API error: ${response.status}`);
-  }
-
-  const data: NameSiloResponse = await response.json();
-
-  if (String(data.reply.code) !== "300") {
-    throw new Error(
-      `NameSilo nameserver error ${data.reply.code}: ${data.reply.detail}`
-    );
-  }
-}
-
-/**
  * Update the A record for a domain to point to Vercel's IP
  * This is the preferred method (instead of changing nameservers)
  */

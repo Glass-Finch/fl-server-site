@@ -662,60 +662,6 @@ describe("namesilo", () => {
     }, 10000); // 10s timeout for rate-limited calls
   });
 
-  describe("changeNameServers", () => {
-    it("updates nameservers successfully", async () => {
-      const { changeNameServers } = await import("./namesilo");
-
-      mockFetch.mockResolvedValue(
-        createMockResponse({
-          reply: { code: "300", detail: "success" },
-        })
-      );
-
-      await changeNameServers("test.online", [
-        "ns1.vercel-dns.com",
-        "ns2.vercel-dns.com",
-      ]);
-
-      const calledUrl = mockFetch.mock.calls[0][0] as string;
-      expect(calledUrl).toContain("changeNameServers");
-      expect(calledUrl).toContain("ns1=ns1.vercel-dns.com");
-      expect(calledUrl).toContain("ns2=ns2.vercel-dns.com");
-    });
-
-    it("limits nameservers to 13", async () => {
-      const { changeNameServers } = await import("./namesilo");
-
-      mockFetch.mockResolvedValue(
-        createMockResponse({
-          reply: { code: "300", detail: "success" },
-        })
-      );
-
-      const nameservers = Array.from({ length: 20 }, (_, i) => `ns${i + 1}.example.com`);
-      await changeNameServers("test.online", nameservers);
-
-      const calledUrl = mockFetch.mock.calls[0][0] as string;
-      // Should only have ns1 through ns13
-      expect(calledUrl).toContain("ns13=");
-      expect(calledUrl).not.toContain("ns14=");
-    });
-
-    it("throws on API error", async () => {
-      const { changeNameServers } = await import("./namesilo");
-
-      mockFetch.mockResolvedValue(
-        createMockResponse({
-          reply: { code: "261", detail: "Domain not found" },
-        })
-      );
-
-      await expect(
-        changeNameServers("notowned.online", ["ns1.vercel-dns.com"])
-      ).rejects.toThrow("NameSilo nameserver error 261: Domain not found");
-    });
-  });
-
   describe("rate limiting", () => {
     it("waits between requests (1 req/sec)", async () => {
       const { checkAvailability } = await import("./namesilo");
