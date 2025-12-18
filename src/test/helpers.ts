@@ -2,7 +2,15 @@
  * Test Helpers
  *
  * Utility functions for testing Next.js API routes and other components.
+ *
+ * New utilities are in:
+ * - @/test/utils (mock-setup, request-builders, test-helpers)
+ * - @/test/fixtures (data fixtures)
  */
+
+// Re-export new utilities for convenience
+export * from "./fixtures";
+export * from "./utils";
 
 import { NextRequest } from 'next/server';
 
