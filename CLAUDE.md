@@ -427,52 +427,57 @@ The waveform uses HTML5 Canvas with multi-layer sine waves:
 
 ---
 
-## Active Plan: Test Suite Refactoring
+## Active Plan: Test Suite Cleanup (dev-6 Branch)
 
-**Goal:** Aggressive test consolidation (~1,140 lines reduction) + add missing integration tests, maintaining 100% coverage.
+**Status:** 704 tests, +3,428 lines added, ~1,000 lines to reduce
 
-### GitHub Issues to Create First
+### Critical Issues Found (Code Review Dec 2025)
 
-1. **Test Consolidation Infrastructure** - Create `src/test/utils/` with mock-setup.ts, request-builders.ts, test-helpers.ts, fixtures/index.ts
-2. **Consolidate Large Test Files** - Reduce ~1,140 lines using `it.each()` and shared helpers
-3. **Fix Weak Test Assertions** - `.toBeTruthy()` → specific checks in integration tests
-4. **Clean Up CLAUDE.md** - Remove auto-derivable info (done)
+#### 1. Dead Code in Test Utilities (259 lines - DELETE)
 
-### Consolidation Targets
+| File | Lines | Usage |
+|------|-------|-------|
+| `src/test/utils/mock-setup.ts` | 162 | **0%** - Never integrated |
+| `src/test/utils/test-helpers.ts` | 97 | **0%** - Never integrated |
 
-| File | Current | Target | Savings |
-|------|---------|--------|---------|
-| supabase.test.ts | 1,577 | ~1,287 | ~290 |
-| namesilo.test.ts | 1,195 | ~860 | ~335 |
-| spotify.test.ts | 1,184 | ~870 | ~315 |
-| sync/route.test.ts | 1,127 | ~930 | ~200 |
+**Lesson:** Created utilities but didn't migrate tests to use them. Scope creep.
 
-### Files to Create
+#### 2. Weak Assertions Still Present
 
-- `src/test/utils/mock-setup.ts` - Reusable mock factories
-- `src/test/utils/request-builders.ts` - Generic request builders
-- `src/test/utils/test-helpers.ts` - `expectApiError()`, `expectMissingEnvVar()`
-- `src/test/fixtures/index.ts` - Domain, track, playlist fixtures
+| File | Lines | Issue |
+|------|-------|-------|
+| `spotify-player.test.ts` | 486, 658 | `.not.toHaveBeenCalled()` - no positive assertion |
+| `spotify-player.test.ts` | 145-150 | `.toHaveProperty()` - doesn't verify callable |
+| `status/route.test.ts` | 205, 223, 263 | `.toBeUndefined()` - ambiguous |
+| `spotify-token/route.test.ts` | 119-127 | Missing fetch parameter verification |
 
-### Missing Integration Tests (After Consolidation)
+#### 3. Duplicate Test Patterns (500+ lines)
 
-- `src/lib/namesilo.integration.test.ts` - Real availability checks, domain listing
-- `src/lib/supabase.integration.test.ts` - Real reads (cache, domains, sync state)
-- Enhance `src/lib/spotify.integration.test.ts` - Playlist tracks, currently playing
+- `spotify.test.ts`: SPOTIFY_PLAYLIST_ID tested 4x (lines 236, 403, 431, 450)
+- Lock tests: 7 tests for same mechanism (supabase.test.ts 144-291)
+- "Returns null/empty" pattern: 15+ instances across files
+
+### Reduction Targets
+
+| Category | Lines | Method |
+|----------|-------|--------|
+| Delete dead utilities | 259 | DELETE mock-setup.ts, test-helpers.ts |
+| Consolidate env var tests | 100 | 30 tests → `it.each()` |
+| Consolidate error handling | 150 | Shared helper |
+| Consolidate lock tests | 80 | 7 tests → 3 |
+| spotify-player.test.ts DRY | 300 | Setup helper |
+| **TOTAL** | **~1,000** | |
 
 ### Execution Order
 
 1. ~~Create GitHub issues~~ ✅ (#152, #153, #154, #155)
-2. ~~Update CLAUDE.md~~ ✅
-3. ~~Create test utilities directory~~ ✅ (src/test/utils/, src/test/fixtures/)
-4. Consolidate supabase.test.ts (future PR)
-5. Consolidate namesilo.test.ts (future PR)
-6. Consolidate spotify.test.ts (future PR)
-7. Consolidate sync/route.test.ts (future PR)
-8. ~~Fix weak assertions~~ ✅ (#154 closed)
-9. ~~Run full test suite, verify coverage~~ ✅ (704 tests, 100%)
-10. ~~Add integration tests~~ ✅ (#155 closed)
-11. Close remaining issues with PRs
+2. ~~Create test utilities~~ ✅ (but not adopted - see dead code above)
+3. ~~Fix weak assertions~~ ✅ (#154 closed)
+4. ~~Add integration tests~~ ✅ (#155 closed)
+5. **Delete dead utilities** (P0)
+6. **Fix remaining weak assertions** (P1)
+7. **Consolidate duplicate patterns** (P2)
+8. Update Issue #153 with actual reduction
 
 ---
 

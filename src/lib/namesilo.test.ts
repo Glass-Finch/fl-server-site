@@ -189,31 +189,27 @@ describe("namesilo", () => {
       expect(result.available[0].duration).toBe(1);
     });
 
-    it("throws on API error code", async () => {
+    it.each([
+      {
+        desc: "API error code",
+        response: { reply: { code: "110", detail: "Invalid API key" } },
+        error: "NameSilo error 110: Invalid API key",
+      },
+      {
+        desc: "HTTP error",
+        response: { ok: false, status: 500 },
+        error: "NameSilo API error: 500",
+      },
+    ])("throws on $desc", async ({ response, error }) => {
       const { checkAvailability } = await import("./namesilo");
 
-      mockFetch.mockResolvedValue(
-        createMockResponse({
-          reply: {
-            code: "110",
-            detail: "Invalid API key",
-          },
-        })
-      );
+      if ("ok" in response) {
+        mockFetch.mockResolvedValue(createMockResponse({}, false, response.status));
+      } else {
+        mockFetch.mockResolvedValue(createMockResponse(response));
+      }
 
-      await expect(checkAvailability(["test.online"])).rejects.toThrow(
-        "NameSilo error 110: Invalid API key"
-      );
-    });
-
-    it("throws on HTTP error", async () => {
-      const { checkAvailability } = await import("./namesilo");
-
-      mockFetch.mockResolvedValue(createMockResponse({}, false, 500));
-
-      await expect(checkAvailability(["test.online"])).rejects.toThrow(
-        "NameSilo API error: 500"
-      );
+      await expect(checkAvailability(["test.online"])).rejects.toThrow(error);
     });
 
     it("throws when API key is missing", async () => {
@@ -290,88 +286,55 @@ describe("namesilo", () => {
       expect(result).toBeNull();
     });
 
-    it("filters out premium domains", async () => {
+    it.each([
+      {
+        desc: "filters out premium domains",
+        available: [
+          { domain: "test.online", price: 299, renew: 299, premium: 1, duration: 1 },
+          { domain: "test9.online", price: 2.99, renew: 8.99, premium: 0, duration: 1 },
+        ],
+        expected: "test9.online",
+      },
+      {
+        desc: "filters out domains over budget",
+        available: [
+          { domain: "test.online", price: 10.99, renew: 10.99, premium: 0, duration: 1 },
+          { domain: "test9.online", price: 2.99, renew: 8.99, premium: 0, duration: 1 },
+        ],
+        expected: "test9.online",
+      },
+      {
+        desc: "returns null when all over budget",
+        available: [
+          { domain: "test.online", price: 10.99, renew: 10.99, premium: 0, duration: 1 },
+          { domain: "test9.online", price: 8.99, renew: 8.99, premium: 0, duration: 1 },
+        ],
+        expected: null,
+      },
+      {
+        desc: "returns null when all premium",
+        available: [
+          { domain: "test.online", price: 2.99, renew: 299, premium: 1, duration: 1 },
+          { domain: "test9.online", price: 2.99, renew: 299, premium: 1, duration: 1 },
+        ],
+        expected: null,
+      },
+    ])("$desc", async ({ available, expected }) => {
       const { findAvailableDomain } = await import("./namesilo");
 
       mockFetch.mockResolvedValue(
         createMockResponse({
-          reply: {
-            code: 300,
-            detail: "success",
-            available: [
-              { domain: "test.online", price: 299, renew: 299, premium: 1, duration: 1 }, // Premium
-              { domain: "test9.online", price: 2.99, renew: 8.99, premium: 0, duration: 1 }, // Not premium
-            ],
-          },
+          reply: { code: 300, detail: "success", available },
         })
       );
 
       const result = await findAvailableDomain(["test.online", "test9.online"], 5);
 
-      expect(result?.domain).toBe("test9.online");
-    });
-
-    it("filters out domains over budget", async () => {
-      const { findAvailableDomain } = await import("./namesilo");
-
-      mockFetch.mockResolvedValue(
-        createMockResponse({
-          reply: {
-            code: 300,
-            detail: "success",
-            available: [
-              { domain: "test.online", price: 10.99, renew: 10.99, premium: 0, duration: 1 }, // Over $5
-              { domain: "test9.online", price: 2.99, renew: 8.99, premium: 0, duration: 1 }, // Under $5
-            ],
-          },
-        })
-      );
-
-      const result = await findAvailableDomain(["test.online", "test9.online"], 5);
-
-      expect(result?.domain).toBe("test9.online");
-    });
-
-    it("returns null when all available domains are over budget", async () => {
-      const { findAvailableDomain } = await import("./namesilo");
-
-      mockFetch.mockResolvedValue(
-        createMockResponse({
-          reply: {
-            code: 300,
-            detail: "success",
-            available: [
-              { domain: "test.online", price: 10.99, renew: 10.99, premium: 0, duration: 1 },
-              { domain: "test9.online", price: 8.99, renew: 8.99, premium: 0, duration: 1 },
-            ],
-          },
-        })
-      );
-
-      const result = await findAvailableDomain(["test.online", "test9.online"], 5);
-
-      expect(result).toBeNull();
-    });
-
-    it("returns null when all available domains are premium", async () => {
-      const { findAvailableDomain } = await import("./namesilo");
-
-      mockFetch.mockResolvedValue(
-        createMockResponse({
-          reply: {
-            code: 300,
-            detail: "success",
-            available: [
-              { domain: "test.online", price: 2.99, renew: 299, premium: 1, duration: 1 },
-              { domain: "test9.online", price: 2.99, renew: 299, premium: 1, duration: 1 },
-            ],
-          },
-        })
-      );
-
-      const result = await findAvailableDomain(["test.online", "test9.online"], 5);
-
-      expect(result).toBeNull();
+      if (expected === null) {
+        expect(result).toBeNull();
+      } else {
+        expect(result?.domain).toBe(expected);
+      }
     });
 
     it("returns null for empty candidates array", async () => {
@@ -526,28 +489,29 @@ describe("namesilo", () => {
       expect(calledUrl).toContain("rrvalue=verify-token-123");
     });
 
-    it("throws on API error", async () => {
+    it.each([
+      {
+        desc: "API error",
+        response: { reply: { code: "280", detail: "DNS record already exists" } },
+        error: "NameSilo DNS error 280: DNS record already exists",
+      },
+      {
+        desc: "HTTP error",
+        response: { ok: false, status: 503 },
+        error: "NameSilo DNS API error: 503",
+      },
+    ])("throws on $desc", async ({ response, error }) => {
       const { addDnsRecord } = await import("./namesilo");
 
-      mockFetch.mockResolvedValue(
-        createMockResponse({
-          reply: { code: "280", detail: "DNS record already exists" },
-        })
-      );
+      if ("ok" in response) {
+        mockFetch.mockResolvedValue(createMockResponse({}, false, response.status));
+      } else {
+        mockFetch.mockResolvedValue(createMockResponse(response));
+      }
 
       await expect(
         addDnsRecord("test.online", "TXT", "_vercel", "verify-token")
-      ).rejects.toThrow("NameSilo DNS error 280: DNS record already exists");
-    });
-
-    it("throws on HTTP error", async () => {
-      const { addDnsRecord } = await import("./namesilo");
-
-      mockFetch.mockResolvedValue(createMockResponse({}, false, 503));
-
-      await expect(
-        addDnsRecord("test.online", "TXT", "_vercel", "verify-token")
-      ).rejects.toThrow("NameSilo DNS API error: 503");
+      ).rejects.toThrow(error);
     });
 
     it("extracts root domain from full domain", async () => {
@@ -893,26 +857,27 @@ describe("namesilo", () => {
       expect(result).toEqual([]);
     });
 
-    it("throws on HTTP error", async () => {
+    it.each([
+      {
+        desc: "HTTP error",
+        response: { ok: false, status: 500 },
+        error: "NameSilo API error: 500",
+      },
+      {
+        desc: "API error",
+        response: { reply: { code: "110", detail: "Invalid API key" } },
+        error: "NameSilo error 110: Invalid API key",
+      },
+    ])("throws on $desc", async ({ response, error }) => {
       const { listOwnedDomains } = await import("./namesilo");
 
-      mockFetch.mockResolvedValue(createMockResponse({}, false, 500));
+      if ("ok" in response) {
+        mockFetch.mockResolvedValue(createMockResponse({}, false, response.status));
+      } else {
+        mockFetch.mockResolvedValue(createMockResponse(response));
+      }
 
-      await expect(listOwnedDomains()).rejects.toThrow("NameSilo API error: 500");
-    });
-
-    it("throws on API error", async () => {
-      const { listOwnedDomains } = await import("./namesilo");
-
-      mockFetch.mockResolvedValue(
-        createMockResponse({
-          reply: { code: "110", detail: "Invalid API key" },
-        })
-      );
-
-      await expect(listOwnedDomains()).rejects.toThrow(
-        "NameSilo error 110: Invalid API key"
-      );
+      await expect(listOwnedDomains()).rejects.toThrow(error);
     });
   });
 
@@ -1168,28 +1133,27 @@ describe("namesilo", () => {
       expect(result).toEqual([]);
     });
 
-    it("throws on HTTP error", async () => {
+    it.each([
+      {
+        desc: "HTTP error",
+        response: { ok: false, status: 500 },
+        error: "NameSilo DNS API error: 500",
+      },
+      {
+        desc: "API error",
+        response: { reply: { code: "110", detail: "Invalid API key" } },
+        error: "NameSilo DNS error 110: Invalid API key",
+      },
+    ])("throws on $desc", async ({ response, error }) => {
       const { getDnsRecords } = await import("./namesilo");
 
-      mockFetch.mockResolvedValue(createMockResponse({}, false, 500));
+      if ("ok" in response) {
+        mockFetch.mockResolvedValue(createMockResponse({}, false, response.status));
+      } else {
+        mockFetch.mockResolvedValue(createMockResponse(response));
+      }
 
-      await expect(getDnsRecords("test.online")).rejects.toThrow(
-        "NameSilo DNS API error: 500"
-      );
-    });
-
-    it("throws on API error", async () => {
-      const { getDnsRecords } = await import("./namesilo");
-
-      mockFetch.mockResolvedValue(
-        createMockResponse({
-          reply: { code: "110", detail: "Invalid API key" },
-        })
-      );
-
-      await expect(getDnsRecords("test.online")).rejects.toThrow(
-        "NameSilo DNS error 110: Invalid API key"
-      );
+      await expect(getDnsRecords("test.online")).rejects.toThrow(error);
     });
   });
 });

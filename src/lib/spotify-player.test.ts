@@ -142,12 +142,14 @@ describe("spotify-player", () => {
 
       const controller = await initSpotifyPlayer();
 
-      expect(controller).toHaveProperty("connect");
-      expect(controller).toHaveProperty("disconnect");
-      expect(controller).toHaveProperty("togglePlay");
-      expect(controller).toHaveProperty("getAnalyserNode");
-      expect(controller).toHaveProperty("getAudioContext");
-      expect(controller).toHaveProperty("getState");
+      // Verify controller is not null and all methods are callable functions
+      expect(controller).not.toBeNull();
+      expect(typeof controller!.connect).toBe("function");
+      expect(typeof controller!.disconnect).toBe("function");
+      expect(typeof controller!.togglePlay).toBe("function");
+      expect(typeof controller!.getAnalyserNode).toBe("function");
+      expect(typeof controller!.getAudioContext).toBe("function");
+      expect(typeof controller!.getState).toBe("function");
     });
 
     it("initializes with correct default state", async () => {
