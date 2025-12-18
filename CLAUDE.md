@@ -50,6 +50,13 @@ Monitors a Spotify playlist and registers a domain for the **most recent track**
 4. **Test** - Run tests after each change, verify manually
 5. **Commit** - Only after user approval
 
+### GitHub Issues ALWAYS Come First
+
+**GitHub issues define acceptance criteria.** Before starting any significant work:
+1. Check existing issues for context and requirements
+2. Create new issues if they don't exist
+3. Issues define what "done" looks like - reference them in PRs
+
 ### Prompting Best Practices
 
 - **Be specific** - "Add tests for the edge case where user is logged out" > "add tests"
@@ -158,30 +165,6 @@ export const dynamic = "force-dynamic";
 ```
 
 Without this declaration, Next.js may statically analyze the route incorrectly, causing runtime errors.
-
-### Current Coverage
-
-**Overall: ~79%** (571 tests passing)
-
-| File | Coverage |
-|------|----------|
-| `src/lib/spotify.ts` | 96% ✅ |
-| `src/lib/supabase.ts` | 97% ✅ |
-| `src/lib/vercel.ts` | 100% ✅ |
-| `src/lib/auth.ts` | 100% ✅ |
-| `src/lib/reccobeats.ts` | 100% ✅ |
-| `src/lib/route-utils.ts` | 100% ✅ |
-| `src/lib/domain-validation.ts` | 100% ✅ |
-| `src/app/api/sync/route.ts` | 100% ✅ |
-| `src/app/api/lyrics/route.ts` | 100% ✅ |
-| Domain management routes | 96-100% ✅ |
-| `src/hooks/useSyncLogs.ts` | tested ✅ |
-| `src/hooks/useAudioAnalyser.ts` | tested ✅ |
-| `src/lib/namesilo.ts` | 65% ⚠️ |
-| `src/app/api/spotify-token/route.ts` | 42% ⚠️ |
-| `src/lib/lrclib.ts` | 2% ⚠️ |
-| `src/lib/spotify-player.ts` | 0% ❌ |
-| `src/app/api/status/route.ts` | 0% ❌ |
 
 ---
 
@@ -441,6 +424,55 @@ The waveform uses HTML5 Canvas with multi-layer sine waves:
 | DNS API | `src/app/api/domains/[domain]/dns/route.ts` |
 | Refresh API | `src/app/api/domains/[domain]/refresh/route.ts` |
 | Remove API | `src/app/api/domains/[domain]/remove/route.ts` |
+
+---
+
+## Active Plan: Test Suite Refactoring
+
+**Goal:** Aggressive test consolidation (~1,140 lines reduction) + add missing integration tests, maintaining 100% coverage.
+
+### GitHub Issues to Create First
+
+1. **Test Consolidation Infrastructure** - Create `src/test/utils/` with mock-setup.ts, request-builders.ts, test-helpers.ts, fixtures/index.ts
+2. **Consolidate Large Test Files** - Reduce ~1,140 lines using `it.each()` and shared helpers
+3. **Fix Weak Test Assertions** - `.toBeTruthy()` → specific checks in integration tests
+4. **Clean Up CLAUDE.md** - Remove auto-derivable info (done)
+
+### Consolidation Targets
+
+| File | Current | Target | Savings |
+|------|---------|--------|---------|
+| supabase.test.ts | 1,577 | ~1,287 | ~290 |
+| namesilo.test.ts | 1,195 | ~860 | ~335 |
+| spotify.test.ts | 1,184 | ~870 | ~315 |
+| sync/route.test.ts | 1,127 | ~930 | ~200 |
+
+### Files to Create
+
+- `src/test/utils/mock-setup.ts` - Reusable mock factories
+- `src/test/utils/request-builders.ts` - Generic request builders
+- `src/test/utils/test-helpers.ts` - `expectApiError()`, `expectMissingEnvVar()`
+- `src/test/fixtures/index.ts` - Domain, track, playlist fixtures
+
+### Missing Integration Tests (After Consolidation)
+
+- `src/lib/namesilo.integration.test.ts` - Real availability checks, domain listing
+- `src/lib/supabase.integration.test.ts` - Real reads (cache, domains, sync state)
+- Enhance `src/lib/spotify.integration.test.ts` - Playlist tracks, currently playing
+
+### Execution Order
+
+1. Create GitHub issues (defines acceptance criteria)
+2. ~~Update CLAUDE.md~~ ✅
+3. Create test utilities directory
+4. Consolidate supabase.test.ts
+5. Consolidate namesilo.test.ts
+6. Consolidate spotify.test.ts
+7. Consolidate sync/route.test.ts
+8. Fix weak assertions
+9. Run full test suite, verify coverage
+10. Add integration tests (NameSilo, Supabase, Spotify)
+11. Close issues with PR links
 
 ---
 
