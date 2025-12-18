@@ -2,75 +2,10 @@
  * Test Helpers
  *
  * Utility functions for testing Next.js API routes and other components.
- *
- * New utilities are in:
- * - @/test/utils (mock-setup, request-builders, test-helpers)
- * - @/test/fixtures (data fixtures)
  */
 
-// Re-export new utilities for convenience
+// Re-export fixtures for convenience
 export * from "./fixtures";
-export * from "./utils";
-
-import { NextRequest } from 'next/server';
-
-/**
- * Create a NextRequest for testing API routes
- */
-export function createTestRequest(
-  url: string,
-  options: {
-    method?: string;
-    headers?: Record<string, string>;
-    body?: unknown;
-  } = {}
-): NextRequest {
-  const { method = 'GET', headers = {}, body } = options;
-
-  return new NextRequest(new URL(url, 'http://localhost'), {
-    method,
-    headers: {
-      'Content-Type': 'application/json',
-      ...headers,
-    },
-    body: body !== undefined ? JSON.stringify(body) : undefined,
-  });
-}
-
-/**
- * Create an authenticated request with SYNC_SECRET
- */
-export function createAuthenticatedRequest(
-  url: string,
-  options: {
-    method?: string;
-    headers?: Record<string, string>;
-    body?: unknown;
-  } = {}
-): NextRequest {
-  return createTestRequest(url, {
-    ...options,
-    headers: {
-      Authorization: `Bearer ${process.env.SYNC_SECRET || 'test-sync-secret'}`,
-      ...options.headers,
-    },
-  });
-}
-
-/**
- * Helper to parse JSON response from NextResponse
- */
-export async function parseResponse<T>(response: Response): Promise<T> {
-  return response.json() as Promise<T>;
-}
-
-/**
- * Wait for a specified number of milliseconds
- * Useful for rate-limited API tests
- */
-export function wait(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
 
 /**
  * Create a mock fetch Response object for testing
@@ -92,6 +27,10 @@ export function createMockResponse(
 /**
  * Create a domain fixture for testing
  * Provides default values that can be overridden
+ *
+ * Note: This is a simpler version than the one in fixtures/index.ts.
+ * It doesn't include id or created_at fields, making it suitable for
+ * tests that don't need those fields.
  */
 export function createDomainFixture(overrides: Partial<{
   domain: string;

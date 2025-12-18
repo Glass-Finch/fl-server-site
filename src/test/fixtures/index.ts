@@ -59,35 +59,6 @@ export function createDomainFixture(
   };
 }
 
-/**
- * Create a domain needing Vercel setup
- */
-export function createPendingDomainFixture(
-  overrides: Partial<DomainFixture> = {}
-): DomainFixture {
-  return createDomainFixture({
-    vercel_domain_added: false,
-    vercel_verified: false,
-    vercel_nameservers_set: false,
-    ...overrides,
-  });
-}
-
-/**
- * Create a domain needing verification
- */
-export function createUnverifiedDomainFixture(
-  overrides: Partial<DomainFixture> = {}
-): DomainFixture {
-  return createDomainFixture({
-    vercel_domain_added: true,
-    vercel_verified: false,
-    verification_txt_host: "_vercel",
-    verification_txt_value: "vc-domain-verify=abc123",
-    ...overrides,
-  });
-}
-
 // ============================================================================
 // Track Fixtures
 // ============================================================================
@@ -126,81 +97,4 @@ export function createTrackFixture(
     added_at: new Date().toISOString(),
     ...overrides,
   };
-}
-
-// ============================================================================
-// Playlist Fixtures
-// ============================================================================
-
-export interface PlaylistResponseFixture {
-  snapshot_id: string;
-  tracks: TrackFixture[];
-}
-
-export function createPlaylistResponseFixture(
-  trackCount: number,
-  snapshotId?: string
-): PlaylistResponseFixture {
-  return {
-    snapshot_id: snapshotId ?? `snapshot-${Date.now()}`,
-    tracks: Array.from({ length: trackCount }, () => createTrackFixture()),
-  };
-}
-
-// ============================================================================
-// NameSilo Fixtures
-// ============================================================================
-
-export interface AvailabilityFixture {
-  domain: string;
-  available: boolean;
-  price: number;
-  premium: 0 | 1;
-}
-
-export function createAvailabilityFixture(
-  domain: string,
-  overrides: Partial<AvailabilityFixture> = {}
-): AvailabilityFixture {
-  return {
-    domain,
-    available: true,
-    price: 2.99,
-    premium: 0,
-    ...overrides,
-  };
-}
-
-export function createAvailabilityResponse(
-  available: AvailabilityFixture[],
-  unavailable: string[] = []
-): { available: AvailabilityFixture[]; unavailable: string[] } {
-  return { available, unavailable };
-}
-
-// ============================================================================
-// Constants
-// ============================================================================
-
-export const DEFAULT_BUDGET_LIMITS = {
-  maxCostPerDomain: 5,
-  maxDailySpend: 20,
-  maxDailyDomains: 10,
-};
-
-export const DEFAULT_VERCEL_RESPONSE = {
-  name: "test.online",
-  verified: true,
-  verification: [],
-};
-
-export const VERCEL_IP = "76.76.21.21";
-
-// ============================================================================
-// Reset counters (call in beforeEach if needed)
-// ============================================================================
-
-export function resetFixtureCounters(): void {
-  domainCounter = 0;
-  trackCounter = 0;
 }
