@@ -462,17 +462,17 @@ The waveform uses HTML5 Canvas with multi-layer sine waves:
 
 ### Execution Order
 
-1. Create GitHub issues (defines acceptance criteria)
+1. ~~Create GitHub issues~~ ✅ (#152, #153, #154, #155)
 2. ~~Update CLAUDE.md~~ ✅
-3. Create test utilities directory
-4. Consolidate supabase.test.ts
-5. Consolidate namesilo.test.ts
-6. Consolidate spotify.test.ts
-7. Consolidate sync/route.test.ts
-8. Fix weak assertions
-9. Run full test suite, verify coverage
-10. Add integration tests (NameSilo, Supabase, Spotify)
-11. Close issues with PR links
+3. ~~Create test utilities directory~~ ✅ (src/test/utils/, src/test/fixtures/)
+4. Consolidate supabase.test.ts (future PR)
+5. Consolidate namesilo.test.ts (future PR)
+6. Consolidate spotify.test.ts (future PR)
+7. Consolidate sync/route.test.ts (future PR)
+8. ~~Fix weak assertions~~ ✅ (#154 closed)
+9. ~~Run full test suite, verify coverage~~ ✅ (704 tests, 100%)
+10. ~~Add integration tests~~ ✅ (#155 closed)
+11. Close remaining issues with PRs
 
 ---
 
