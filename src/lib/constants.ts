@@ -19,5 +19,8 @@ export const INITIAL_LOG_FETCH = 50;
 export const CONFIRMATION_TIMEOUT_MS = 60000; // 60 seconds
 
 // Waveform breathing animation (idle state)
-export const WAVEFORM_BREATH_MIN = 0.02;
-export const WAVEFORM_BREATH_RANGE = 0.01;
+export const WAVEFORM_BREATH_MIN = 0.15;
+export const WAVEFORM_BREATH_RANGE = 0.1;
+
+// Waveform active playback
+export const WAVEFORM_ACTIVE_MULTIPLIER = 4; // Multiplier for frequency data to amplitude

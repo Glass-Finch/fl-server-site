@@ -960,4 +960,151 @@ describe("spotify", () => {
       expect(playerCalls).toHaveLength(1);
     });
   });
+
+  describe("getPlaylistInfo", () => {
+    // Helper for parallel API calls - needs extra token mock for race condition
+    const mockTokenRefreshForParallel = () => {
+      // Token refresh (may be called twice due to Promise.all race)
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        json: () =>
+          Promise.resolve({
+            access_token: "test-access-token",
+            expires_in: 3600,
+          }),
+      });
+      // Extra token mock in case of race
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        json: () =>
+          Promise.resolve({
+            access_token: "test-access-token",
+            expires_in: 3600,
+          }),
+      });
+    };
+
+    it("returns playlist name and cover image", async () => {
+      vi.resetModules();
+      const { getPlaylistInfo } = await import("./spotify");
+
+      mockTokenRefreshForParallel();
+      // API calls (order may vary due to Promise.all)
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        json: () => Promise.resolve({ name: "My Awesome Playlist" }),
+      });
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        json: () =>
+          Promise.resolve([
+            { url: "https://example.com/large.jpg", height: 640, width: 640 },
+          ]),
+      });
+
+      const result = await getPlaylistInfo();
+
+      expect(result).toEqual({
+        name: "My Awesome Playlist",
+        cover: "https://example.com/large.jpg",
+      });
+    });
+
+    it("returns null when playlist ID is missing", async () => {
+      vi.stubEnv("SPOTIFY_PLAYLIST_ID", "");
+      vi.resetModules();
+
+      const { getPlaylistInfo } = await import("./spotify");
+
+      const result = await getPlaylistInfo();
+
+      expect(result).toBeNull();
+    });
+
+    it("returns default name when playlist has no name", async () => {
+      vi.resetModules();
+      const { getPlaylistInfo } = await import("./spotify");
+
+      mockTokenRefreshForParallel();
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        json: () => Promise.resolve({ name: null }),
+      });
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        json: () => Promise.resolve([]),
+      });
+
+      const result = await getPlaylistInfo();
+
+      expect(result).toEqual({
+        name: "Playlist",
+        cover: null,
+      });
+    });
+
+    it("returns null cover when no images available", async () => {
+      vi.resetModules();
+      const { getPlaylistInfo } = await import("./spotify");
+
+      mockTokenRefreshForParallel();
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        json: () => Promise.resolve({ name: "Empty Playlist" }),
+      });
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        json: () => Promise.resolve([]),
+      });
+
+      const result = await getPlaylistInfo();
+
+      expect(result).toEqual({
+        name: "Empty Playlist",
+        cover: null,
+      });
+    });
+
+    it("returns null on API error", async () => {
+      vi.resetModules();
+      const { getPlaylistInfo } = await import("./spotify");
+
+      mockTokenRefreshForParallel();
+      mockFetch.mockRejectedValueOnce(new Error("API failure"));
+
+      const result = await getPlaylistInfo();
+
+      expect(result).toBeNull();
+    });
+
+    it("accepts custom playlist ID", async () => {
+      vi.resetModules();
+      const { getPlaylistInfo } = await import("./spotify");
+
+      mockTokenRefreshForParallel();
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        json: () => Promise.resolve({ name: "Custom Playlist" }),
+      });
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        json: () => Promise.resolve([{ url: "https://example.com/cover.jpg" }]),
+      });
+
+      const result = await getPlaylistInfo("custom-playlist-id");
+
+      expect(result).toEqual({
+        name: "Custom Playlist",
+        cover: "https://example.com/cover.jpg",
+      });
+
+      // Verify custom ID was used in API calls
+      const playlistCalls = mockFetch.mock.calls.filter(
+        (call) =>
+          typeof call[0] === "string" &&
+          call[0].includes("custom-playlist-id")
+      );
+      expect(playlistCalls.length).toBeGreaterThan(0);
+    });
+  });
 });

@@ -86,6 +86,7 @@ describe("Dashboard", () => {
       verified: true,
       dnsConfigured: true,
       disabled: false,
+      redirectTo: null,
       error: null,
     },
   ];
@@ -108,7 +109,7 @@ describe("Dashboard", () => {
 
   it("renders dashboard with initial data", () => {
     render(
-      <Dashboard initialTracks={mockTracks} initialDomains={mockDomains} />
+      <Dashboard initialTracks={mockTracks} initialDomains={mockDomains} authToken="test" playlistCover={null} />
     );
 
     // Check header renders
@@ -127,7 +128,7 @@ describe("Dashboard", () => {
     // To test isReady: false, we'd need to restructure the mocks
     // For now, we verify the component renders without errors
     render(
-      <Dashboard initialTracks={mockTracks} initialDomains={mockDomains} />
+      <Dashboard initialTracks={mockTracks} initialDomains={mockDomains} authToken="test" playlistCover={null} />
     );
 
     // Component should render the header

@@ -10,7 +10,7 @@
 
 "use client";
 
-import { useEffect, useState, useRef, useCallback } from "react";
+import { useEffect, useState, useRef } from "react";
 import { BREATHING_CYCLE_MS } from "@/lib/constants";
 
 export interface FrequencyBands {
@@ -249,7 +249,10 @@ export function useSimulatedAudio(
         cancelAnimationFrame(animationRef.current);
       }
     };
-  }, [tempo, energy, isPlaying, binCount, position]);
+  // Note: position intentionally excluded from deps - it changes every frame
+  // and would cause infinite re-renders. The RAF loop reads current value.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tempo, energy, isPlaying, binCount]);
 
   return frequencyBands;
 }
