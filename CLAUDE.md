@@ -161,7 +161,7 @@ Without this declaration, Next.js may statically analyze the route incorrectly, 
 
 ### Current Coverage
 
-**Overall: ~80%** (568 tests passing)
+**Overall: ~79%** (571 tests passing)
 
 | File | Coverage |
 |------|----------|
@@ -177,8 +177,8 @@ Without this declaration, Next.js may statically analyze the route incorrectly, 
 | Domain management routes | 96-100% ✅ |
 | `src/hooks/useSyncLogs.ts` | tested ✅ |
 | `src/hooks/useAudioAnalyser.ts` | tested ✅ |
-| `src/lib/namesilo.ts` | 67% ⚠️ |
-| `src/app/api/spotify-token/route.ts` | 58% ⚠️ |
+| `src/lib/namesilo.ts` | 65% ⚠️ |
+| `src/app/api/spotify-token/route.ts` | 42% ⚠️ |
 | `src/lib/lrclib.ts` | 2% ⚠️ |
 | `src/lib/spotify-player.ts` | 0% ❌ |
 | `src/app/api/status/route.ts` | 0% ❌ |
