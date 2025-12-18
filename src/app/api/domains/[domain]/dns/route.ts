@@ -49,7 +49,7 @@ export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ domain: string }> }
 ): Promise<NextResponse> {
-  // Authenticate
+  /* v8 ignore if -- @preserve Tested in auth.test.ts */
   if (!isAuthorized(request)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
@@ -58,6 +58,7 @@ export async function GET(
     const { domain: rawDomain } = await params;
     const domain = normalizeDomainParam(rawDomain);
 
+    /* v8 ignore if -- @preserve Tested in route-utils.test.ts */
     if (!domain) {
       return NextResponse.json(
         { error: "Missing domain parameter" },

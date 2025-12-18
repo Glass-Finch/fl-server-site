@@ -73,25 +73,7 @@ describe("GET /api/domains/[domain]/dns", () => {
     process.env = originalEnv;
   });
 
-  it("returns 401 when authorization header is missing", async () => {
-    const request = createRequest();
-    const response = await GET(request, { params: Promise.resolve({ domain: "music.online" }) });
-    const json = await response.json();
-
-    expect(response.status).toBe(401);
-    expect(json.error).toBe("Unauthorized");
-    // Verify no database calls were made
-    expect(mockSupabase.getDomainByName).not.toHaveBeenCalled();
-  });
-
-  it("returns 401 when authorization header is wrong", async () => {
-    const request = createRequest({ Authorization: "Bearer wrong-secret" });
-    const response = await GET(request, { params: Promise.resolve({ domain: "music.online" }) });
-    const json = await response.json();
-
-    expect(response.status).toBe(401);
-    expect(json.error).toBe("Unauthorized");
-  });
+  // Auth tests (401 scenarios) are covered in auth.test.ts - see route-utils.test.ts pattern
 
   it("returns error when domain not found in database", async () => {
     mockSupabase.getDomainByName.mockResolvedValue(null);

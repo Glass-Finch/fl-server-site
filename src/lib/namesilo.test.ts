@@ -540,6 +540,16 @@ describe("namesilo", () => {
       ).rejects.toThrow("NameSilo DNS error 280: DNS record already exists");
     });
 
+    it("throws on HTTP error", async () => {
+      const { addDnsRecord } = await import("./namesilo");
+
+      mockFetch.mockResolvedValue(createMockResponse({}, false, 503));
+
+      await expect(
+        addDnsRecord("test.online", "TXT", "_vercel", "verify-token")
+      ).rejects.toThrow("NameSilo DNS API error: 503");
+    });
+
     it("extracts root domain from full domain", async () => {
       const { addDnsRecord } = await import("./namesilo");
 
@@ -732,6 +742,454 @@ describe("namesilo", () => {
       // Should return empty arrays, not throw
       expect(result.available).toEqual([]);
       expect(result.unavailable).toEqual([]);
+    });
+
+    it("handles available object without domain property", async () => {
+      const { checkAvailability } = await import("./namesilo");
+
+      mockFetch.mockResolvedValue(
+        createMockResponse({
+          reply: {
+            code: 300,
+            detail: "success",
+            available: {}, // Object exists but has no .domain property
+          },
+        })
+      );
+
+      const result = await checkAvailability(["test.online"]);
+
+      // Should return empty arrays, not throw
+      expect(result.available).toEqual([]);
+      expect(result.unavailable).toEqual([]);
+    });
+  });
+
+  describe("setVercelARecord error branches", () => {
+    it("throws on HTTP error when adding A record", async () => {
+      vi.useRealTimers();
+      const { setVercelARecord } = await import("./namesilo");
+
+      // First call: list records (empty)
+      // Second call: add record fails with HTTP error
+      mockFetch
+        .mockResolvedValueOnce(
+          createMockResponse({
+            reply: { code: "300", detail: "success", resource_record: [] },
+          })
+        )
+        .mockResolvedValueOnce(createMockResponse({}, false, 500));
+
+      await expect(setVercelARecord("test.online")).rejects.toThrow(
+        "NameSilo DNS add error: 500"
+      );
+    }, 10000);
+
+    it("throws on API error when adding A record", async () => {
+      vi.useRealTimers();
+      const { setVercelARecord } = await import("./namesilo");
+
+      mockFetch
+        .mockResolvedValueOnce(
+          createMockResponse({
+            reply: { code: "300", detail: "success", resource_record: [] },
+          })
+        )
+        .mockResolvedValueOnce(
+          createMockResponse({
+            reply: { code: "280", detail: "Record add failed" },
+          })
+        );
+
+      await expect(setVercelARecord("test.online")).rejects.toThrow(
+        "NameSilo DNS add error 280: Record add failed"
+      );
+    }, 10000);
+
+    it("throws on HTTP error when listing records", async () => {
+      const { setVercelARecord } = await import("./namesilo");
+
+      mockFetch.mockResolvedValueOnce(createMockResponse({}, false, 500));
+
+      await expect(setVercelARecord("test.online")).rejects.toThrow(
+        "NameSilo DNS list error: 500"
+      );
+    });
+
+    it("throws on API error when listing records", async () => {
+      const { setVercelARecord } = await import("./namesilo");
+
+      mockFetch.mockResolvedValueOnce(
+        createMockResponse({
+          reply: { code: "110", detail: "Invalid API key" },
+        })
+      );
+
+      await expect(setVercelARecord("test.online")).rejects.toThrow(
+        "NameSilo DNS list error 110: Invalid API key"
+      );
+    });
+  });
+
+  describe("listOwnedDomains", () => {
+    it("returns list of owned domains", async () => {
+      const { listOwnedDomains } = await import("./namesilo");
+
+      mockFetch.mockResolvedValue(
+        createMockResponse({
+          reply: {
+            code: "300",
+            detail: "success",
+            domains: {
+              domain: ["test1.online", "test2.online"],
+            },
+          },
+        })
+      );
+
+      const result = await listOwnedDomains();
+
+      expect(result).toHaveLength(2);
+      expect(result[0].domain).toBe("test1.online");
+      expect(result[1].domain).toBe("test2.online");
+    });
+
+    it("handles single domain response", async () => {
+      const { listOwnedDomains } = await import("./namesilo");
+
+      mockFetch.mockResolvedValue(
+        createMockResponse({
+          reply: {
+            code: "300",
+            detail: "success",
+            domains: {
+              domain: "only-one.online",
+            },
+          },
+        })
+      );
+
+      const result = await listOwnedDomains();
+
+      expect(result).toHaveLength(1);
+      expect(result[0].domain).toBe("only-one.online");
+    });
+
+    it("returns empty array when no domains", async () => {
+      const { listOwnedDomains } = await import("./namesilo");
+
+      mockFetch.mockResolvedValue(
+        createMockResponse({
+          reply: {
+            code: "300",
+            detail: "success",
+            // No domains property
+          },
+        })
+      );
+
+      const result = await listOwnedDomains();
+
+      expect(result).toEqual([]);
+    });
+
+    it("throws on HTTP error", async () => {
+      const { listOwnedDomains } = await import("./namesilo");
+
+      mockFetch.mockResolvedValue(createMockResponse({}, false, 500));
+
+      await expect(listOwnedDomains()).rejects.toThrow("NameSilo API error: 500");
+    });
+
+    it("throws on API error", async () => {
+      const { listOwnedDomains } = await import("./namesilo");
+
+      mockFetch.mockResolvedValue(
+        createMockResponse({
+          reply: { code: "110", detail: "Invalid API key" },
+        })
+      );
+
+      await expect(listOwnedDomains()).rejects.toThrow(
+        "NameSilo error 110: Invalid API key"
+      );
+    });
+  });
+
+  describe("getDomainInfo", () => {
+    it("returns domain info", async () => {
+      const { getDomainInfo } = await import("./namesilo");
+
+      mockFetch.mockResolvedValue(
+        createMockResponse({
+          reply: {
+            code: "300",
+            detail: "success",
+            created: "2024-01-01",
+            expires: "2025-01-01",
+            status: "Active",
+            locked: "Yes",
+            private: "No",
+            auto_renew: "Yes",
+          },
+        })
+      );
+
+      const result = await getDomainInfo("test.online");
+
+      expect(result).toEqual({
+        domain: "test.online",
+        created: "2024-01-01",
+        expires: "2025-01-01",
+        status: "Active",
+        locked: true,
+        private: false,
+        auto_renew: true,
+      });
+    });
+
+    it("returns null for non-existent domain", async () => {
+      const { getDomainInfo } = await import("./namesilo");
+
+      mockFetch.mockResolvedValue(
+        createMockResponse({
+          reply: { code: "261", detail: "Domain not found" },
+        })
+      );
+
+      const result = await getDomainInfo("nonexistent.online");
+
+      expect(result).toBeNull();
+    });
+
+    it("handles missing optional fields", async () => {
+      const { getDomainInfo } = await import("./namesilo");
+
+      mockFetch.mockResolvedValue(
+        createMockResponse({
+          reply: {
+            code: "300",
+            detail: "success",
+            // Minimal response
+          },
+        })
+      );
+
+      const result = await getDomainInfo("test.online");
+
+      expect(result).toEqual({
+        domain: "test.online",
+        created: "",
+        expires: "",
+        status: "Unknown",
+        locked: false,
+        private: false,
+        auto_renew: false,
+      });
+    });
+
+    it("throws on HTTP error", async () => {
+      const { getDomainInfo } = await import("./namesilo");
+
+      mockFetch.mockResolvedValue(createMockResponse({}, false, 500));
+
+      await expect(getDomainInfo("test.online")).rejects.toThrow(
+        "NameSilo API error: 500"
+      );
+    });
+  });
+
+  describe("verifyDomainOwnership", () => {
+    it("returns true when domain is owned", async () => {
+      const { verifyDomainOwnership } = await import("./namesilo");
+
+      mockFetch.mockResolvedValue(
+        createMockResponse({
+          reply: {
+            code: "300",
+            detail: "success",
+            domains: {
+              domain: ["test.online", "other.online"],
+            },
+          },
+        })
+      );
+
+      const result = await verifyDomainOwnership("test.online");
+
+      expect(result).toBe(true);
+    });
+
+    it("returns true with case-insensitive matching", async () => {
+      const { verifyDomainOwnership } = await import("./namesilo");
+
+      mockFetch.mockResolvedValue(
+        createMockResponse({
+          reply: {
+            code: "300",
+            detail: "success",
+            domains: {
+              domain: ["TEST.ONLINE"],
+            },
+          },
+        })
+      );
+
+      const result = await verifyDomainOwnership("test.online");
+
+      expect(result).toBe(true);
+    });
+
+    it("returns false when domain is not owned", async () => {
+      const { verifyDomainOwnership } = await import("./namesilo");
+
+      mockFetch.mockResolvedValue(
+        createMockResponse({
+          reply: {
+            code: "300",
+            detail: "success",
+            domains: {
+              domain: ["other.online"],
+            },
+          },
+        })
+      );
+
+      const result = await verifyDomainOwnership("test.online");
+
+      expect(result).toBe(false);
+    });
+
+    it("returns false on API error", async () => {
+      const { verifyDomainOwnership } = await import("./namesilo");
+
+      mockFetch.mockRejectedValue(new Error("API error"));
+
+      const result = await verifyDomainOwnership("test.online");
+
+      expect(result).toBe(false);
+    });
+  });
+
+  describe("getDnsRecords", () => {
+    it("returns list of DNS records", async () => {
+      const { getDnsRecords } = await import("./namesilo");
+
+      mockFetch.mockResolvedValue(
+        createMockResponse({
+          reply: {
+            code: "300",
+            detail: "success",
+            resource_record: [
+              {
+                record_id: "r1",
+                type: "A",
+                host: "test.online",
+                value: "76.76.21.21",
+                ttl: 3600,
+              },
+              {
+                record_id: "r2",
+                type: "TXT",
+                host: "_vercel.test.online",
+                value: "verify=abc123",
+                ttl: "3600", // String TTL
+              },
+            ],
+          },
+        })
+      );
+
+      const result = await getDnsRecords("test.online");
+
+      expect(result).toHaveLength(2);
+      expect(result[0]).toEqual({
+        record_id: "r1",
+        type: "A",
+        host: "test.online",
+        value: "76.76.21.21",
+        ttl: 3600,
+        distance: undefined,
+      });
+      expect(result[1].ttl).toBe(3600); // String converted to number
+    });
+
+    it("handles MX records with distance", async () => {
+      const { getDnsRecords } = await import("./namesilo");
+
+      mockFetch.mockResolvedValue(
+        createMockResponse({
+          reply: {
+            code: "300",
+            detail: "success",
+            resource_record: [
+              {
+                record_id: "mx1",
+                type: "MX",
+                host: "test.online",
+                value: "mail.test.online",
+                ttl: 3600,
+                distance: 10,
+              },
+              {
+                record_id: "mx2",
+                type: "MX",
+                host: "test.online",
+                value: "mail2.test.online",
+                ttl: 3600,
+                distance: "20", // String distance
+              },
+            ],
+          },
+        })
+      );
+
+      const result = await getDnsRecords("test.online");
+
+      expect(result[0].distance).toBe(10);
+      expect(result[1].distance).toBe(20);
+    });
+
+    it("returns empty array when no records", async () => {
+      const { getDnsRecords } = await import("./namesilo");
+
+      mockFetch.mockResolvedValue(
+        createMockResponse({
+          reply: {
+            code: "300",
+            detail: "success",
+            // No resource_record
+          },
+        })
+      );
+
+      const result = await getDnsRecords("test.online");
+
+      expect(result).toEqual([]);
+    });
+
+    it("throws on HTTP error", async () => {
+      const { getDnsRecords } = await import("./namesilo");
+
+      mockFetch.mockResolvedValue(createMockResponse({}, false, 500));
+
+      await expect(getDnsRecords("test.online")).rejects.toThrow(
+        "NameSilo DNS API error: 500"
+      );
+    });
+
+    it("throws on API error", async () => {
+      const { getDnsRecords } = await import("./namesilo");
+
+      mockFetch.mockResolvedValue(
+        createMockResponse({
+          reply: { code: "110", detail: "Invalid API key" },
+        })
+      );
+
+      await expect(getDnsRecords("test.online")).rejects.toThrow(
+        "NameSilo DNS error 110: Invalid API key"
+      );
     });
   });
 });

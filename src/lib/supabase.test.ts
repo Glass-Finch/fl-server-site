@@ -1472,4 +1472,106 @@ describe("getErrorMessage (via domain functions)", () => {
       expect(result.error).toBe("Foreign key constraint");
     });
   });
+
+  describe("getSpotifyTokens", () => {
+    it("returns tokens when found", async () => {
+      const { getSpotifyTokens } = await import("./supabase");
+
+      const tokens = {
+        access_token: "test-access-token",
+        refresh_token: "test-refresh-token",
+        token_expires_at: "2025-12-17T20:00:00Z",
+      };
+
+      mockClient.setNextResponse(tokens, null);
+
+      const result = await getSpotifyTokens();
+
+      expect(result).toEqual(tokens);
+      expect(mockClient.from).toHaveBeenCalledWith("spotify_tokens");
+    });
+
+    it("returns null when no tokens exist (PGRST116)", async () => {
+      const { getSpotifyTokens } = await import("./supabase");
+
+      mockClient.setNextResponse(null, { code: "PGRST116", message: "No rows returned" });
+
+      const result = await getSpotifyTokens();
+
+      expect(result).toBeNull();
+    });
+
+    it("throws on other database errors", async () => {
+      const { getSpotifyTokens } = await import("./supabase");
+
+      const consoleSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+
+      mockClient.setNextResponse(null, { code: "ETIMEDOUT", message: "Connection timeout" });
+
+      await expect(getSpotifyTokens()).rejects.toMatchObject({
+        code: "ETIMEDOUT",
+        message: "Connection timeout",
+      });
+
+      expect(consoleSpy).toHaveBeenCalledWith(
+        "Failed to fetch Spotify tokens:",
+        expect.objectContaining({ code: "ETIMEDOUT" })
+      );
+
+      consoleSpy.mockRestore();
+    });
+  });
+
+  describe("saveSpotifyTokens", () => {
+    it("saves tokens successfully", async () => {
+      const { saveSpotifyTokens } = await import("./supabase");
+
+      const tokens = {
+        access_token: "new-access-token",
+        refresh_token: "new-refresh-token",
+        token_expires_at: "2025-12-17T21:00:00Z",
+      };
+
+      mockClient.setNextResponse(null, null);
+
+      await expect(saveSpotifyTokens(tokens)).resolves.toBeUndefined();
+
+      expect(mockClient.from).toHaveBeenCalledWith("spotify_tokens");
+      const calls = mockClient.getMethodCalls();
+      const upsertCall = calls.find(c => c.method === "upsert");
+      expect(upsertCall).toBeDefined();
+      expect(upsertCall?.args[0]).toMatchObject({
+        id: "singleton",
+        access_token: "new-access-token",
+        refresh_token: "new-refresh-token",
+        token_expires_at: "2025-12-17T21:00:00Z",
+      });
+    });
+
+    it("throws on database error", async () => {
+      const { saveSpotifyTokens } = await import("./supabase");
+
+      const consoleSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+
+      const tokens = {
+        access_token: "new-access-token",
+        refresh_token: "new-refresh-token",
+        token_expires_at: "2025-12-17T21:00:00Z",
+      };
+
+      mockClient.setNextResponse(null, { code: "23505", message: "Unique constraint violation" });
+
+      await expect(saveSpotifyTokens(tokens)).rejects.toMatchObject({
+        code: "23505",
+        message: "Unique constraint violation",
+      });
+
+      expect(consoleSpy).toHaveBeenCalledWith(
+        "Failed to save Spotify tokens:",
+        expect.objectContaining({ code: "23505" })
+      );
+
+      consoleSpy.mockRestore();
+    });
+  });
 });

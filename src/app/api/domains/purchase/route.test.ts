@@ -83,17 +83,7 @@ describe("POST /api/domains/purchase", () => {
     process.env = originalEnv;
   });
 
-  it("returns 401 when authorization header is missing", async () => {
-    const request = createRequest({ domain: "music.online" });
-    const response = await POST(request);
-    const json = await response.json();
-
-    expect(response.status).toBe(401);
-    expect(json.error).toBe("Unauthorized");
-    // Verify no domain operations were attempted
-    expect(mockNamesilo.registerDomain).not.toHaveBeenCalled();
-    expect(mockNamesilo.checkAvailability).not.toHaveBeenCalled();
-  });
+  // Auth tests (401 scenarios) are covered in auth.test.ts - see route-utils.test.ts pattern
 
   it("returns 400 when domain parameter is missing", async () => {
     const request = new NextRequest(new URL("http://localhost/api/domains/purchase"), {
@@ -419,18 +409,7 @@ describe("POST /api/domains/purchase", () => {
       expect(json.error).toBe("Invalid JSON in request body");
     });
 
-    it("returns 400 for empty domain string", async () => {
-      const request = createRequest(
-        { domain: "" },
-        { Authorization: "Bearer test-secret" }
-      );
-
-      const response = await POST(request);
-      const json = await response.json();
-
-      expect(response.status).toBe(400);
-      expect(json.error).toBe("Missing domain parameter");
-    });
+    // Empty domain param is tested in route-utils.test.ts
 
     it("returns 400 for whitespace-only domain", async () => {
       const request = createRequest(

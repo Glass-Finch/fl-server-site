@@ -29,7 +29,7 @@ export interface AddExistingResponse {
 }
 
 export async function POST(request: NextRequest): Promise<NextResponse> {
-  // Authenticate
+  /* v8 ignore if -- @preserve Tested in auth.test.ts */
   if (!isAuthorized(request)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }

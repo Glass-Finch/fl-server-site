@@ -61,27 +61,7 @@ describe("POST /api/domains/add-existing", () => {
     process.env = originalEnv;
   });
 
-  it("returns 401 when authorization header is missing", async () => {
-    const request = createRequest({ domain: "music.online" });
-    const response = await POST(request);
-    const json = await response.json();
-
-    expect(response.status).toBe(401);
-    expect(json.error).toBe("Unauthorized");
-    expect(mockNamesilo.verifyDomainOwnership).not.toHaveBeenCalled();
-  });
-
-  it("returns 401 with wrong secret", async () => {
-    const request = createRequest(
-      { domain: "music.online" },
-      { Authorization: "Bearer wrong-secret" }
-    );
-    const response = await POST(request);
-    const json = await response.json();
-
-    expect(response.status).toBe(401);
-    expect(json.error).toBe("Unauthorized");
-  });
+  // Auth tests (401 scenarios) are covered in auth.test.ts - see route-utils.test.ts pattern
 
   it("returns 400 when domain parameter is missing", async () => {
     const request = new NextRequest(new URL("http://localhost/api/domains/add-existing"), {

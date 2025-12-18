@@ -302,6 +302,7 @@ export async function initSpotifyPlayer(
       },
 
       togglePlay: async () => {
+        // Defensive check for TypeScript - player is always set before controller is returned
         if (!player) {
           throw new Error("Player not initialized");
         }
