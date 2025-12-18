@@ -158,35 +158,38 @@ describe("GET /api/status", () => {
     });
   });
 
-  it("runs DNS and HTTP checks when check=true", async () => {
-    // Mock DNS response
+  it.each([
+    {
+      name: "successful DNS and HTTP checks",
+      dns: { Status: 0, Answer: [{ data: "76.76.21.21" }] },
+      http: { ok: true, status: 200 },
+      expected: { dnsOk: true, dnsIp: "76.76.21.21", httpOk: true, httpStatus: 200 },
+    },
+    {
+      name: "wrong IP in DNS response",
+      dns: { Status: 0, Answer: [{ data: "1.2.3.4" }] },
+      http: { ok: true, status: 200 },
+      expected: { dnsOk: false, dnsIp: "1.2.3.4", httpOk: true, httpStatus: 200 },
+    },
+    {
+      name: "no DNS Answer (NXDOMAIN)",
+      dns: { Status: 3 },
+      http: { ok: true, status: 200 },
+      expected: { dnsOk: false, httpOk: true, httpStatus: 200 },
+    },
+  ])("handles $name", async ({ dns, http, expected }) => {
     mockFetch.mockImplementation((url: string) => {
       if (url.includes("dns.google")) {
-        return Promise.resolve({
-          json: () =>
-            Promise.resolve({
-              Status: 0,
-              Answer: [{ data: "76.76.21.21" }],
-            }),
-        });
+        return Promise.resolve({ json: () => Promise.resolve(dns) });
       }
-      // Mock HTTP response
-      return Promise.resolve({
-        ok: true,
-        status: 200,
-      });
+      return Promise.resolve(http);
     });
 
     const request = new NextRequest("http://localhost/api/status?check=true");
     const response = await GET(request);
     const json = await response.json();
 
-    expect(json.domains[0]).toMatchObject({
-      dnsOk: true,
-      dnsIp: "76.76.21.21",
-      httpOk: true,
-      httpStatus: 200,
-    });
+    expect(json.domains[0]).toMatchObject(expected);
   });
 
   it("handles DNS check failure", async () => {
@@ -202,7 +205,7 @@ describe("GET /api/status", () => {
     const json = await response.json();
 
     expect(json.domains[0].dnsOk).toBe(false);
-    expect(json.domains[0].dnsIp).toBeUndefined();
+    expect(json.domains[0]).not.toHaveProperty("dnsIp");
   });
 
   it("handles HTTP check failure", async () => {
@@ -220,47 +223,7 @@ describe("GET /api/status", () => {
     const json = await response.json();
 
     expect(json.domains[0].httpOk).toBe(false);
-    expect(json.domains[0].httpStatus).toBeUndefined();
-  });
-
-  it("handles wrong IP in DNS response", async () => {
-    mockFetch.mockImplementation((url: string) => {
-      if (url.includes("dns.google")) {
-        return Promise.resolve({
-          json: () =>
-            Promise.resolve({
-              Status: 0,
-              Answer: [{ data: "1.2.3.4" }], // Wrong IP
-            }),
-        });
-      }
-      return Promise.resolve({ ok: true, status: 200 });
-    });
-
-    const request = new NextRequest("http://localhost/api/status?check=true");
-    const response = await GET(request);
-    const json = await response.json();
-
-    expect(json.domains[0].dnsOk).toBe(false);
-    expect(json.domains[0].dnsIp).toBe("1.2.3.4");
-  });
-
-  it("handles no DNS Answer", async () => {
-    mockFetch.mockImplementation((url: string) => {
-      if (url.includes("dns.google")) {
-        return Promise.resolve({
-          json: () => Promise.resolve({ Status: 3 }), // NXDOMAIN
-        });
-      }
-      return Promise.resolve({ ok: true, status: 200 });
-    });
-
-    const request = new NextRequest("http://localhost/api/status?check=true");
-    const response = await GET(request);
-    const json = await response.json();
-
-    expect(json.domains[0].dnsOk).toBe(false);
-    expect(json.domains[0].dnsIp).toBeUndefined();
+    expect(json.domains[0]).not.toHaveProperty("httpStatus");
   });
 
   it("returns 500 on database error", async () => {

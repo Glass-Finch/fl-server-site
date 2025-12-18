@@ -236,7 +236,8 @@ describe("GET /api/spotify-token", () => {
   });
 
   describe("Token Scope Validation", () => {
-    it("succeeds when scope validation returns 200", async () => {
+    // Helper to setup token refresh mock
+    const mockTokenRefresh = () => {
       mockFetch.mockResolvedValueOnce({
         ok: true,
         json: () =>
@@ -245,98 +246,24 @@ describe("GET /api/spotify-token", () => {
             expires_in: 3600,
           }),
       });
-      // Scope validation returns 200 (player active)
-      mockFetch.mockResolvedValueOnce({ status: 200, ok: true });
+    };
+
+    it.each([
+      { status: 200, ok: true, desc: "player active" },
+      { status: 204, ok: false, desc: "no active player" },
+      { status: 403, ok: false, desc: "missing scopes (warn only)" },
+      { status: 401, ok: false, desc: "auth error (warn only)" },
+      { status: 500, ok: false, desc: "server error (warn only)" },
+    ])("succeeds when scope validation returns $status ($desc)", async ({ status, ok }) => {
+      mockTokenRefresh();
+      mockFetch.mockResolvedValueOnce({ status, ok });
 
       const response = await GET();
       expect(response.status).toBe(200);
     });
 
-    it("succeeds when scope validation returns 204", async () => {
-      mockFetch.mockResolvedValueOnce({
-        ok: true,
-        json: () =>
-          Promise.resolve({
-            access_token: "new-access-token",
-            expires_in: 3600,
-          }),
-      });
-      // Scope validation returns 204 (no active player, but scopes valid)
-      mockFetch.mockResolvedValueOnce({ status: 204, ok: false });
-
-      const response = await GET();
-      expect(response.status).toBe(200);
-    });
-
-    it("warns but succeeds when scope validation returns 403", async () => {
-      mockFetch.mockResolvedValueOnce({
-        ok: true,
-        json: () =>
-          Promise.resolve({
-            access_token: "new-access-token",
-            expires_in: 3600,
-          }),
-      });
-      // Scope validation returns 403 (missing scopes - warn only)
-      mockFetch.mockResolvedValueOnce({
-        status: 403,
-        ok: false,
-        text: () => Promise.resolve("Insufficient scope"),
-      });
-
-      const response = await GET();
-      expect(response.status).toBe(200);
-    });
-
-    it("warns but succeeds when scope validation returns 401", async () => {
-      mockFetch.mockResolvedValueOnce({
-        ok: true,
-        json: () =>
-          Promise.resolve({
-            access_token: "new-access-token",
-            expires_in: 3600,
-          }),
-      });
-      // Scope validation returns 401 (warn only, may be race condition)
-      mockFetch.mockResolvedValueOnce({
-        status: 401,
-        ok: false,
-      });
-
-      const response = await GET();
-      expect(response.status).toBe(200);
-    });
-
-    it("warns but succeeds for other validation errors", async () => {
-      mockFetch.mockResolvedValueOnce({
-        ok: true,
-        json: () =>
-          Promise.resolve({
-            access_token: "new-access-token",
-            expires_in: 3600,
-          }),
-      });
-      // Scope validation returns 500
-      mockFetch.mockResolvedValueOnce({
-        status: 500,
-        ok: false,
-        text: () => Promise.resolve("Server error"),
-      });
-
-      const response = await GET();
-      expect(response.status).toBe(200);
-    });
-
-    it("warns but succeeds when validation fetch fails", async () => {
-      mockFetch.mockResolvedValueOnce({
-        ok: true,
-        json: () =>
-          Promise.resolve({
-            access_token: "new-access-token",
-            expires_in: 3600,
-          }),
-      });
-      // Scope validation network error
+    it("succeeds when validation fetch fails (network error)", async () => {
+      mockTokenRefresh();
       mockFetch.mockRejectedValueOnce(new Error("Network error"));
 
       const response = await GET();

@@ -1098,13 +1098,13 @@ describe("spotify", () => {
         cover: "https://example.com/cover.jpg",
       });
 
-      // Verify custom ID was used in API calls
+      // Verify custom ID was used in API calls (info + images = 2 calls)
       const playlistCalls = mockFetch.mock.calls.filter(
         (call) =>
           typeof call[0] === "string" &&
           call[0].includes("custom-playlist-id")
       );
-      expect(playlistCalls.length).toBeGreaterThan(0);
+      expect(playlistCalls.length).toBe(2);
     });
   });
 
