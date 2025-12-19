@@ -133,8 +133,8 @@ describe("POST /api/domains/[domain]/refresh", () => {
     const request = createRequest({ Authorization: "Bearer test-secret" });
     await POST(request, { params: Promise.resolve({ domain: "music.online" }) });
 
-    // Verify EXACT values passed to updateDomain
-    expect(mockSupabase.updateDomain).toHaveBeenCalledWith("domain-456", {
+    // Verify updateDomain is called with domain NAME (not id)
+    expect(mockSupabase.updateDomain).toHaveBeenCalledWith("music.online", {
       vercel_domain_added: true,
       vercel_verified: true,
       verification_attempts: 3, // Should increment from 2 to 3

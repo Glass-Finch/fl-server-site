@@ -108,7 +108,7 @@ export async function POST(
     }
 
     // Update database with new status
-    await updateDomain(dbDomain.id, {
+    await updateDomain(domain, {
       vercel_domain_added: vercelAdded,
       vercel_verified: vercelVerified,
       verification_attempts: dbDomain.verification_attempts + 1,
