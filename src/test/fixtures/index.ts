@@ -9,7 +9,7 @@
 // ============================================================================
 
 export interface DomainFixture {
-  id: string;
+  id?: string;
   domain: string;
   label: string;
   tld: string;
@@ -25,36 +25,35 @@ export interface DomainFixture {
   verification_txt_value: string | null;
   verification_attempts: number;
   last_error: string | null;
-  created_at: string;
+  created_at?: string;
 }
 
-let domainCounter = 0;
-
+/**
+ * Create a domain fixture for testing.
+ * id and created_at are optional - only include them if your test needs them.
+ */
 export function createDomainFixture(
   overrides: Partial<DomainFixture> = {}
 ): DomainFixture {
-  domainCounter++;
-  const id = overrides.id ?? `domain-${domainCounter}`;
-  const label = overrides.label ?? `test${domainCounter}`;
+  const label = overrides.label ?? "test";
+  const domain = overrides.domain ?? `${label}.online`;
 
   return {
-    id,
-    domain: `${label}.online`,
+    domain,
     label,
     tld: "online",
     cost_usd: 2.99,
-    track_id: `track-${domainCounter}`,
-    track_name: `Test Track ${domainCounter}`,
+    track_id: "track123",
+    track_name: "Test Song",
     disabled: false,
     redirect_to: null,
-    vercel_domain_added: true,
-    vercel_verified: true,
-    vercel_nameservers_set: true,
+    vercel_domain_added: false,
+    vercel_verified: false,
+    vercel_nameservers_set: false,
     verification_txt_host: null,
     verification_txt_value: null,
     verification_attempts: 0,
     last_error: null,
-    created_at: new Date().toISOString(),
     ...overrides,
   };
 }

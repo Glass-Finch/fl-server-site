@@ -666,6 +666,91 @@ describe("namesilo", () => {
       expect(result.available).toEqual([]);
       expect(result.unavailable).toEqual([]);
     });
+
+    // Issue #156 edge cases - cover remaining branches
+    it("parses available.domain as array (nested array format)", async () => {
+      const { checkAvailability } = await import("./namesilo");
+
+      // Some NameSilo responses have available.domain as an array
+      mockFetch.mockResolvedValue(
+        createMockResponse({
+          reply: {
+            code: 300,
+            detail: "success",
+            available: {
+              domain: [
+                { domain: "test1.online", price: 2.99, renew: 8.99, premium: 0, duration: 1 },
+                { domain: "test2.online", price: 3.99, renew: 9.99, premium: 0, duration: 1 },
+              ],
+            },
+          },
+        })
+      );
+
+      const result = await checkAvailability(["test1.online", "test2.online"]);
+
+      expect(result.available).toHaveLength(2);
+      expect(result.available[0].domain).toBe("test1.online");
+      expect(result.available[1].domain).toBe("test2.online");
+    });
+
+    it("parses unavailable.domain as object (single domain nested format)", async () => {
+      const { checkAvailability } = await import("./namesilo");
+
+      mockFetch.mockResolvedValue(
+        createMockResponse({
+          reply: {
+            code: 300,
+            detail: "success",
+            unavailable: {
+              domain: "taken.online",
+            },
+          },
+        })
+      );
+
+      const result = await checkAvailability(["taken.online"]);
+
+      expect(result.unavailable).toEqual(["taken.online"]);
+    });
+
+    it("parses unavailable.domain as array (nested array format)", async () => {
+      const { checkAvailability } = await import("./namesilo");
+
+      mockFetch.mockResolvedValue(
+        createMockResponse({
+          reply: {
+            code: 300,
+            detail: "success",
+            unavailable: {
+              domain: ["taken1.online", "taken2.online"],
+            },
+          },
+        })
+      );
+
+      const result = await checkAvailability(["taken1.online", "taken2.online"]);
+
+      expect(result.unavailable).toEqual(["taken1.online", "taken2.online"]);
+    });
+
+    it("handles undefined unavailable.domain gracefully", async () => {
+      const { checkAvailability } = await import("./namesilo");
+
+      mockFetch.mockResolvedValue(
+        createMockResponse({
+          reply: {
+            code: 300,
+            detail: "success",
+            unavailable: {}, // Object exists but no domain property
+          },
+        })
+      );
+
+      const result = await checkAvailability(["test.online"]);
+
+      expect(result.unavailable).toEqual([]);
+    });
   });
 
   describe("setVercelARecord error branches", () => {
@@ -732,6 +817,32 @@ describe("namesilo", () => {
         "NameSilo DNS list error 110: Invalid API key"
       );
     });
+
+    it("handles missing resource_record in list response (adds new record)", async () => {
+      vi.useRealTimers();
+      const { setVercelARecord } = await import("./namesilo");
+
+      // First call: list records with NO resource_record property
+      // Second call: add record
+      mockFetch
+        .mockResolvedValueOnce(
+          createMockResponse({
+            reply: { code: "300", detail: "success" }, // No resource_record property
+          })
+        )
+        .mockResolvedValueOnce(
+          createMockResponse({
+            reply: { code: "300", detail: "success" },
+          })
+        );
+
+      await setVercelARecord("test.online");
+
+      expect(mockFetch).toHaveBeenCalledTimes(2);
+      const addUrl = mockFetch.mock.calls[1][0] as string;
+      expect(addUrl).toContain("dnsAddRecord");
+      expect(addUrl).toContain("rrvalue=76.76.21.21");
+    }, 10000);
   });
 
   describe("listOwnedDomains", () => {

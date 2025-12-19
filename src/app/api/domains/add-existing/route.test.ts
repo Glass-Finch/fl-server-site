@@ -351,5 +351,88 @@ describe("POST /api/domains/add-existing", () => {
       expect(json.domain).toBe("music.online");
       expect(mockNamesilo.verifyDomainOwnership).toHaveBeenCalledWith("music.online");
     });
+
+    // Issue #156 edge cases - cover remaining branches
+    it("handles non-Error exceptions with 'Unknown error' message", async () => {
+      // Simulate non-Error exception (e.g., string thrown)
+      mockSupabase.getDomainByName.mockRejectedValue("String error without message property");
+
+      const request = createRequest(
+        { domain: "music.online" },
+        { Authorization: "Bearer test-secret" }
+      );
+
+      const response = await POST(request);
+      const json = await response.json();
+
+      expect(response.status).toBe(500);
+      expect(json.success).toBe(false);
+      expect(json.error).toBe("Unknown error");
+    });
+
+    it("extracts label and tld from full domain correctly", async () => {
+      // When domain has a TLD, parseDomainInput extracts label and tld
+      mockSupabase.getDomainByName.mockResolvedValue(null);
+      mockNamesilo.verifyDomainOwnership.mockResolvedValue(true);
+      mockSupabase.insertDomain.mockResolvedValue({ id: "new-456", domain: "mymusic.online" });
+
+      const request = createRequest(
+        { domain: "mymusic.online" },
+        { Authorization: "Bearer test-secret" }
+      );
+
+      const response = await POST(request);
+      const json = await response.json();
+
+      expect(response.status).toBe(200);
+      expect(json.success).toBe(true);
+
+      // Verify insertDomain was called with correct label and tld extracted
+      expect(mockSupabase.insertDomain).toHaveBeenCalledWith(
+        expect.objectContaining({
+          domain: "mymusic.online",
+          label: "mymusic",
+          tld: "online",
+        })
+      );
+    });
+
+    it("handles ownership verification timeout gracefully", async () => {
+      mockSupabase.getDomainByName.mockResolvedValue(null);
+      // Simulate a timeout during ownership verification
+      mockNamesilo.verifyDomainOwnership.mockRejectedValue(new Error("Request timeout"));
+
+      const request = createRequest(
+        { domain: "timeout.online" },
+        { Authorization: "Bearer test-secret" }
+      );
+
+      const response = await POST(request);
+      const json = await response.json();
+
+      expect(response.status).toBe(500);
+      expect(json.success).toBe(false);
+      expect(json.error).toBe("Request timeout");
+    });
+
+    it("handles database insert failure after ownership verification", async () => {
+      mockSupabase.getDomainByName.mockResolvedValue(null);
+      mockNamesilo.verifyDomainOwnership.mockResolvedValue(true);
+      mockSupabase.insertDomain.mockRejectedValue(new Error("Unique constraint violation"));
+
+      const request = createRequest(
+        { domain: "duplicate.online" },
+        { Authorization: "Bearer test-secret" }
+      );
+
+      const response = await POST(request);
+      const json = await response.json();
+
+      expect(response.status).toBe(500);
+      expect(json.success).toBe(false);
+      expect(json.error).toBe("Unique constraint violation");
+      // Ownership was verified before failure
+      expect(mockNamesilo.verifyDomainOwnership).toHaveBeenCalledWith("duplicate.online");
+    });
   });
 });

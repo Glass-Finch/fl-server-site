@@ -681,5 +681,104 @@ describe("spotify-player", () => {
       const success = await controller!.connect();
       expect(success).toBe(false);
     });
+
+    // ========================================================================
+    // Issue #156 Edge Cases
+    // ========================================================================
+
+    it("handles malformed Spotify SDK (Player undefined)", async () => {
+      // Edge case: SDK loads but Player class is missing
+      (window as { Spotify?: unknown }).Spotify = {}; // No Player property
+
+      const onError = vi.fn();
+
+      // Error is caught and returns null
+      const controller = await initSpotifyPlayer(undefined, onError);
+
+      expect(controller).toBeNull();
+      expect(onError).toHaveBeenCalledWith(
+        expect.objectContaining({ message: expect.stringContaining("Player is not a constructor") })
+      );
+    });
+
+    it("handles track with empty artists array", async () => {
+      const { listeners } = setupPlayerTest();
+      const onStateChange = vi.fn();
+      await initSpotifyPlayer(onStateChange);
+
+      // Trigger state change with empty artists
+      listeners["player_state_changed"][0]({
+        paused: false,
+        position: 0,
+        duration: 180000,
+        track_window: {
+          current_track: {
+            id: "track-123",
+            name: "Unknown Artist Track",
+            artists: [], // Empty artists array
+            album: { name: "Album", images: [{ url: "https://example.com/art.jpg" }] },
+          },
+        },
+      });
+
+      expect(onStateChange).toHaveBeenCalledWith(
+        expect.objectContaining({
+          currentTrack: expect.objectContaining({
+            artist: "", // Empty string when no artists
+          }),
+        })
+      );
+    });
+
+    it("handles rapid connect/disconnect without crash", async () => {
+      const { mockPlayerInstance } = setupPlayerTest();
+      const controller = await initSpotifyPlayer();
+
+      // Rapid connect/disconnect sequence
+      const connectPromise = controller!.connect();
+      controller!.disconnect();
+
+      // Should not throw, connect may return false since player was disconnected
+      const result = await connectPromise;
+      expect(typeof result).toBe("boolean");
+      expect(mockPlayerInstance.disconnect).toHaveBeenCalled();
+    });
+
+    it("handles state change with track but no track_window", async () => {
+      const { listeners } = setupPlayerTest();
+      const onStateChange = vi.fn();
+      await initSpotifyPlayer(onStateChange);
+
+      // Edge case: playerState exists but track_window.current_track is null
+      listeners["player_state_changed"][0]({
+        paused: true,
+        position: 0,
+        duration: 0,
+        track_window: {
+          current_track: null,
+        },
+      });
+
+      expect(onStateChange).toHaveBeenCalledWith(
+        expect.objectContaining({
+          isPlaying: false,
+          currentTrack: null,
+        })
+      );
+    });
+
+    it("handles multiple disconnect calls gracefully", async () => {
+      const { mockPlayerInstance } = setupPlayerTest();
+      const controller = await initSpotifyPlayer();
+
+      // Multiple disconnects should not throw
+      controller!.disconnect();
+      controller!.disconnect();
+      controller!.disconnect();
+
+      // disconnect should only be called once on the actual player
+      // (subsequent calls hit player = null)
+      expect(mockPlayerInstance.disconnect).toHaveBeenCalledTimes(1);
+    });
   });
 });

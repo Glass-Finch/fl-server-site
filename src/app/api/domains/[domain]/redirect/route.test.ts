@@ -173,6 +173,21 @@ describe("POST /api/domains/[domain]/redirect", () => {
     expect(json.error).toBe("Database error");
   });
 
+  it("handles non-Error thrown values", async () => {
+    mockSupabase.setDomainRedirect.mockRejectedValue("string error");
+
+    const request = createRequest(
+      { redirectUrl: "https://target.com" },
+      { Authorization: "Bearer test-secret" }
+    );
+
+    const response = await POST(request, { params: Promise.resolve({ domain: "mydomain.online" }) });
+    const json = await response.json();
+
+    expect(response.status).toBe(500);
+    expect(json.error).toBe("Unknown error");
+  });
+
   // Edge case tests (Issue #115)
   describe("edge cases", () => {
     it("returns 400 for invalid JSON body", async () => {

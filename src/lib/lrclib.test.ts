@@ -296,5 +296,112 @@ describe("lrclib", () => {
 
       expect(result).toHaveLength(2);
     });
+
+    // Issue #156 edge cases
+    it("handles LRC with only brackets (no centiseconds)", () => {
+      // Some LRC files use [00:00] format instead of [00:00.00]
+      const lrc = "[00:00] Hello\n[00:05] World";
+      const result = parseSyncedLyrics(lrc);
+
+      // Current regex requires centiseconds, so these should be ignored
+      expect(result).toEqual([]);
+    });
+
+    it("handles metadata tags in LRC", () => {
+      // LRC files often have metadata like [ar:Artist], [ti:Title]
+      const lrc = "[ar:Test Artist]\n[ti:Test Song]\n[00:00.00] First line\n[00:05.00] Second line";
+      const result = parseSyncedLyrics(lrc);
+
+      // Should only parse timestamped lines, not metadata
+      expect(result).toHaveLength(2);
+      expect(result[0].text).toBe("First line");
+    });
+
+    it("handles timestamp at end of string with no text", () => {
+      const lrc = "[00:00.00] First line\n[00:10.00]";
+      const result = parseSyncedLyrics(lrc);
+
+      expect(result).toHaveLength(2);
+      expect(result[0].text).toBe("First line");
+      expect(result[1].text).toBe(""); // Empty text after final timestamp
+    });
+  });
+
+  // Issue #156 edge cases
+  describe("edge cases", () => {
+    it("handles malformed JSON response in searchLyrics", async () => {
+      mockFetch.mockResolvedValue({
+        ok: true,
+        json: () => Promise.reject(new SyntaxError("Unexpected token")),
+      });
+
+      const result = await searchLyrics("Test Song");
+      expect(result).toBeNull();
+    });
+
+    it("handles malformed JSON response in getLyrics", async () => {
+      mockFetch.mockResolvedValue({
+        ok: true,
+        json: () => Promise.reject(new SyntaxError("Unexpected token")),
+      });
+
+      const result = await getLyrics("Test Song", "Test Artist");
+      expect(result).toBeNull();
+    });
+
+    it("handles response with missing optional fields", async () => {
+      const minimalResult = {
+        id: 1,
+        name: "Test",
+        trackName: "Test Song",
+        artistName: "Test Artist",
+        albumName: null,
+        duration: 180,
+        instrumental: false,
+        plainLyrics: null,
+        syncedLyrics: null,
+      };
+
+      mockFetch.mockResolvedValue({
+        ok: true,
+        json: () => Promise.resolve(minimalResult),
+      });
+
+      const result = await getLyrics("Test Song", "Test Artist");
+
+      expect(result).toEqual({
+        trackName: "Test Song",
+        artistName: "Test Artist",
+        albumName: null,
+        duration: 180,
+        lyrics: null,
+        syncedLyrics: null,
+        instrumental: false,
+      });
+    });
+
+    it("handles instrumental track correctly", async () => {
+      const instrumentalResult = {
+        id: 1,
+        name: "Instrumental Track",
+        trackName: "Epic Instrumental",
+        artistName: "Orchestra",
+        albumName: "Soundtrack",
+        duration: 240,
+        instrumental: true,
+        plainLyrics: null,
+        syncedLyrics: null,
+      };
+
+      mockFetch.mockResolvedValue({
+        ok: true,
+        json: () => Promise.resolve([instrumentalResult]),
+      });
+
+      const result = await searchLyrics("Epic Instrumental");
+
+      expect(result?.instrumental).toBe(true);
+      expect(result?.lyrics).toBeNull();
+    });
   });
 });

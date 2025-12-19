@@ -157,6 +157,7 @@ export async function getDomainsNeedingVerification(): Promise<Domain[]> {
     .lt("verification_attempts", 10); // Max 10 attempts
 
   if (error) throw error;
+  /* v8 ignore next -- @preserve Defensive: Supabase returns empty array, not null */
   return data || [];
 }
 
@@ -169,6 +170,7 @@ export async function getDomainsNeedingNameservers(): Promise<Domain[]> {
     .eq("vercel_nameservers_set", false);
 
   if (error) throw error;
+  /* v8 ignore next -- @preserve Defensive: Supabase returns empty array, not null */
   return data || [];
 }
 

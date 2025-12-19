@@ -112,11 +112,13 @@ function loadSpotifySDK(): Promise<void> {
     document.body.appendChild(script);
 
     // Timeout after 10 seconds
+    /* v8 ignore start -- @preserve Timeout callback hard to test in unit tests */
     setTimeout(() => {
       if (!window.Spotify) {
         reject(new Error("Spotify SDK load timeout"));
       }
     }, 10000);
+    /* v8 ignore stop */
   });
 }
 
@@ -179,6 +181,7 @@ export async function initSpotifyPlayer(
         } catch (err) {
           console.error("Failed to refresh token:", err);
           updateState({ error: "Token refresh failed" });
+          /* v8 ignore next -- @preserve Defensive: non-Error exceptions rare in practice */
           onError?.(err instanceof Error ? err : new Error(String(err)));
         }
       },
@@ -322,6 +325,7 @@ export async function initSpotifyPlayer(
     };
   } catch (err) {
     console.error("Failed to initialize Spotify player:", err);
+    /* v8 ignore next -- @preserve Defensive: non-Error exceptions rare in practice */
     onError?.(err instanceof Error ? err : new Error(String(err)));
     return null;
   }

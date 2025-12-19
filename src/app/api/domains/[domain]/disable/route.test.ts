@@ -117,7 +117,7 @@ describe("POST /api/domains/[domain]/disable", () => {
     expect(mockSupabase.enableDomain).toHaveBeenCalledWith("mydomain.online");
   });
 
-  it("returns error when domain not found", async () => {
+  it("returns error when domain not found (disable)", async () => {
     mockSupabase.disableDomain.mockResolvedValue({
       success: false,
       error: "Domain not found",
@@ -134,6 +134,35 @@ describe("POST /api/domains/[domain]/disable", () => {
     expect(response.status).toBe(200);
     expect(json.success).toBe(false);
     expect(json.error).toBe("Domain not found");
+    expect(mockSupabase.insertLog).toHaveBeenCalledWith(
+      "error",
+      "Failed to disable notfound.online: Domain not found",
+      { domain: "notfound.online", error: "Domain not found" }
+    );
+  });
+
+  it("returns error when domain not found (enable)", async () => {
+    mockSupabase.enableDomain.mockResolvedValue({
+      success: false,
+      error: "Domain not found",
+    });
+
+    const request = createRequest(
+      { disabled: false },
+      { Authorization: "Bearer test-secret" }
+    );
+
+    const response = await POST(request, { params: Promise.resolve({ domain: "notfound.online" }) });
+    const json = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(json.success).toBe(false);
+    expect(json.error).toBe("Domain not found");
+    expect(mockSupabase.insertLog).toHaveBeenCalledWith(
+      "error",
+      "Failed to enable notfound.online: Domain not found",
+      { domain: "notfound.online", error: "Domain not found" }
+    );
   });
 
   it("handles errors gracefully", async () => {
@@ -149,6 +178,21 @@ describe("POST /api/domains/[domain]/disable", () => {
 
     expect(response.status).toBe(500);
     expect(json.error).toBe("Database error");
+  });
+
+  it("handles non-Error thrown values", async () => {
+    mockSupabase.disableDomain.mockRejectedValue("string error");
+
+    const request = createRequest(
+      { disabled: true },
+      { Authorization: "Bearer test-secret" }
+    );
+
+    const response = await POST(request, { params: Promise.resolve({ domain: "mydomain.online" }) });
+    const json = await response.json();
+
+    expect(response.status).toBe(500);
+    expect(json.error).toBe("Unknown error");
   });
 
   // Edge case tests (Issue #115)

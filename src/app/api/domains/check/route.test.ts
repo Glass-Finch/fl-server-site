@@ -240,5 +240,73 @@ describe("GET /api/domains/check", () => {
         { domain: "mystery.online" }
       );
     });
+
+    // Issue #156 edge cases
+    it("rejects domain with trailing dot", async () => {
+      const request = createRequest("example.online.");
+
+      const response = await GET(request);
+      const json = await response.json();
+
+      expect(response.status).toBe(400);
+      expect(json.error).toBe("Invalid domain format");
+    });
+
+    it("allows consecutive hyphens (valid for punycode)", async () => {
+      // Consecutive hyphens are valid (used in internationalized domain names)
+      mockSupabase.getDomainByName.mockResolvedValue(null);
+      mockNamesilo.checkAvailability.mockResolvedValue({
+        available: [{ domain: "my--domain.online", price: 2.99, premium: 0, renew: 8.99 }],
+        unavailable: [],
+      });
+
+      const request = createRequest("my--domain.online");
+      const response = await GET(request);
+      const json = await response.json();
+
+      expect(response.status).toBe(200);
+      expect(json.available).toBe(true);
+      expect(json.domain).toBe("my--domain.online");
+    });
+
+    it("allows numeric-only domain labels", async () => {
+      // Pure numeric labels are valid (e.g., "123.online")
+      mockSupabase.getDomainByName.mockResolvedValue(null);
+      mockNamesilo.checkAvailability.mockResolvedValue({
+        available: [{ domain: "12345.online", price: 2.99, premium: 0, renew: 8.99 }],
+        unavailable: [],
+      });
+
+      const request = createRequest("12345.online");
+      const response = await GET(request);
+      const json = await response.json();
+
+      expect(response.status).toBe(200);
+      expect(json.available).toBe(true);
+      expect(json.domain).toBe("12345.online");
+    });
+
+    it("rejects domain label exceeding 63 characters via route", async () => {
+      const longLabel = "a".repeat(64);
+      const request = createRequest(`${longLabel}.online`);
+
+      const response = await GET(request);
+      const json = await response.json();
+
+      expect(response.status).toBe(400);
+      expect(json.error).toBe("Domain must be at most 63 characters");
+    });
+
+    it("handles non-Error thrown values", async () => {
+      mockSupabase.getDomainByName.mockResolvedValue(null);
+      mockNamesilo.checkAvailability.mockRejectedValue("string error");
+
+      const request = createRequest("mydomain.online");
+      const response = await GET(request);
+      const json = await response.json();
+
+      expect(response.status).toBe(500);
+      expect(json.error).toBe("Unknown error");
+    });
   });
 });

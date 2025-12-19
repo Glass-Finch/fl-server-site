@@ -269,5 +269,22 @@ describe("GET /api/spotify-token", () => {
       const response = await GET();
       expect(response.status).toBe(200);
     });
+
+    it("logs warning message for 403 response with error text", async () => {
+      const consoleSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+      mockTokenRefresh();
+      mockFetch.mockResolvedValueOnce({
+        status: 403,
+        ok: false,
+        text: () => Promise.resolve("Forbidden - missing scopes"),
+      });
+
+      const response = await GET();
+      expect(response.status).toBe(200);
+      expect(consoleSpy).toHaveBeenCalledWith(
+        expect.stringContaining("Spotify scope validation 403")
+      );
+      consoleSpy.mockRestore();
+    });
   });
 });

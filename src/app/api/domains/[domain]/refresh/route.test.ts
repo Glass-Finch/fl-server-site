@@ -269,5 +269,35 @@ describe("POST /api/domains/[domain]/refresh", () => {
     expect(json.error).toBe("Database connection failed");
   });
 
+  it("handles non-Error thrown values", async () => {
+    mockSupabase.getDomainByName.mockRejectedValue("string error");
+
+    const request = createRequest({ Authorization: "Bearer test-secret" });
+    const response = await POST(request, { params: Promise.resolve({ domain: "music.online" }) });
+    const json = await response.json();
+
+    expect(response.status).toBe(500);
+    expect(json.success).toBe(false);
+    expect(json.error).toBe("Unknown error");
+  });
+
+  it("matches A record with empty host (root domain)", async () => {
+    mockSupabase.getDomainByName.mockResolvedValue(mockDbDomain);
+    mockVercel.getDomainStatus.mockResolvedValue({ verified: true, name: "music.online" });
+    // Empty host represents root domain in some DNS systems
+    mockNamesilo.getDnsRecords.mockResolvedValue([
+      { record_id: "rec-1", type: "A", host: "", value: "76.76.21.21", ttl: 3600 },
+    ]);
+
+    const request = createRequest({ Authorization: "Bearer test-secret" });
+    const response = await POST(request, { params: Promise.resolve({ domain: "music.online" }) });
+    const json = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(json.success).toBe(true);
+    expect(json.status.aRecordCorrect).toBe(true);
+    expect(json.status.currentARecord).toBe("76.76.21.21");
+  });
+
   // Domain param normalization (empty, whitespace, uppercase) is tested in route-utils.test.ts
 });

@@ -487,6 +487,16 @@ describe("POST /api/domains/purchase", () => {
       expect(json.domain).toBe("music.online");
       // Vercel was still called
       expect(mockVercel.addDomainToProject).toHaveBeenCalledWith("music.online");
+
+      // Wait for async catch callback to execute
+      await new Promise((resolve) => setTimeout(resolve, 10));
+
+      // Verify the error was logged (catch callback executed)
+      expect(mockSupabase.insertLog).toHaveBeenCalledWith(
+        "error",
+        "Vercel setup failed: Vercel API error",
+        { domain: "music.online" }
+      );
     });
 
     it("normalizes uppercase domain to lowercase", async () => {
@@ -540,6 +550,22 @@ describe("POST /api/domains/purchase", () => {
       expect(mockNamesilo.registerDomain).toHaveBeenCalledWith("cascade.online");
       // Cost was recorded before DB insert
       expect(mockBudget.recordDomainCost).toHaveBeenCalledWith(2.99);
+    });
+
+    it("handles non-Error thrown values", async () => {
+      mockSupabase.getDomainByName.mockResolvedValue(null);
+      mockNamesilo.checkAvailability.mockRejectedValue("string error from api");
+
+      const request = createRequest(
+        { domain: "music.online" },
+        { Authorization: "Bearer test-secret" }
+      );
+
+      const response = await POST(request);
+      const json = await response.json();
+
+      expect(response.status).toBe(500);
+      expect(json.error).toBe("Unknown error");
     });
 
     it("allows non-premium domain at exactly $50 boundary", async () => {
@@ -612,6 +638,95 @@ describe("POST /api/domains/purchase", () => {
       expect(json.error).toBe("Invalid price returned from registrar");
       // Should NOT attempt registration
       expect(mockNamesilo.registerDomain).not.toHaveBeenCalled();
+    });
+
+    // Issue #156 edge cases
+    it("returns not available when domain in neither available nor unavailable list", async () => {
+      // Edge case: NameSilo returns domain in neither list (unknown status)
+      mockSupabase.getDomainByName.mockResolvedValue(null);
+      mockNamesilo.checkAvailability.mockResolvedValue({
+        available: [],
+        unavailable: [],
+      });
+
+      const request = createRequest(
+        { domain: "mystery.online" },
+        { Authorization: "Bearer test-secret" }
+      );
+
+      const response = await POST(request);
+      const json = await response.json();
+
+      expect(response.status).toBe(200);
+      expect(json.success).toBe(false);
+      expect(json.error).toBe("Domain is not available for purchase");
+      expect(mockNamesilo.registerDomain).not.toHaveBeenCalled();
+    });
+
+    it("propagates lock release failure (finally block not caught)", async () => {
+      mockSupabase.getDomainByName.mockResolvedValue(null);
+      mockNamesilo.checkAvailability.mockResolvedValue({
+        available: [{ domain: "lockfail.online", price: 2.99, premium: 0, renew: 8.99 }],
+        unavailable: [],
+      });
+      mockBudget.canAffordDomain.mockResolvedValue(true);
+      mockNamesilo.registerDomain.mockResolvedValue({ code: "300", detail: "success" });
+      mockSupabase.insertDomain.mockResolvedValue({ id: "new-123", domain: "lockfail.online" });
+      // Lock release fails
+      mockSupabase.releaseSyncLock.mockRejectedValue(new Error("Lock release failed"));
+
+      const request = createRequest(
+        { domain: "lockfail.online" },
+        { Authorization: "Bearer test-secret" }
+      );
+
+      // Current behavior: finally block errors propagate
+      await expect(POST(request)).rejects.toThrow("Lock release failed");
+    });
+
+    it("handles other registration error codes (insufficient funds)", async () => {
+      mockSupabase.getDomainByName.mockResolvedValue(null);
+      mockNamesilo.checkAvailability.mockResolvedValue({
+        available: [{ domain: "nofunds.online", price: 2.99, premium: 0, renew: 8.99 }],
+        unavailable: [],
+      });
+      mockBudget.canAffordDomain.mockResolvedValue(true);
+      // NameSilo returns error code 450 (insufficient funds)
+      mockNamesilo.registerDomain.mockResolvedValue({
+        code: "450",
+        detail: "Insufficient account balance",
+      });
+
+      const request = createRequest(
+        { domain: "nofunds.online" },
+        { Authorization: "Bearer test-secret" }
+      );
+
+      const response = await POST(request);
+      const json = await response.json();
+
+      expect(response.status).toBe(200);
+      expect(json.success).toBe(false);
+      expect(json.error).toBe("Registration failed: Insufficient account balance");
+      // Should NOT record cost or insert domain
+      expect(mockBudget.recordDomainCost).not.toHaveBeenCalled();
+      expect(mockSupabase.insertDomain).not.toHaveBeenCalled();
+    });
+
+    it("handles lock not released when not acquired", async () => {
+      // Edge case: if lock was never acquired, releaseSyncLock should not be called
+      mockSupabase.getDomainByName.mockResolvedValue(null);
+      mockSupabase.acquireSyncLock.mockResolvedValue(false); // Lock not acquired
+
+      const request = createRequest(
+        { domain: "nolock.online" },
+        { Authorization: "Bearer test-secret" }
+      );
+
+      await POST(request);
+
+      // Lock should NOT be released since it was never acquired
+      expect(mockSupabase.releaseSyncLock).not.toHaveBeenCalled();
     });
   });
 });
