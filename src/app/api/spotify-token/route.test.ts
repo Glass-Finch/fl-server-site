@@ -1,49 +1,290 @@
 /**
  * Spotify Token API Route Tests
  *
- * MINIMAL tests - only for scenarios that can't be tested with real API.
- * See spotify.integration.test.ts for comprehensive real-API tests.
- *
- * Per CLAUDE.md: "Real APIs for read-only operations"
- * These tests exist ONLY for network failures (can't trigger with real API)
+ * Tests for token refresh, validation, and error handling.
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { GET } from "./route";
+import { getSpotifyTokens, saveSpotifyTokens } from "@/lib/supabase";
 
-// Mock Supabase - writes modify state, so mock per CLAUDE.md
+// Mock Supabase
 vi.mock("@/lib/supabase", () => ({
-  getSpotifyTokens: vi.fn().mockResolvedValue(null),
-  saveSpotifyTokens: vi.fn().mockResolvedValue(undefined),
+  getSpotifyTokens: vi.fn(),
+  saveSpotifyTokens: vi.fn(),
 }));
 
-// Mock fetch for network failure test
+// Mock fetch
 const mockFetch = vi.fn();
 
 const originalEnv = { ...process.env };
 
 beforeEach(() => {
   vi.stubGlobal("fetch", mockFetch);
+  vi.clearAllMocks();
   process.env.SPOTIFY_CLIENT_ID = "test-client-id";
   process.env.SPOTIFY_CLIENT_SECRET = "test-client-secret";
   process.env.SPOTIFY_REFRESH_TOKEN = "test-refresh-token";
+  vi.mocked(getSpotifyTokens).mockResolvedValue(null);
+  vi.mocked(saveSpotifyTokens).mockResolvedValue();
 });
 
 afterEach(() => {
-  vi.clearAllMocks();
   vi.unstubAllGlobals();
   process.env = { ...originalEnv };
 });
 
-describe("GET /api/spotify-token - Network Failure", () => {
-  it("returns 500 for network errors", async () => {
-    // This is the ONE case we can't test with real API
-    mockFetch.mockRejectedValueOnce(new Error("Network error"));
+describe("GET /api/spotify-token", () => {
+  describe("Credential Validation", () => {
+    it("returns 500 when SPOTIFY_CLIENT_ID is missing", async () => {
+      delete process.env.SPOTIFY_CLIENT_ID;
 
-    const response = await GET();
-    const json = await response.json();
+      const response = await GET();
+      const json = await response.json();
 
-    expect(response.status).toBe(500);
-    expect(json.error).toBe("Internal server error");
+      expect(response.status).toBe(500);
+      expect(json.error).toBe("Spotify credentials not configured");
+    });
+
+    it("returns 500 when SPOTIFY_CLIENT_SECRET is missing", async () => {
+      delete process.env.SPOTIFY_CLIENT_SECRET;
+
+      const response = await GET();
+      const json = await response.json();
+
+      expect(response.status).toBe(500);
+      expect(json.error).toBe("Spotify credentials not configured");
+    });
+
+    it("returns 500 when no refresh token available", async () => {
+      delete process.env.SPOTIFY_REFRESH_TOKEN;
+      vi.mocked(getSpotifyTokens).mockResolvedValue(null);
+
+      const response = await GET();
+      const json = await response.json();
+
+      expect(response.status).toBe(500);
+      expect(json.error).toBe("No refresh token available");
+    });
+  });
+
+  describe("Token Refresh", () => {
+    it("returns access token on successful refresh", async () => {
+      // Mock successful token refresh
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        json: () =>
+          Promise.resolve({
+            access_token: "new-access-token",
+            expires_in: 3600,
+          }),
+      });
+      // Mock successful scope validation (204 = no active player)
+      mockFetch.mockResolvedValueOnce({
+        status: 204,
+        ok: false,
+      });
+
+      const response = await GET();
+      const json = await response.json();
+
+      expect(response.status).toBe(200);
+      expect(json.access_token).toBe("new-access-token");
+      expect(json.expires_in).toBe(3600);
+      expect(response.headers.get("Cache-Control")).toBe(
+        "no-store, no-cache, must-revalidate"
+      );
+    });
+
+    it("uses refresh token from Supabase if available", async () => {
+      vi.mocked(getSpotifyTokens).mockResolvedValue({
+        access_token: "old-access",
+        refresh_token: "supabase-refresh-token",
+        token_expires_at: new Date().toISOString(),
+      });
+
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        json: () =>
+          Promise.resolve({
+            access_token: "new-access-token",
+            expires_in: 3600,
+          }),
+      });
+      mockFetch.mockResolvedValueOnce({ status: 200, ok: true });
+
+      await GET();
+
+      // Verify the correct refresh token was used
+      expect(mockFetch).toHaveBeenCalledWith(
+        "https://accounts.spotify.com/api/token",
+        expect.objectContaining({
+          body: expect.any(URLSearchParams),
+        })
+      );
+
+      const callBody = mockFetch.mock.calls[0][1].body as URLSearchParams;
+      expect(callBody.get("refresh_token")).toBe("supabase-refresh-token");
+    });
+
+    it("falls back to env var when Supabase fails", async () => {
+      vi.mocked(getSpotifyTokens).mockRejectedValue(new Error("DB error"));
+
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        json: () =>
+          Promise.resolve({
+            access_token: "new-access-token",
+            expires_in: 3600,
+          }),
+      });
+      mockFetch.mockResolvedValueOnce({ status: 204, ok: false });
+
+      const response = await GET();
+      expect(response.status).toBe(200);
+    });
+
+    it("returns error status on token refresh failure", async () => {
+      mockFetch.mockResolvedValueOnce({
+        ok: false,
+        status: 401,
+        text: () => Promise.resolve("Invalid refresh token"),
+      });
+
+      const response = await GET();
+      const json = await response.json();
+
+      expect(response.status).toBe(401);
+      expect(json.error).toBe("Failed to get access token");
+    });
+
+    it("saves new tokens to Supabase", async () => {
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        json: () =>
+          Promise.resolve({
+            access_token: "new-access-token",
+            refresh_token: "new-refresh-token",
+            expires_in: 3600,
+          }),
+      });
+      mockFetch.mockResolvedValueOnce({ status: 200, ok: true });
+
+      await GET();
+
+      expect(saveSpotifyTokens).toHaveBeenCalledWith({
+        access_token: "new-access-token",
+        refresh_token: "new-refresh-token",
+        // Validate ISO timestamp format (e.g., "2024-06-15T12:00:00.000Z")
+        token_expires_at: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/),
+      });
+    });
+
+    it("preserves original refresh token if no new one provided", async () => {
+      vi.mocked(getSpotifyTokens).mockResolvedValue({
+        access_token: "old-access",
+        refresh_token: "original-refresh-token",
+        token_expires_at: new Date().toISOString(),
+      });
+
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        json: () =>
+          Promise.resolve({
+            access_token: "new-access-token",
+            expires_in: 3600,
+            // No refresh_token in response
+          }),
+      });
+      mockFetch.mockResolvedValueOnce({ status: 200, ok: true });
+
+      await GET();
+
+      expect(saveSpotifyTokens).toHaveBeenCalledWith(
+        expect.objectContaining({
+          refresh_token: "original-refresh-token",
+        })
+      );
+    });
+
+    it("continues on Supabase save failure", async () => {
+      vi.mocked(saveSpotifyTokens).mockRejectedValue(new Error("Save failed"));
+
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        json: () =>
+          Promise.resolve({
+            access_token: "new-access-token",
+            expires_in: 3600,
+          }),
+      });
+      mockFetch.mockResolvedValueOnce({ status: 200, ok: true });
+
+      const response = await GET();
+      expect(response.status).toBe(200);
+    });
+
+    it("returns 500 for network errors", async () => {
+      mockFetch.mockRejectedValueOnce(new Error("Network error"));
+
+      const response = await GET();
+      const json = await response.json();
+
+      expect(response.status).toBe(500);
+      expect(json.error).toBe("Internal server error");
+    });
+  });
+
+  describe("Token Scope Validation", () => {
+    // Helper to setup token refresh mock
+    const mockTokenRefresh = () => {
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        json: () =>
+          Promise.resolve({
+            access_token: "new-access-token",
+            expires_in: 3600,
+          }),
+      });
+    };
+
+    it.each([
+      { status: 200, ok: true, desc: "player active" },
+      { status: 204, ok: false, desc: "no active player" },
+      { status: 403, ok: false, desc: "missing scopes (warn only)" },
+      { status: 401, ok: false, desc: "auth error (warn only)" },
+      { status: 500, ok: false, desc: "server error (warn only)" },
+    ])("succeeds when scope validation returns $status ($desc)", async ({ status, ok }) => {
+      mockTokenRefresh();
+      mockFetch.mockResolvedValueOnce({ status, ok });
+
+      const response = await GET();
+      expect(response.status).toBe(200);
+    });
+
+    it("succeeds when validation fetch fails (network error)", async () => {
+      mockTokenRefresh();
+      mockFetch.mockRejectedValueOnce(new Error("Network error"));
+
+      const response = await GET();
+      expect(response.status).toBe(200);
+    });
+
+    it("logs warning message for 403 response with error text", async () => {
+      const consoleSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+      mockTokenRefresh();
+      mockFetch.mockResolvedValueOnce({
+        status: 403,
+        ok: false,
+        text: () => Promise.resolve("Forbidden - missing scopes"),
+      });
+
+      const response = await GET();
+      expect(response.status).toBe(200);
+      expect(consoleSpy).toHaveBeenCalledWith(
+        expect.stringContaining("Spotify scope validation 403")
+      );
+      consoleSpy.mockRestore();
+    });
   });
 });

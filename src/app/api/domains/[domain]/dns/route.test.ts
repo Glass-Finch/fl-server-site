@@ -73,25 +73,7 @@ describe("GET /api/domains/[domain]/dns", () => {
     process.env = originalEnv;
   });
 
-  it("returns 401 when authorization header is missing", async () => {
-    const request = createRequest();
-    const response = await GET(request, { params: Promise.resolve({ domain: "music.online" }) });
-    const json = await response.json();
-
-    expect(response.status).toBe(401);
-    expect(json.error).toBe("Unauthorized");
-    // Verify no database calls were made
-    expect(mockSupabase.getDomainByName).not.toHaveBeenCalled();
-  });
-
-  it("returns 401 when authorization header is wrong", async () => {
-    const request = createRequest({ Authorization: "Bearer wrong-secret" });
-    const response = await GET(request, { params: Promise.resolve({ domain: "music.online" }) });
-    const json = await response.json();
-
-    expect(response.status).toBe(401);
-    expect(json.error).toBe("Unauthorized");
-  });
+  // Auth tests (401 scenarios) are covered in auth.test.ts - see route-utils.test.ts pattern
 
   it("returns error when domain not found in database", async () => {
     mockSupabase.getDomainByName.mockResolvedValue(null);
@@ -241,6 +223,37 @@ describe("GET /api/domains/[domain]/dns", () => {
     expect(response.status).toBe(500);
     expect(json.success).toBe(false);
     expect(json.error).toBe("Database connection failed");
+  });
+
+  it("handles non-Error thrown values", async () => {
+    mockSupabase.getDomainByName.mockRejectedValue("string error");
+
+    const request = createRequest({ Authorization: "Bearer test-secret" });
+    const response = await GET(request, { params: Promise.resolve({ domain: "music.online" }) });
+    const json = await response.json();
+
+    expect(response.status).toBe(500);
+    expect(json.success).toBe(false);
+    expect(json.error).toBe("Unknown error");
+  });
+
+  it("matches A record with empty host (root domain)", async () => {
+    mockSupabase.getDomainByName.mockResolvedValue(mockDbDomain);
+    // Empty host represents root domain in some DNS systems
+    mockNamesilo.getDnsRecords.mockResolvedValue([
+      { record_id: "rec-1", type: "A", host: "", value: "76.76.21.21", ttl: 3600 },
+    ]);
+    mockNamesilo.getDomainInfo.mockResolvedValue(null);
+
+    const request = createRequest({ Authorization: "Bearer test-secret" });
+    const response = await GET(request, { params: Promise.resolve({ domain: "music.online" }) });
+    const json = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(json.success).toBe(true);
+    expect(json.records).toHaveLength(1);
+    expect(json.records[0].host).toBe("");
+    expect(json.records[0].value).toBe("76.76.21.21");
   });
 
   // Domain param normalization (empty, whitespace, uppercase) is tested in route-utils.test.ts

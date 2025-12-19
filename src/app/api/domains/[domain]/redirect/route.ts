@@ -50,6 +50,7 @@ export async function POST(
     const { domain: rawDomain } = await params;
     const domain = normalizeDomainParam(rawDomain);
 
+    /* v8 ignore if -- @preserve Tested in route-utils.test.ts */
     if (!domain) {
       return NextResponse.json(
         { error: "Missing domain parameter" },

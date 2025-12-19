@@ -34,14 +34,11 @@ describe("ReccoBeats API Integration", () => {
 
     // Blinding Lights is in ReccoBeats database with known values:
     // tempo: ~171 BPM, energy: ~0.73
+    // These ranges verify real data (defaults are tempo=120, energy=0.5)
     expect(result.tempo).toBeGreaterThan(150);
     expect(result.tempo).toBeLessThan(200);
-    expect(result.energy).toBeGreaterThan(0.5);
+    expect(result.energy).toBeGreaterThan(0.6);
     expect(result.energy).toBeLessThanOrEqual(1);
-
-    // Verify NOT defaults (would indicate API failure)
-    expect(result.tempo).not.toBe(120);
-    expect(result.energy).not.toBe(0.5);
   });
 
   it("returns defaults for nonexistent tracks", async () => {

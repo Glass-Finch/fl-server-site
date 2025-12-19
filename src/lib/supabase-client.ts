@@ -53,6 +53,7 @@ export async function getRecentLogsClient(limit: number = 50): Promise<SyncLog[]
   }
 
   // Return in chronological order (oldest first)
+  /* v8 ignore next -- @preserve Defensive: Supabase returns empty array, not null */
   return (data || []).reverse();
 }
 

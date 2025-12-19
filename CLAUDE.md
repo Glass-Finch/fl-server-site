@@ -50,6 +50,13 @@ Monitors a Spotify playlist and registers a domain for the **most recent track**
 4. **Test** - Run tests after each change, verify manually
 5. **Commit** - Only after user approval
 
+### GitHub Issues ALWAYS Come First
+
+**GitHub issues define acceptance criteria.** Before starting any significant work:
+1. Check existing issues for context and requirements
+2. Create new issues if they don't exist
+3. Issues define what "done" looks like - reference them in PRs
+
 ### Prompting Best Practices
 
 - **Be specific** - "Add tests for the edge case where user is logged out" > "add tests"
@@ -108,44 +115,88 @@ Before any PR:
 
 ## Testing Standards
 
-### Philosophy
+### Core Principles
 
-- **Real APIs** for read-only operations (catches API format changes)
-- **Mock** operations that cost money or modify production state
+1. **Prefer real code over mocks** - Mocks hide bugs, real code catches them
+2. **Mock only at system boundaries** - External APIs, databases, file system
+3. **Every assertion must be specific** - No `.not.toBe()`, no `.toHaveBeenCalled()` without params
+4. **v8 ignore is a last resort** - Used only for truly unreachable code
 
-### What to Mock
+### When to Use Real vs Mock
 
-| Mock | Real |
-|------|------|
-| `registerDomain()` - costs $1-5 | Spotify playlist fetch |
-| DNS record modifications | NameSilo availability check |
-| Vercel domain add/verify | Supabase reads |
+| Scenario | Approach |
+|----------|----------|
+| Read-only API calls | **Real** - Catches format changes |
+| Costly operations ($) | **Mock** - Don't spend money in tests |
+| State mutations | **Mock** - Don't pollute production |
+| Error handling paths | **Mock only the throwing function** |
+| Timeout-dependent code | **Mock timers** (vi.useFakeTimers) |
 
-### Test Quality Rules (CRITICAL)
+### Read-Only External API Operations (Use Real)
 
-Tests must NEVER "automatically pass". Every test must verify SPECIFIC behavior.
+| Service | Safe to call (read-only) |
+|---------|--------------------------|
+| Spotify | Playlist fetch, currently playing, audio features |
+| NameSilo | Availability check, list domains, get DNS records |
+| Vercel | Get domain status, list domains |
+| Supabase | SELECT queries |
+| ReccoBeats | Track lookup, audio features |
 
-**Bad:**
+### Must Mock (writes, costs money, or mutates state)
+
+| Service | Must mock |
+|---------|-----------|
+| NameSilo | `registerDomain()` (costs $1-5!), DNS record modifications |
+| Vercel | `addDomainToProject()`, `verifyDomain()`, domain removal |
+| Supabase | INSERT, UPDATE, DELETE operations |
+
+### Mocking Strategy
+
+**Minimal mocking:** Mock the specific function that fails, keep everything else real.
 
 ```typescript
-expect(mockDb.insert).toHaveBeenCalled();     // Doesn't verify WHAT
-expect(response.status).not.toBe(401);        // Passes on 500 too!
+// BAD: Mock everything
+vi.mock("@/lib/supabase");
+vi.mock("@/lib/namesilo");
+vi.mock("@/lib/vercel");
+
+// GOOD: Mock only what throws
+vi.mocked(disableDomain).mockRejectedValueOnce(new Error("DB error"));
+// Everything else uses real implementations
 ```
 
-**Good:**
+### Test Quality Rules
+
+Tests must verify **specific** behavior:
 
 ```typescript
+// BAD - passes when broken
+expect(mockDb.insert).toHaveBeenCalled();
+expect(response.status).not.toBe(401);
+
+// GOOD - fails when broken
 expect(mockDb.insert).toHaveBeenCalledWith({ id: "sync", locked_by: "lock-123" });
 expect(response.status).toBe(200);
 expect(json.success).toBe(true);
 ```
+
+### v8 Ignore Rules (STRICT)
+
+Only use `v8 ignore` for code that is **provably unreachable**:
+
+| Allowed | NOT Allowed |
+|---------|-------------|
+| `instanceof Error ? x : String(e)` (JS rarely throws non-Errors) | Catch blocks (can be tested with mocks) |
+| Timeout callbacks with external dependencies | Code that "seems hard to test" |
+| Type guards that TypeScript enforces | Defensive code that could actually execute |
+
+**Format:** `/* v8 ignore next -- @preserve [specific reason] */`
 
 ### Running Tests
 
 ```bash
 npm test           # Watch mode
 npm run test:ci    # Single run with coverage
-npm run build      # Build check
 ```
 
 ### CI Build Verification
@@ -158,30 +209,6 @@ export const dynamic = "force-dynamic";
 ```
 
 Without this declaration, Next.js may statically analyze the route incorrectly, causing runtime errors.
-
-### Current Coverage
-
-**Overall: ~80%** (568 tests passing)
-
-| File | Coverage |
-|------|----------|
-| `src/lib/spotify.ts` | 96% ✅ |
-| `src/lib/supabase.ts` | 97% ✅ |
-| `src/lib/vercel.ts` | 100% ✅ |
-| `src/lib/auth.ts` | 100% ✅ |
-| `src/lib/reccobeats.ts` | 100% ✅ |
-| `src/lib/route-utils.ts` | 100% ✅ |
-| `src/lib/domain-validation.ts` | 100% ✅ |
-| `src/app/api/sync/route.ts` | 100% ✅ |
-| `src/app/api/lyrics/route.ts` | 100% ✅ |
-| Domain management routes | 96-100% ✅ |
-| `src/hooks/useSyncLogs.ts` | tested ✅ |
-| `src/hooks/useAudioAnalyser.ts` | tested ✅ |
-| `src/lib/namesilo.ts` | 67% ⚠️ |
-| `src/app/api/spotify-token/route.ts` | 58% ⚠️ |
-| `src/lib/lrclib.ts` | 2% ⚠️ |
-| `src/lib/spotify-player.ts` | 0% ❌ |
-| `src/app/api/status/route.ts` | 0% ❌ |
 
 ---
 
@@ -441,6 +468,60 @@ The waveform uses HTML5 Canvas with multi-layer sine waves:
 | DNS API | `src/app/api/domains/[domain]/dns/route.ts` |
 | Refresh API | `src/app/api/domains/[domain]/refresh/route.ts` |
 | Remove API | `src/app/api/domains/[domain]/remove/route.ts` |
+
+---
+
+## Active Plan: Test Suite Cleanup (dev-6 Branch)
+
+**Status:** 704 tests, +3,428 lines added, ~1,000 lines to reduce
+
+### Critical Issues Found (Code Review Dec 2025)
+
+#### 1. Dead Code in Test Utilities (259 lines - DELETE)
+
+| File | Lines | Usage |
+|------|-------|-------|
+| `src/test/utils/mock-setup.ts` | 162 | **0%** - Never integrated |
+| `src/test/utils/test-helpers.ts` | 97 | **0%** - Never integrated |
+
+**Lesson:** Created utilities but didn't migrate tests to use them. Scope creep.
+
+#### 2. Weak Assertions Still Present
+
+| File | Lines | Issue |
+|------|-------|-------|
+| `spotify-player.test.ts` | 486, 658 | `.not.toHaveBeenCalled()` - no positive assertion |
+| `spotify-player.test.ts` | 145-150 | `.toHaveProperty()` - doesn't verify callable |
+| `status/route.test.ts` | 205, 223, 263 | `.toBeUndefined()` - ambiguous |
+| `spotify-token/route.test.ts` | 119-127 | Missing fetch parameter verification |
+
+#### 3. Duplicate Test Patterns (500+ lines)
+
+- `spotify.test.ts`: SPOTIFY_PLAYLIST_ID tested 4x (lines 236, 403, 431, 450)
+- Lock tests: 7 tests for same mechanism (supabase.test.ts 144-291)
+- "Returns null/empty" pattern: 15+ instances across files
+
+### Reduction Targets
+
+| Category | Lines | Method |
+|----------|-------|--------|
+| Delete dead utilities | 259 | DELETE mock-setup.ts, test-helpers.ts |
+| Consolidate env var tests | 100 | 30 tests → `it.each()` |
+| Consolidate error handling | 150 | Shared helper |
+| Consolidate lock tests | 80 | 7 tests → 3 |
+| spotify-player.test.ts DRY | 300 | Setup helper |
+| **TOTAL** | **~1,000** | |
+
+### Execution Order
+
+1. ~~Create GitHub issues~~ ✅ (#152, #153, #154, #155)
+2. ~~Create test utilities~~ ✅ (but not adopted - see dead code above)
+3. ~~Fix weak assertions~~ ✅ (#154 closed)
+4. ~~Add integration tests~~ ✅ (#155 closed)
+5. **Delete dead utilities** (P0)
+6. **Fix remaining weak assertions** (P1)
+7. **Consolidate duplicate patterns** (P2)
+8. Update Issue #153 with actual reduction
 
 ---
 

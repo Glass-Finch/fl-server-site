@@ -1098,13 +1098,87 @@ describe("spotify", () => {
         cover: "https://example.com/cover.jpg",
       });
 
-      // Verify custom ID was used in API calls
+      // Verify custom ID was used in API calls (info + images = 2 calls)
       const playlistCalls = mockFetch.mock.calls.filter(
         (call) =>
           typeof call[0] === "string" &&
           call[0].includes("custom-playlist-id")
       );
-      expect(playlistCalls.length).toBeGreaterThan(0);
+      expect(playlistCalls.length).toBe(2);
+    });
+  });
+
+  describe("defensive null response checks", () => {
+    // These tests cover unreachable defensive code that guards against
+    // spotifyFetch returning null when response.json() returns null.
+    // This is purely for TypeScript type safety since the Spotify API
+    // would never return a null JSON body for these endpoints.
+
+    it("getPlaylist throws on unexpected null response", async () => {
+      const { getPlaylist } = await import("./spotify");
+
+      mockTokenRefresh();
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        json: () => Promise.resolve(null),
+      });
+
+      await expect(getPlaylist()).rejects.toThrow("Unexpected null response from Spotify API");
+    });
+
+    it("getAllPlaylistTracksWithSnapshot throws on null first response", async () => {
+      const { getAllPlaylistTracksWithSnapshot } = await import("./spotify");
+
+      mockTokenRefresh();
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        json: () => Promise.resolve(null),
+      });
+
+      await expect(getAllPlaylistTracksWithSnapshot()).rejects.toThrow(
+        "Unexpected null response from Spotify API"
+      );
+    });
+
+    it("getAllPlaylistTracksWithSnapshot throws on null pagination response", async () => {
+      const { getAllPlaylistTracksWithSnapshot } = await import("./spotify");
+
+      mockTokenRefresh();
+      // First page succeeds
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        json: () =>
+          Promise.resolve({
+            snapshot_id: "snap",
+            tracks: {
+              items: [{ added_at: "2025-12-10T00:00:00Z", track: { id: "t1" } }],
+              next: "https://api.spotify.com/v1/playlists/test/tracks?offset=50",
+            },
+          }),
+      });
+      // Second page returns null
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        json: () => Promise.resolve(null),
+      });
+
+      await expect(getAllPlaylistTracksWithSnapshot()).rejects.toThrow(
+        "Unexpected null response during pagination"
+      );
+    });
+
+    it("getPlaylistSnapshotId throws on unexpected null response", async () => {
+      const { getPlaylistSnapshotId } = await import("./spotify");
+
+      mockTokenRefresh();
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        json: () => Promise.resolve(null),
+      });
+
+      await expect(getPlaylistSnapshotId()).rejects.toThrow(
+        "Unexpected null response from Spotify API"
+      );
     });
   });
 });

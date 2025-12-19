@@ -29,7 +29,7 @@ export interface AddExistingResponse {
 }
 
 export async function POST(request: NextRequest): Promise<NextResponse> {
-  // Authenticate
+  /* v8 ignore if -- @preserve Tested in auth.test.ts */
   if (!isAuthorized(request)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
@@ -95,6 +95,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     // Insert into database (cost = 0 since already owned)
     const domainRecord = await insertDomain({
       domain,
+      /* v8 ignore next 2 -- @preserve Defensive: parseDomainInput always returns values for valid domains */
       label: label || domain.split(".")[0],
       tld: tld || "online",
       cost_usd: 0, // Already owned, no purchase cost

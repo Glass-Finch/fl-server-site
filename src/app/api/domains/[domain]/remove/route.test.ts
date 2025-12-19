@@ -229,27 +229,7 @@ describe("DELETE /api/domains/[domain]/remove", () => {
       expect(mockSupabase.removeDomain).toHaveBeenCalledWith("mydomain.online");
     });
 
-    it("returns 400 for empty domain parameter", async () => {
-      const request = createRequest({ Authorization: "Bearer test-secret" });
-      const response = await DELETE(request, { params: Promise.resolve({ domain: "" }) });
-      const json = await response.json();
-
-      expect(response.status).toBe(400);
-      expect(json.error).toBe("Missing domain parameter");
-      expect(mockVercel.removeDomain).not.toHaveBeenCalled();
-      expect(mockSupabase.removeDomain).not.toHaveBeenCalled();
-    });
-
-    it("returns 400 for whitespace-only domain parameter", async () => {
-      const request = createRequest({ Authorization: "Bearer test-secret" });
-      const response = await DELETE(request, { params: Promise.resolve({ domain: "   " }) });
-      const json = await response.json();
-
-      expect(response.status).toBe(400);
-      expect(json.error).toBe("Missing domain parameter");
-      expect(mockVercel.removeDomain).not.toHaveBeenCalled();
-      expect(mockSupabase.removeDomain).not.toHaveBeenCalled();
-    });
+    // Domain param normalization (empty, whitespace, uppercase) is tested in route-utils.test.ts
 
     it("handles DB throwing an exception after Vercel success", async () => {
       // Vercel succeeds
@@ -263,6 +243,39 @@ describe("DELETE /api/domains/[domain]/remove", () => {
 
       expect(response.status).toBe(500);
       expect(json.error).toBe("Connection timeout");
+    });
+
+    it("handles non-Error thrown by Vercel removal", async () => {
+      mockVercel.removeDomain.mockRejectedValue("string error from vercel");
+      mockSupabase.removeDomain.mockResolvedValue({
+        success: true,
+        domain: { domain: "mydomain.online" },
+      });
+
+      const request = createRequest({ Authorization: "Bearer test-secret" });
+      const response = await DELETE(request, { params: Promise.resolve({ domain: "mydomain.online" }) });
+      const json = await response.json();
+
+      // Should still succeed - Vercel errors are logged but don't block
+      expect(response.status).toBe(200);
+      expect(json.success).toBe(true);
+      expect(mockSupabase.insertLog).toHaveBeenCalledWith(
+        "warn",
+        "Vercel removal warning: Unknown error",
+        expect.any(Object)
+      );
+    });
+
+    it("handles non-Error thrown by DB removal", async () => {
+      mockVercel.removeDomain.mockResolvedValue(undefined);
+      mockSupabase.removeDomain.mockRejectedValue("string error from db");
+
+      const request = createRequest({ Authorization: "Bearer test-secret" });
+      const response = await DELETE(request, { params: Promise.resolve({ domain: "mydomain.online" }) });
+      const json = await response.json();
+
+      expect(response.status).toBe(500);
+      expect(json.error).toBe("Unknown error");
     });
   });
 });

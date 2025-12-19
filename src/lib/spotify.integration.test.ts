@@ -186,5 +186,28 @@ describe("Spotify API Integration", () => {
         expect(result.track.name.length).toBeGreaterThan(0);
       }
     });
+
+    it("fetches playlist info (name and cover)", async () => {
+      if (!process.env.SPOTIFY_PLAYLIST_ID) {
+        expect.fail("Skipping: SPOTIFY_PLAYLIST_ID not configured");
+      }
+
+      const { getPlaylistInfo } = await import("./spotify");
+      const info = await getPlaylistInfo();
+
+      // Should return info (not null)
+      expect(info).not.toBeNull();
+
+      // Verify structure
+      expect(info).toHaveProperty("name");
+      expect(info).toHaveProperty("cover");
+      expect(typeof info!.name).toBe("string");
+      expect(info!.name.length).toBeGreaterThan(0);
+
+      // Cover URL should be a valid URL or null
+      if (info!.cover) {
+        expect(info!.cover).toMatch(/^https?:\/\//);
+      }
+    });
   });
 });
