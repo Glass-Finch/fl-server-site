@@ -209,19 +209,14 @@ export default function CommandLogPanel({
   };
 
   return (
-    <div
-      className="bg-[var(--bg-panel)] border border-[var(--copper-border)] rounded-sm overflow-hidden flex"
-      style={{
-        boxShadow: "inset 0 1px 3px rgba(0, 0, 0, 0.3)",
-      }}
-    >
+    <div className="bg-[var(--bg-panel)] overflow-hidden flex">
       {/* Main content area */}
       <div className="flex-1 flex flex-col min-w-0">
         {/* Header */}
-        <div className="flex items-center justify-between px-3 py-1.5 border-b border-[var(--copper-border)] bg-[var(--bg-elevated)]">
+        <div className="flex-shrink-0 flex items-center justify-between px-4 py-2 border-b border-[var(--copper-border)] bg-[var(--bg-elevated)]">
           <div className="flex items-center gap-2">
             <span className="text-xs font-mono uppercase tracking-wider text-[var(--text-muted)]">
-              LOG:
+              LOG
             </span>
             <span
               className="w-1.5 h-1.5 rounded-full"
@@ -303,7 +298,7 @@ export default function CommandLogPanel({
       </div>
 
       {/* Action buttons sidebar */}
-      <div className="w-16 border-l border-[var(--copper-border)] bg-[var(--bg-elevated)] flex flex-col items-center py-2 gap-1">
+      <div className="w-12 border-l border-[var(--copper-border)] bg-[var(--bg-elevated)] flex flex-col items-center py-2 gap-1">
         <ActionButton
           icon="search"
           label="CHECK"

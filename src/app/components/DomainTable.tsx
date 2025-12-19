@@ -46,7 +46,7 @@ function getVercelStatus(domain: Domain): "live" | "propagating" | "pending" | "
 export default function DomainTable({ domains, authToken, onViewLive, onActionComplete }: DomainTableProps) {
   if (domains.length === 0) {
     return (
-      <div className="flex-1 flex items-center justify-center bg-[var(--bg-elevated)] border border-[var(--copper-border)] rounded-sm">
+      <div className="flex-1 flex items-center justify-center bg-[var(--bg-panel)]">
         <div className="text-center py-12 px-6">
           <p className="text-[var(--text-muted)] text-sm italic mb-2">
             The void awaits its first domain
@@ -60,7 +60,7 @@ export default function DomainTable({ domains, authToken, onViewLive, onActionCo
   }
 
   return (
-    <div className="flex-1 overflow-hidden bg-[var(--bg-elevated)] border border-[var(--copper-border)] rounded-sm">
+    <div className="flex-1 overflow-hidden bg-[var(--bg-panel)]">
       <div className="overflow-x-auto overflow-y-auto h-full">
         <table className="w-full text-xs">
           <thead className="sticky top-0 z-10">
@@ -77,7 +77,7 @@ export default function DomainTable({ domains, authToken, onViewLive, onActionCo
               <th className="px-3 py-2 text-left text-xs font-medium uppercase tracking-wider text-[var(--text-muted)]">
                 Vercel Deployment
               </th>
-              <th className="px-3 py-2 text-right text-xs font-medium uppercase tracking-wider text-[var(--text-muted)]">
+              <th className="px-3 py-2 text-left text-xs font-medium uppercase tracking-wider text-[var(--text-muted)]">
                 Actions
               </th>
             </tr>
@@ -96,26 +96,27 @@ export default function DomainTable({ domains, authToken, onViewLive, onActionCo
                   }`}
                 >
                   {/* Track Title */}
-                  <td className="px-3 py-2.5">
-                    <span className="text-[var(--text-primary)] truncate block max-w-[180px]">
-                      Track: &quot;{domain.trackName}&quot;
+                  <td className="px-3 py-2">
+                    <span className="text-[var(--text-primary)] truncate block max-w-[160px]" title={domain.trackName}>
+                      {domain.trackName}
                     </span>
                   </td>
 
                   {/* Generated Domain */}
-                  <td className="px-3 py-2.5">
+                  <td className="px-3 py-2">
                     <a
                       href={`https://${domain.domain}`}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="font-mono text-[var(--copper-light)] hover:text-[var(--copper)] hover:underline transition-colors"
+                      className="font-mono text-[var(--copper-light)] hover:text-[var(--copper)] hover:underline transition-colors truncate block max-w-[140px]"
+                      title={domain.domain}
                     >
                       {domain.domain}
                     </a>
                   </td>
 
                   {/* Registrar Status */}
-                  <td className="px-3 py-2.5">
+                  <td className="px-3 py-2">
                     <StatusBadge
                       status={registrarStatus}
                       pulse={registrarStatus === "propagating"}
@@ -123,25 +124,16 @@ export default function DomainTable({ domains, authToken, onViewLive, onActionCo
                   </td>
 
                   {/* Vercel Deployment */}
-                  <td className="px-3 py-2.5">
+                  <td className="px-3 py-2">
                     <StatusBadge
                       status={vercelStatus}
-                      label={
-                        vercelStatus === "live"
-                          ? "Live (Project vibe-tunes)"
-                          : vercelStatus === "propagating"
-                          ? "Propagating"
-                          : vercelStatus === "error"
-                          ? "Error"
-                          : "Pending"
-                      }
                       pulse={vercelStatus === "propagating"}
                     />
                   </td>
 
                   {/* Actions */}
-                  <td className="px-3 py-2.5 text-right">
-                    <div className="flex items-center justify-end gap-2">
+                  <td className="px-3 py-2">
+                    <div className="flex items-center gap-2">
                       {isLive && (
                         <a
                           href={`https://${domain.domain}`}
