@@ -81,6 +81,18 @@ export default function Dashboard({ initialTracks, initialDomains, authToken, pl
     }
   }, [playerState.currentTrack]);
 
+  // Pass playlist track IDs to the player hook for skip navigation (#170)
+  // Note: playerControls.setPlaylist is stable (uses ref internally), safe to omit from deps
+  useEffect(() => {
+    if (playerState.isReady && initialTracks.length > 0) {
+      const trackIds = initialTracks
+        .map((t) => t.trackId)
+        .filter((id): id is string => Boolean(id));
+      playerControls.setPlaylist(trackIds);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [playerState.isReady, initialTracks]);
+
   // Simulated audio visualization based on track's audio features
   // Synced to actual playback when playing
   const frequencyData = useSimulatedAudio(
@@ -184,14 +196,14 @@ export default function Dashboard({ initialTracks, initialDomains, authToken, pl
       {/* Main content */}
       <div className="flex flex-col md:flex-row h-[calc(100vh-41px)]">
         {/* Left Panel: SOURCE // AUDIO INPUT */}
-        <div className="w-full md:w-[380px] md:flex-shrink-0 flex flex-col bg-[var(--bg-panel)] md:border-r md:border-[var(--copper-border)]">
+        <div className="w-full md:w-[380px] md:min-w-[280px] flex flex-col bg-[var(--bg-panel)] md:border-r md:border-[var(--copper-border)]">
           {/* Section header */}
-          <div className="px-4 py-3 border-b border-[var(--copper-border)]">
-            <h2 className="text-xs font-medium tracking-wider text-[var(--text-muted)]">
+          <div className="flex-shrink-0 flex items-center gap-2 px-4 py-2 border-b border-[var(--copper-border)] bg-[var(--bg-elevated)]">
+            <span className="text-xs font-mono uppercase tracking-wider text-[var(--text-muted)]">
               SOURCE{" "}
               <span className="text-[var(--copper)]">{"//"}</span>{" "}
               AUDIO INPUT
-            </h2>
+            </span>
           </div>
 
           {/* Custom Spotify Player */}
@@ -221,8 +233,15 @@ export default function Dashboard({ initialTracks, initialDomains, authToken, pl
                 isPlaying={playerState.isPlaying}
               />
             ) : (
-              <div className="flex-1 flex items-center justify-center text-[var(--text-muted)] text-sm italic">
-                Waiting for player...
+              <div className="h-full flex flex-col">
+                <div className="flex-shrink-0 flex items-center gap-2 px-4 py-2 border-b border-[var(--copper-border)] bg-[var(--bg-elevated)]">
+                  <span className="text-xs font-mono uppercase tracking-wider text-[var(--text-muted)]">
+                    LYRICS
+                  </span>
+                </div>
+                <div className="flex-1 flex items-center justify-center text-[var(--text-muted)] text-sm italic">
+                  Waiting for player...
+                </div>
               </div>
             )}
           </div>
@@ -254,8 +273,8 @@ export default function Dashboard({ initialTracks, initialDomains, authToken, pl
         </div>
 
         {/* Center Waveform Bridge */}
-        <div className="hidden md:block md:w-[140px] md:flex-shrink-0 bg-[var(--bg-primary)] relative overflow-visible">
-          <div className="absolute left-0 right-0 top-1/2 -translate-y-1/2 h-40 overflow-visible">
+        <div className="h-10 md:h-auto md:w-[140px] md:min-w-[100px] bg-[var(--bg-primary)] relative overflow-hidden md:overflow-visible">
+          <div className="absolute left-0 right-0 top-1/2 -translate-y-1/2 h-16 md:h-40 overflow-visible">
             <WaveformVisualizer
               frequencyData={frequencyData}
               isTransitioning={isTransitioning}
@@ -267,29 +286,33 @@ export default function Dashboard({ initialTracks, initialDomains, authToken, pl
         {/* Right Panel: MACHINERY // DOMAIN REGISTRY */}
         <div className="flex-1 flex flex-col min-w-0 bg-[var(--bg-panel)] md:border-l md:border-[var(--copper-border)]">
           {/* Section header */}
-          <div className="px-5 py-3 border-b border-[var(--copper-border)] flex items-center justify-between">
-            <h2 className="text-xs font-medium tracking-wider text-[var(--text-muted)]">
+          <div className="flex-shrink-0 flex items-center justify-between px-4 py-2 border-b border-[var(--copper-border)] bg-[var(--bg-elevated)]">
+            <span className="text-xs font-mono uppercase tracking-wider text-[var(--text-muted)]">
               MACHINERY{" "}
               <span className="text-[var(--copper)]">{"//"}</span>{" "}
-              DOMAIN REGISTRY & DEPLOYMENT
-            </h2>
+              DOMAIN REGISTRY
+            </span>
             <button
               onClick={checkStatus}
               disabled={checking}
-              className="px-3 py-1 text-xs uppercase tracking-wider bg-[var(--bg-elevated)] border border-[var(--copper-border)] rounded text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:border-[var(--copper)] disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200"
+              className="px-2 py-0.5 text-xs uppercase tracking-wider bg-[var(--bg-panel)] border border-[var(--copper-border)] rounded text-[var(--copper)] hover:text-[var(--copper-light)] hover:border-[var(--copper)] disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200"
             >
-              {checking ? "Checking..." : "Refresh"}
+              {checking ? "..." : "Refresh"}
             </button>
           </div>
 
           {/* Domain table */}
-          <div className="flex-1 p-5 overflow-hidden flex flex-col gap-4">
+          <div className="flex-1 overflow-hidden flex flex-col">
             <DomainTable
               domains={domains}
               authToken={authToken}
               onActionComplete={checkStatus}
             />
-            <CommandLogPanel authToken={authToken} maxHeight="140px" />
+          </div>
+
+          {/* Command Log */}
+          <div className="flex-shrink-0 border-t border-[var(--copper-border)]">
+            <CommandLogPanel authToken={authToken} maxHeight="160px" />
           </div>
         </div>
       </div>

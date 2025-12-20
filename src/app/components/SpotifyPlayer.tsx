@@ -45,7 +45,7 @@ export default function SpotifyPlayer({
   playlistCover,
   playlistName,
 }: SpotifyPlayerProps) {
-  const { currentTrack, isPlaying, isConnecting, isReady, position, duration, volume, error, deviceId } = state;
+  const { currentTrack, isPlaying, isConnecting, isReady, position, duration, volume, shuffle, repeatMode, error, deviceId } = state;
   const [showVolumePopup, setShowVolumePopup] = useState(false);
   const volumeRef = useRef<HTMLDivElement>(null);
 
@@ -148,10 +148,10 @@ export default function SpotifyPlayer({
           <img
             src={playlistCover}
             alt="Playlist cover"
-            className="w-16 h-16 rounded border border-[var(--copper-border)] object-cover flex-shrink-0"
+            className="w-16 h-16 rounded shadow-[0_0_15px_rgba(184,115,51,0.5)] object-cover flex-shrink-0"
           />
         ) : (
-          <div className="w-16 h-16 rounded border border-[var(--copper-border)] bg-[var(--bg-elevated)] flex items-center justify-center flex-shrink-0">
+          <div className="w-16 h-16 rounded shadow-[0_0_15px_rgba(184,115,51,0.5)] bg-[var(--bg-elevated)] flex items-center justify-center flex-shrink-0">
             <span className="text-2xl text-[var(--copper-dark)]">♪</span>
           </div>
         )}
@@ -210,6 +210,43 @@ export default function SpotifyPlayer({
             <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
               <path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z" />
             </svg>
+          </button>
+
+          {/* Shuffle button */}
+          <button
+            onClick={controls.toggleShuffle}
+            className={`p-2 transition-colors ${
+              shuffle
+                ? "text-[var(--copper)]"
+                : "text-[var(--text-muted)] hover:text-[var(--copper)]"
+            }`}
+            title={shuffle ? "Shuffle on" : "Shuffle off"}
+            aria-label={shuffle ? "Disable shuffle" : "Enable shuffle"}
+          >
+            <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
+              <path d="M10.59 9.17L5.41 4 4 5.41l5.17 5.17 1.42-1.41zM14.5 4l2.04 2.04L4 18.59 5.41 20 17.96 7.46 20 9.5V4h-5.5zm.33 9.41l-1.41 1.41 3.13 3.13L14.5 20H20v-5.5l-2.04 2.04-3.13-3.13z" />
+            </svg>
+          </button>
+
+          {/* Repeat button */}
+          <button
+            onClick={controls.cycleRepeat}
+            className={`p-2 transition-colors relative ${
+              repeatMode !== "off"
+                ? "text-[var(--copper)]"
+                : "text-[var(--text-muted)] hover:text-[var(--copper)]"
+            }`}
+            title={`Repeat: ${repeatMode}`}
+            aria-label={`Repeat mode: ${repeatMode}`}
+          >
+            <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
+              <path d="M7 7h10v3l4-4-4-4v3H5v6h2V7zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2v4z" />
+            </svg>
+            {repeatMode === "track" && (
+              <span className="absolute -top-0.5 -right-0.5 text-[8px] font-bold text-[var(--copper)]">
+                1
+              </span>
+            )}
           </button>
 
           {/* Volume control - vertical popup */}
@@ -297,12 +334,17 @@ export default function SpotifyPlayer({
       {/* Mini Playlist */}
       {playlist.length > 0 && (
         <div className="border-t border-[var(--copper-border)]">
-          <div className="px-3 py-1.5 bg-[var(--bg-elevated)] border-b border-[var(--copper-border)]">
-            <span className="text-xs font-mono uppercase tracking-wider text-[var(--text-muted)]">
-              {playlistName || "QUEUE"}
+          <div className="flex-shrink-0 flex items-center gap-2 px-4 py-2 border-b border-[var(--copper-border)] bg-[var(--bg-elevated)]">
+            <span className="text-xs font-mono uppercase tracking-wider text-[var(--text-muted)] flex-shrink-0">
+              PLAYLIST
             </span>
+            {playlistName && (
+              <span className="text-xs text-[var(--copper)] truncate">
+                {playlistName}
+              </span>
+            )}
           </div>
-          <div className="max-h-[108px] overflow-y-auto">
+          <div className="max-h-[144px] overflow-y-auto">
             {playlist.map((track, index) => {
               const isCurrentTrack = currentTrack?.id === track.trackId;
               return (
@@ -319,7 +361,7 @@ export default function SpotifyPlayer({
                   }}
                   disabled={!track.trackId}
                   className={`
-                    w-full px-3 py-2 flex items-center gap-3 text-left transition-colors
+                    w-full px-3 py-1.5 flex items-center gap-3 text-left transition-colors
                     ${isCurrentTrack
                       ? "bg-[var(--bg-elevated)]"
                       : "hover:bg-[var(--bg-elevated)] hover:bg-opacity-50"
