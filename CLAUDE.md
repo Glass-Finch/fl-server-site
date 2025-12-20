@@ -567,6 +567,12 @@ supabase migration new my_migration_name
 # Edit: supabase/migrations/YYYYMMDDHHMMSS_my_migration_name.sql
 ```
 
+**Migration Workflow:**
+1. Create timestamped migration file in `supabase/migrations/`
+2. Also add the table definition to `supabase/schema.sql` for documentation
+3. Run `supabase db push` to apply to remote
+4. Schema.sql serves as the consolidated reference for all tables
+
 **Docs:** [Supabase CLI Migrations](https://supabase.com/docs/reference/cli/supabase-db-push)
 
 ### Common Tasks

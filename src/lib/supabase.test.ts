@@ -1653,4 +1653,297 @@ describe("supabase", () => {
       consoleSpy.mockRestore();
     });
   });
+
+  // Helper to create mock playlist tracks
+  function createMockTrack(id: string, name: string, artist: string) {
+    return {
+      added_at: "2025-12-10T00:00:00Z",
+      track: {
+        id,
+        name,
+        artists: [{ name: artist }],
+        album: { name: "Test Album" },
+        external_urls: { spotify: `https://open.spotify.com/track/${id}` },
+      },
+    };
+  }
+
+  describe("detectPlaylistChanges", () => {
+    it("detects added tracks", async () => {
+      const { detectPlaylistChanges } = await import("./supabase");
+
+      const oldTracks = [createMockTrack("track1", "Song 1", "Artist 1")];
+      const newTracks = [
+        createMockTrack("track1", "Song 1", "Artist 1"),
+        createMockTrack("track2", "Song 2", "Artist 2"),
+      ];
+
+      const changes = detectPlaylistChanges(oldTracks, newTracks);
+
+      expect(changes).toHaveLength(1);
+      expect(changes[0]).toEqual({
+        trackId: "track2",
+        trackName: "Song 2",
+        artist: "Artist 2",
+        action: "added",
+        position: 1,
+      });
+    });
+
+    it("detects removed tracks", async () => {
+      const { detectPlaylistChanges } = await import("./supabase");
+
+      const oldTracks = [
+        createMockTrack("track1", "Song 1", "Artist 1"),
+        createMockTrack("track2", "Song 2", "Artist 2"),
+      ];
+      const newTracks = [createMockTrack("track1", "Song 1", "Artist 1")];
+
+      const changes = detectPlaylistChanges(oldTracks, newTracks);
+
+      expect(changes).toHaveLength(1);
+      expect(changes[0]).toEqual({
+        trackId: "track2",
+        trackName: "Song 2",
+        artist: "Artist 2",
+        action: "removed",
+        position: 1,
+      });
+    });
+
+    it("detects both additions and removals", async () => {
+      const { detectPlaylistChanges } = await import("./supabase");
+
+      const oldTracks = [
+        createMockTrack("track1", "Song 1", "Artist 1"),
+        createMockTrack("track2", "Song 2", "Artist 2"),
+      ];
+      const newTracks = [
+        createMockTrack("track1", "Song 1", "Artist 1"),
+        createMockTrack("track3", "Song 3", "Artist 3"),
+      ];
+
+      const changes = detectPlaylistChanges(oldTracks, newTracks);
+
+      expect(changes).toHaveLength(2);
+      expect(changes).toContainEqual({
+        trackId: "track3",
+        trackName: "Song 3",
+        artist: "Artist 3",
+        action: "added",
+        position: 1,
+      });
+      expect(changes).toContainEqual({
+        trackId: "track2",
+        trackName: "Song 2",
+        artist: "Artist 2",
+        action: "removed",
+        position: 1,
+      });
+    });
+
+    it("returns empty array when no changes", async () => {
+      const { detectPlaylistChanges } = await import("./supabase");
+
+      const tracks = [
+        createMockTrack("track1", "Song 1", "Artist 1"),
+        createMockTrack("track2", "Song 2", "Artist 2"),
+      ];
+
+      const changes = detectPlaylistChanges(tracks, tracks);
+
+      expect(changes).toHaveLength(0);
+    });
+
+    it("skips tracks with null track field", async () => {
+      const { detectPlaylistChanges } = await import("./supabase");
+
+      const oldTracks = [{ added_at: "2025-12-10T00:00:00Z", track: null }];
+      const newTracks = [
+        { added_at: "2025-12-10T00:00:00Z", track: null },
+        createMockTrack("track1", "Song 1", "Artist 1"),
+      ];
+
+      const changes = detectPlaylistChanges(oldTracks, newTracks);
+
+      expect(changes).toHaveLength(1);
+      expect(changes[0].trackId).toBe("track1");
+      expect(changes[0].action).toBe("added");
+    });
+
+    it("handles empty old playlist (first sync)", async () => {
+      const { detectPlaylistChanges } = await import("./supabase");
+
+      const oldTracks: ReturnType<typeof createMockTrack>[] = [];
+      const newTracks = [
+        createMockTrack("track1", "Song 1", "Artist 1"),
+        createMockTrack("track2", "Song 2", "Artist 2"),
+      ];
+
+      const changes = detectPlaylistChanges(oldTracks, newTracks);
+
+      expect(changes).toHaveLength(2);
+      expect(changes.every((c) => c.action === "added")).toBe(true);
+    });
+
+    it("handles empty new playlist (all removed)", async () => {
+      const { detectPlaylistChanges } = await import("./supabase");
+
+      const oldTracks = [
+        createMockTrack("track1", "Song 1", "Artist 1"),
+        createMockTrack("track2", "Song 2", "Artist 2"),
+      ];
+      const newTracks: ReturnType<typeof createMockTrack>[] = [];
+
+      const changes = detectPlaylistChanges(oldTracks, newTracks);
+
+      expect(changes).toHaveLength(2);
+      expect(changes.every((c) => c.action === "removed")).toBe(true);
+    });
+
+    it("joins multiple artists with comma", async () => {
+      const { detectPlaylistChanges } = await import("./supabase");
+
+      const oldTracks: ReturnType<typeof createMockTrack>[] = [];
+      const newTracks = [
+        {
+          added_at: "2025-12-10T00:00:00Z",
+          track: {
+            id: "track1",
+            name: "Collab Song",
+            artists: [{ name: "Artist A" }, { name: "Artist B" }, { name: "Artist C" }],
+            album: { name: "Album" },
+            external_urls: { spotify: "url" },
+          },
+        },
+      ];
+
+      const changes = detectPlaylistChanges(oldTracks, newTracks);
+
+      expect(changes[0].artist).toBe("Artist A, Artist B, Artist C");
+    });
+  });
+
+  describe("recordPlaylistHistory", () => {
+    it("inserts changes to playlist_history table", async () => {
+      const { recordPlaylistHistory } = await import("./supabase");
+
+      mockClient.setNextResponse(null, null);
+
+      const changes = [
+        { trackId: "t1", trackName: "Song 1", artist: "Artist 1", action: "added" as const, position: 0 },
+        { trackId: "t2", trackName: "Song 2", artist: "Artist 2", action: "removed" as const, position: 1 },
+      ];
+
+      await recordPlaylistHistory(changes, "snap123");
+
+      expect(mockClient.from).toHaveBeenCalledWith("playlist_history");
+      const calls = mockClient.getMethodCalls();
+      const insertCall = calls.find((c) => c.method === "insert");
+      expect(insertCall).toBeDefined();
+      expect(insertCall?.args[0]).toEqual([
+        { track_id: "t1", track_name: "Song 1", artist: "Artist 1", action: "added", snapshot_id: "snap123", position: 0 },
+        { track_id: "t2", track_name: "Song 2", artist: "Artist 2", action: "removed", snapshot_id: "snap123", position: 1 },
+      ]);
+    });
+
+    it("does nothing when changes array is empty", async () => {
+      const { recordPlaylistHistory } = await import("./supabase");
+
+      await recordPlaylistHistory([], "snap123");
+
+      // from() should not be called
+      expect(mockClient.from).not.toHaveBeenCalled();
+    });
+
+    it("throws on insert error", async () => {
+      const { recordPlaylistHistory } = await import("./supabase");
+
+      mockClient.setNextResponse(null, { message: "Insert failed" });
+
+      const changes = [
+        { trackId: "t1", trackName: "Song 1", artist: "Artist 1", action: "added" as const, position: 0 },
+      ];
+
+      await expect(recordPlaylistHistory(changes, "snap123")).rejects.toThrow(
+        "Failed to record playlist history: Insert failed"
+      );
+    });
+  });
+
+  describe("getPlaylistHistory", () => {
+    it("returns history entries in correct format", async () => {
+      const { getPlaylistHistory } = await import("./supabase");
+
+      mockClient.setNextResponse(
+        [
+          { track_id: "t1", track_name: "Song 1", artist: "Artist 1", action: "added", occurred_at: "2025-12-10T00:00:00Z" },
+          { track_id: "t2", track_name: "Song 2", artist: "Artist 2", action: "removed", occurred_at: "2025-12-09T00:00:00Z" },
+        ],
+        null
+      );
+
+      const result = await getPlaylistHistory();
+
+      expect(result).toEqual([
+        { trackId: "t1", trackName: "Song 1", artist: "Artist 1", action: "added", occurredAt: "2025-12-10T00:00:00Z" },
+        { trackId: "t2", trackName: "Song 2", artist: "Artist 2", action: "removed", occurredAt: "2025-12-09T00:00:00Z" },
+      ]);
+    });
+
+    it("respects limit parameter", async () => {
+      const { getPlaylistHistory } = await import("./supabase");
+
+      mockClient.setNextResponse([], null);
+
+      await getPlaylistHistory(10);
+
+      const calls = mockClient.getMethodCalls();
+      const limitCall = calls.find((c) => c.method === "limit");
+      expect(limitCall?.args[0]).toBe(10);
+    });
+
+    it("uses default limit of 50", async () => {
+      const { getPlaylistHistory } = await import("./supabase");
+
+      mockClient.setNextResponse([], null);
+
+      await getPlaylistHistory();
+
+      const calls = mockClient.getMethodCalls();
+      const limitCall = calls.find((c) => c.method === "limit");
+      expect(limitCall?.args[0]).toBe(50);
+    });
+
+    it("orders by occurred_at descending", async () => {
+      const { getPlaylistHistory } = await import("./supabase");
+
+      mockClient.setNextResponse([], null);
+
+      await getPlaylistHistory();
+
+      const calls = mockClient.getMethodCalls();
+      const orderCall = calls.find((c) => c.method === "order");
+      expect(orderCall?.args[0]).toBe("occurred_at");
+      expect(orderCall?.args[1]).toEqual({ ascending: false });
+    });
+
+    it("throws on query error", async () => {
+      const { getPlaylistHistory } = await import("./supabase");
+
+      mockClient.setNextResponse(null, { message: "Query failed" });
+
+      await expect(getPlaylistHistory()).rejects.toThrow("Failed to get playlist history: Query failed");
+    });
+
+    it("returns empty array when data is null", async () => {
+      const { getPlaylistHistory } = await import("./supabase");
+
+      mockClient.setNextResponse(null, null);
+
+      const result = await getPlaylistHistory();
+
+      expect(result).toEqual([]);
+    });
+  });
 });

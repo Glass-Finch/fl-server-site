@@ -36,6 +36,9 @@ import {
   releaseSyncLock,
   insertLog,
   upsertPlaylistCache,
+  getPlaylistFromCache,
+  detectPlaylistChanges,
+  recordPlaylistHistory,
 } from "@/lib/supabase";
 import { checkBudget, recordDomainCost, isDryRun, getBudgetLimits } from "@/lib/budget";
 import { logError } from "@/lib/logger";
@@ -474,6 +477,17 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     await insertLog("info", "Fetching Spotify playlist...");
     const { tracks, snapshotId } = await getAllPlaylistTracksWithSnapshot();
     console.log(`Fetched ${tracks.length} tracks from playlist`);
+
+    // Track playlist changes over time (Issue #175)
+    const oldTracks = await getPlaylistFromCache();
+    const playlistChanges = detectPlaylistChanges(oldTracks, tracks);
+    if (playlistChanges.length > 0) {
+      await recordPlaylistHistory(playlistChanges, snapshotId || "unknown");
+      const added = playlistChanges.filter((c) => c.action === "added").length;
+      const removed = playlistChanges.filter((c) => c.action === "removed").length;
+      await insertLog("info", `Playlist changes: ${added} added, ${removed} removed`);
+      console.log(`Playlist changes: ${added} added, ${removed} removed`);
+    }
 
     // Cache tracks to Supabase (Issue #78 - prevents rate limiting for user-facing endpoints)
     await upsertPlaylistCache(tracks, snapshotId);

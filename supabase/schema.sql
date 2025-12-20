@@ -64,3 +64,19 @@ CREATE TABLE IF NOT EXISTS sync_locks (
 INSERT INTO sync_locks (id, locked_at, locked_by)
 VALUES ('sync', NULL, NULL)
 ON CONFLICT (id) DO NOTHING;
+
+-- Playlist history (tracks additions/removals over time)
+CREATE TABLE IF NOT EXISTS playlist_history (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  track_id TEXT NOT NULL,
+  track_name TEXT NOT NULL,
+  artist TEXT NOT NULL,
+  action TEXT NOT NULL CHECK (action IN ('added', 'removed')),
+  occurred_at TIMESTAMPTZ DEFAULT NOW(),
+  snapshot_id TEXT,
+  position INTEGER
+);
+
+CREATE INDEX IF NOT EXISTS idx_playlist_history_occurred_at ON playlist_history(occurred_at DESC);
+CREATE INDEX IF NOT EXISTS idx_playlist_history_track_id ON playlist_history(track_id);
+CREATE INDEX IF NOT EXISTS idx_playlist_history_action ON playlist_history(action);
