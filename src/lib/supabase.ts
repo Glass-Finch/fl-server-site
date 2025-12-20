@@ -687,3 +687,116 @@ export async function saveSpotifyTokens(tokens: SpotifyTokens): Promise<void> {
     throw error;
   }
 }
+
+// -----------------------------------------------------------------------------
+// Playlist history operations (Issue #175 - track additions/removals over time)
+// -----------------------------------------------------------------------------
+
+export interface PlaylistChange {
+  trackId: string;
+  trackName: string;
+  artist: string;
+  action: "added" | "removed";
+  position: number;
+}
+
+/**
+ * Compare two playlist snapshots and return changes (additions/removals)
+ * Pure function - no database calls
+ */
+export function detectPlaylistChanges(
+  oldTracks: PlaylistTrack[],
+  newTracks: PlaylistTrack[]
+): PlaylistChange[] {
+  const changes: PlaylistChange[] = [];
+
+  const oldTrackIds = new Set(oldTracks.map((t) => t.track?.id).filter(Boolean));
+  const newTrackIds = new Set(newTracks.map((t) => t.track?.id).filter(Boolean));
+
+  // Find additions (in new but not in old)
+  newTracks.forEach((t, index) => {
+    if (t.track && !oldTrackIds.has(t.track.id)) {
+      changes.push({
+        trackId: t.track.id,
+        trackName: t.track.name,
+        artist: t.track.artists.map((a) => a.name).join(", "),
+        action: "added",
+        position: index,
+      });
+    }
+  });
+
+  // Find removals (in old but not in new)
+  oldTracks.forEach((t, index) => {
+    if (t.track && !newTrackIds.has(t.track.id)) {
+      changes.push({
+        trackId: t.track.id,
+        trackName: t.track.name,
+        artist: t.track.artists.map((a) => a.name).join(", "),
+        action: "removed",
+        position: index,
+      });
+    }
+  });
+
+  return changes;
+}
+
+/**
+ * Record playlist changes to the playlist_history table
+ */
+export async function recordPlaylistHistory(
+  changes: PlaylistChange[],
+  snapshotId: string
+): Promise<void> {
+  if (changes.length === 0) return;
+
+  const client = getSupabaseClient();
+  const rows = changes.map((c) => ({
+    track_id: c.trackId,
+    track_name: c.trackName,
+    artist: c.artist,
+    action: c.action,
+    snapshot_id: snapshotId,
+    position: c.position,
+  }));
+
+  const { error } = await client.from("playlist_history").insert(rows);
+  if (error) {
+    throw new Error(`Failed to record playlist history: ${error.message}`);
+  }
+}
+
+/**
+ * Get recent playlist history entries
+ */
+export async function getPlaylistHistory(
+  limit = 50
+): Promise<
+  Array<{
+    trackId: string;
+    trackName: string;
+    artist: string;
+    action: string;
+    occurredAt: string;
+  }>
+> {
+  const client = getSupabaseClient();
+  const { data, error } = await client
+    .from("playlist_history")
+    .select("track_id, track_name, artist, action, occurred_at")
+    .order("occurred_at", { ascending: false })
+    .limit(limit);
+
+  if (error) {
+    throw new Error(`Failed to get playlist history: ${error.message}`);
+  }
+
+  return (data || []).map((row) => ({
+    trackId: row.track_id,
+    trackName: row.track_name,
+    artist: row.artist,
+    action: row.action,
+    occurredAt: row.occurred_at,
+  }));
+}

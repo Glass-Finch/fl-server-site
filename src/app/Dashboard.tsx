@@ -99,6 +99,35 @@ export default function Dashboard({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [playerState.isReady, initialTracks]);
 
+  // Auto-select most recent playlist track when player is ready
+  // This fires when: no track playing, OR current track is not in the playlist
+  useEffect(() => {
+    if (
+      playerState.isReady &&
+      playerState.deviceId &&
+      !playerState.isConnecting &&
+      initialTracks.length > 0
+    ) {
+      const playlistTrackIds = initialTracks
+        .map((t) => t.trackId)
+        .filter((id): id is string => Boolean(id));
+
+      const currentTrackId = playerState.currentTrack?.id;
+      const isCurrentTrackInPlaylist =
+        currentTrackId && playlistTrackIds.includes(currentTrackId);
+
+      // Auto-play if no track playing OR current track is not in the playlist
+      if (!currentTrackId || !isCurrentTrackInPlaylist) {
+        const firstTrack = initialTracks[0];
+        if (firstTrack?.trackId) {
+          playerControls.playTrack(firstTrack.trackId);
+        }
+      }
+    }
+    // Only run once when player becomes ready (not on every track change)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [playerState.isReady, playerState.deviceId, playerState.isConnecting]);
+
   // Simulated audio visualization based on track's audio features
   // Synced to actual playback when playing
   const frequencyData = useSimulatedAudio(
@@ -182,7 +211,7 @@ export default function Dashboard({
   return (
     <div className="min-h-screen bg-[var(--bg-primary)] text-[var(--text-primary)]">
       {/* Header */}
-      <header className="border-b border-[var(--copper-border)] px-6 py-2 flex items-center justify-between">
+      <header className="sticky top-0 z-50 border-b border-[var(--copper-border)] px-6 py-2 flex items-center justify-between bg-[var(--bg-primary)]">
         <div className="flex items-center gap-3">
           <h1 className="text-sm font-medium tracking-wide">
             <span className="text-[var(--copper-light)]">AUDIO</span>

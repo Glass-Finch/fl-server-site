@@ -47,6 +47,9 @@ vi.mock("@/lib/supabase", () => ({
   releaseSyncLock: vi.fn(),
   insertLog: vi.fn(),
   upsertPlaylistCache: vi.fn(),
+  getPlaylistFromCache: vi.fn(),
+  detectPlaylistChanges: vi.fn(),
+  recordPlaylistHistory: vi.fn(),
 }));
 
 vi.mock("@/lib/budget", () => ({
@@ -102,6 +105,9 @@ describe("sync route", () => {
     releaseSyncLock: Mock;
     insertLog: Mock;
     upsertPlaylistCache: Mock;
+    getPlaylistFromCache: Mock;
+    detectPlaylistChanges: Mock;
+    recordPlaylistHistory: Mock;
   };
   let mockBudget: {
     checkBudget: Mock;
@@ -138,6 +144,9 @@ describe("sync route", () => {
     mockSupabase.getDomainsNeedingVercelSetup.mockResolvedValue([]);
     mockSupabase.getDomainsNeedingVerification.mockResolvedValue([]);
     mockSupabase.getDomainsNeedingNameservers.mockResolvedValue([]);
+    mockSupabase.getPlaylistFromCache.mockResolvedValue([]);
+    mockSupabase.detectPlaylistChanges.mockReturnValue([]);
+    mockSupabase.recordPlaylistHistory.mockResolvedValue(undefined);
   });
 
   afterEach(() => {
@@ -1524,6 +1533,135 @@ describe("sync route", () => {
       expect(json.newTracks).toBe(1);
       expect(json.domainsRegistered).toBe(1);
       expect(mockNamesilo.registerDomain).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe("POST /api/sync - Playlist History (Issue #175)", () => {
+    it("records playlist changes when tracks are added or removed", async () => {
+      vi.stubEnv("SYNC_SECRET", "");
+      vi.resetModules();
+
+      const { POST } = await import("./route");
+
+      // Old cache has track1
+      mockSupabase.getPlaylistFromCache.mockResolvedValue([
+        {
+          added_at: "2025-12-09T00:00:00Z",
+          track: {
+            id: "track-old",
+            name: "Old Song",
+            artists: [{ name: "Old Artist" }],
+            album: { name: "Album" },
+            external_urls: { spotify: "url" },
+          },
+        },
+      ]);
+
+      // New playlist has track2 (track1 was removed)
+      mockSpotify.getAllPlaylistTracksWithSnapshot.mockResolvedValue({
+        tracks: [
+          {
+            added_at: "2025-12-10T00:00:00Z",
+            track: {
+              id: "track-new",
+              name: "New Song",
+              artists: [{ name: "New Artist" }],
+              album: { name: "Album" },
+              external_urls: { spotify: "url" },
+            },
+          },
+        ],
+        snapshotId: "snap-new",
+      });
+
+      // Return actual changes (not empty)
+      mockSupabase.detectPlaylistChanges.mockReturnValue([
+        { trackId: "track-new", trackName: "New Song", artist: "New Artist", action: "added", position: 0 },
+        { trackId: "track-old", trackName: "Old Song", artist: "Old Artist", action: "removed", position: 0 },
+      ]);
+
+      mockSupabase.getAllProcessedTrackIds.mockResolvedValue(new Set(["track-new"]));
+
+      const request = createRequest("POST");
+      const response = await POST(request);
+      const json = await response.json();
+
+      expect(response.status).toBe(200);
+      expect(json.success).toBe(true);
+
+      // Verify recordPlaylistHistory was called with the detected changes
+      expect(mockSupabase.recordPlaylistHistory).toHaveBeenCalledTimes(1);
+      expect(mockSupabase.recordPlaylistHistory).toHaveBeenCalledWith(
+        [
+          { trackId: "track-new", trackName: "New Song", artist: "New Artist", action: "added", position: 0 },
+          { trackId: "track-old", trackName: "Old Song", artist: "Old Artist", action: "removed", position: 0 },
+        ],
+        "snap-new"
+      );
+
+      // Verify the log message was recorded
+      expect(mockSupabase.insertLog).toHaveBeenCalledWith(
+        "info",
+        "Playlist changes: 1 added, 1 removed"
+      );
+    });
+
+    it("does not record history when no playlist changes detected", async () => {
+      vi.stubEnv("SYNC_SECRET", "");
+      vi.resetModules();
+
+      const { POST } = await import("./route");
+
+      mockSpotify.getAllPlaylistTracksWithSnapshot.mockResolvedValue({
+        tracks: [],
+        snapshotId: "snap123",
+      });
+      mockSupabase.getAllProcessedTrackIds.mockResolvedValue(new Set());
+      mockSupabase.getPlaylistFromCache.mockResolvedValue([]);
+      mockSupabase.detectPlaylistChanges.mockReturnValue([]); // No changes
+
+      const request = createRequest("POST");
+      await POST(request);
+
+      // recordPlaylistHistory should NOT be called when there are no changes
+      expect(mockSupabase.recordPlaylistHistory).not.toHaveBeenCalled();
+    });
+
+    it("uses 'unknown' snapshot when snapshotId is null", async () => {
+      vi.stubEnv("SYNC_SECRET", "");
+      vi.resetModules();
+
+      const { POST } = await import("./route");
+
+      mockSupabase.getPlaylistFromCache.mockResolvedValue([]);
+      mockSpotify.getAllPlaylistTracksWithSnapshot.mockResolvedValue({
+        tracks: [
+          {
+            added_at: "2025-12-10T00:00:00Z",
+            track: {
+              id: "track1",
+              name: "Song",
+              artists: [{ name: "Artist" }],
+              album: { name: "Album" },
+              external_urls: { spotify: "url" },
+            },
+          },
+        ],
+        snapshotId: null, // null snapshot
+      });
+      mockSupabase.detectPlaylistChanges.mockReturnValue([
+        { trackId: "track1", trackName: "Song", artist: "Artist", action: "added", position: 0 },
+      ]);
+      mockSupabase.getAllProcessedTrackIds.mockResolvedValue(new Set(["track1"]));
+
+      const request = createRequest("POST");
+      await POST(request);
+
+      // Should use "unknown" as fallback when snapshotId is null
+      expect(mockSupabase.recordPlaylistHistory).toHaveBeenCalledWith(
+        expect.any(Array),
+        "unknown"
+      );
     });
   });
 });
