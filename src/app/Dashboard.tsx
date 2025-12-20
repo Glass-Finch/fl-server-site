@@ -81,6 +81,18 @@ export default function Dashboard({ initialTracks, initialDomains, authToken, pl
     }
   }, [playerState.currentTrack]);
 
+  // Pass playlist track IDs to the player hook for skip navigation (#170)
+  // Note: playerControls.setPlaylist is stable (uses ref internally), safe to omit from deps
+  useEffect(() => {
+    if (playerState.isReady && initialTracks.length > 0) {
+      const trackIds = initialTracks
+        .map((t) => t.trackId)
+        .filter((id): id is string => Boolean(id));
+      playerControls.setPlaylist(trackIds);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [playerState.isReady, initialTracks]);
+
   // Simulated audio visualization based on track's audio features
   // Synced to actual playback when playing
   const frequencyData = useSimulatedAudio(
