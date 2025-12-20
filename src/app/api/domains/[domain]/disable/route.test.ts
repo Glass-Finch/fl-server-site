@@ -50,7 +50,9 @@ describe("POST /api/domains/[domain]/disable", () => {
 
   it("returns 401 when not authorized", async () => {
     const request = createRequest({ disabled: true });
-    const response = await POST(request, { params: Promise.resolve({ domain: "mydomain.online" }) });
+    const response = await POST(request, {
+      params: Promise.resolve({ domain: "mydomain.online" }),
+    });
     const json = await response.json();
 
     expect(response.status).toBe(401);
@@ -70,7 +72,9 @@ describe("POST /api/domains/[domain]/disable", () => {
       }
     );
 
-    const response = await POST(request, { params: Promise.resolve({ domain: "mydomain.online" }) });
+    const response = await POST(request, {
+      params: Promise.resolve({ domain: "mydomain.online" }),
+    });
     const json = await response.json();
 
     expect(response.status).toBe(400);
@@ -83,12 +87,11 @@ describe("POST /api/domains/[domain]/disable", () => {
       domain: { domain: "mydomain.online", disabled: true },
     });
 
-    const request = createRequest(
-      { disabled: true },
-      { Authorization: "Bearer test-secret" }
-    );
+    const request = createRequest({ disabled: true }, { Authorization: "Bearer test-secret" });
 
-    const response = await POST(request, { params: Promise.resolve({ domain: "mydomain.online" }) });
+    const response = await POST(request, {
+      params: Promise.resolve({ domain: "mydomain.online" }),
+    });
     const json = await response.json();
 
     expect(response.status).toBe(200);
@@ -103,12 +106,11 @@ describe("POST /api/domains/[domain]/disable", () => {
       domain: { domain: "mydomain.online", disabled: false },
     });
 
-    const request = createRequest(
-      { disabled: false },
-      { Authorization: "Bearer test-secret" }
-    );
+    const request = createRequest({ disabled: false }, { Authorization: "Bearer test-secret" });
 
-    const response = await POST(request, { params: Promise.resolve({ domain: "mydomain.online" }) });
+    const response = await POST(request, {
+      params: Promise.resolve({ domain: "mydomain.online" }),
+    });
     const json = await response.json();
 
     expect(response.status).toBe(200);
@@ -123,12 +125,11 @@ describe("POST /api/domains/[domain]/disable", () => {
       error: "Domain not found",
     });
 
-    const request = createRequest(
-      { disabled: true },
-      { Authorization: "Bearer test-secret" }
-    );
+    const request = createRequest({ disabled: true }, { Authorization: "Bearer test-secret" });
 
-    const response = await POST(request, { params: Promise.resolve({ domain: "notfound.online" }) });
+    const response = await POST(request, {
+      params: Promise.resolve({ domain: "notfound.online" }),
+    });
     const json = await response.json();
 
     expect(response.status).toBe(200);
@@ -147,12 +148,11 @@ describe("POST /api/domains/[domain]/disable", () => {
       error: "Domain not found",
     });
 
-    const request = createRequest(
-      { disabled: false },
-      { Authorization: "Bearer test-secret" }
-    );
+    const request = createRequest({ disabled: false }, { Authorization: "Bearer test-secret" });
 
-    const response = await POST(request, { params: Promise.resolve({ domain: "notfound.online" }) });
+    const response = await POST(request, {
+      params: Promise.resolve({ domain: "notfound.online" }),
+    });
     const json = await response.json();
 
     expect(response.status).toBe(200);
@@ -168,12 +168,11 @@ describe("POST /api/domains/[domain]/disable", () => {
   it("handles errors gracefully", async () => {
     mockSupabase.disableDomain.mockRejectedValue(new Error("Database error"));
 
-    const request = createRequest(
-      { disabled: true },
-      { Authorization: "Bearer test-secret" }
-    );
+    const request = createRequest({ disabled: true }, { Authorization: "Bearer test-secret" });
 
-    const response = await POST(request, { params: Promise.resolve({ domain: "mydomain.online" }) });
+    const response = await POST(request, {
+      params: Promise.resolve({ domain: "mydomain.online" }),
+    });
     const json = await response.json();
 
     expect(response.status).toBe(500);
@@ -183,12 +182,11 @@ describe("POST /api/domains/[domain]/disable", () => {
   it("handles non-Error thrown values", async () => {
     mockSupabase.disableDomain.mockRejectedValue("string error");
 
-    const request = createRequest(
-      { disabled: true },
-      { Authorization: "Bearer test-secret" }
-    );
+    const request = createRequest({ disabled: true }, { Authorization: "Bearer test-secret" });
 
-    const response = await POST(request, { params: Promise.resolve({ domain: "mydomain.online" }) });
+    const response = await POST(request, {
+      params: Promise.resolve({ domain: "mydomain.online" }),
+    });
     const json = await response.json();
 
     expect(response.status).toBe(500);
@@ -210,7 +208,9 @@ describe("POST /api/domains/[domain]/disable", () => {
         }
       );
 
-      const response = await POST(request, { params: Promise.resolve({ domain: "mydomain.online" }) });
+      const response = await POST(request, {
+        params: Promise.resolve({ domain: "mydomain.online" }),
+      });
       const json = await response.json();
 
       expect(response.status).toBe(400);
@@ -230,7 +230,9 @@ describe("POST /api/domains/[domain]/disable", () => {
         }
       );
 
-      const response = await POST(request, { params: Promise.resolve({ domain: "mydomain.online" }) });
+      const response = await POST(request, {
+        params: Promise.resolve({ domain: "mydomain.online" }),
+      });
       const json = await response.json();
 
       expect(response.status).toBe(400);
@@ -250,7 +252,9 @@ describe("POST /api/domains/[domain]/disable", () => {
         }
       );
 
-      const response = await POST(request, { params: Promise.resolve({ domain: "mydomain.online" }) });
+      const response = await POST(request, {
+        params: Promise.resolve({ domain: "mydomain.online" }),
+      });
       const json = await response.json();
 
       expect(response.status).toBe(400);
@@ -272,7 +276,9 @@ describe("POST /api/domains/[domain]/disable", () => {
         }
       );
 
-      const response = await POST(request, { params: Promise.resolve({ domain: "mydomain.online" }) });
+      const response = await POST(request, {
+        params: Promise.resolve({ domain: "mydomain.online" }),
+      });
       const json = await response.json();
 
       expect(response.status).toBe(400);

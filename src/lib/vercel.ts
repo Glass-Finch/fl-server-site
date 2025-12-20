@@ -72,9 +72,7 @@ function buildUrl(path: string, teamId?: string): string {
  *
  * Returns the domain with verification challenges if not yet verified
  */
-export async function addDomainToProject(
-  domain: string
-): Promise<AddDomainResult> {
+export async function addDomainToProject(domain: string): Promise<AddDomainResult> {
   const { token, projectId, teamId } = getCredentials();
 
   const url = buildUrl(`/v10/projects/${projectId}/domains`, teamId);
@@ -104,10 +102,7 @@ export async function addDomainToProject(
 export async function verifyDomain(domain: string): Promise<VerifyDomainResult> {
   const { token, projectId, teamId } = getCredentials();
 
-  const url = buildUrl(
-    `/v9/projects/${projectId}/domains/${domain}/verify`,
-    teamId
-  );
+  const url = buildUrl(`/v9/projects/${projectId}/domains/${domain}/verify`, teamId);
 
   const response = await fetch(url, {
     method: "POST",
@@ -127,9 +122,7 @@ export async function verifyDomain(domain: string): Promise<VerifyDomainResult> 
 /**
  * Get the status of a domain in the project
  */
-export async function getDomainStatus(
-  domain: string
-): Promise<AddDomainResult | null> {
+export async function getDomainStatus(domain: string): Promise<AddDomainResult | null> {
   const { token, projectId, teamId } = getCredentials();
 
   const url = buildUrl(`/v9/projects/${projectId}/domains/${domain}`, teamId);

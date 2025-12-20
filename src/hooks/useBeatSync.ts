@@ -12,11 +12,11 @@
 import { useMemo } from "react";
 
 export interface BeatSyncState {
-  beatPhase: number;      // 0-1, where 0 is on-beat and 1 is just before next beat
-  beatNumber: number;     // Current beat count from start
-  isOnBeat: boolean;      // True when near a beat (within threshold)
-  measurePhase: number;   // 0-1 within a 4-beat measure
-  beatIntensity: number;  // 0-1, peaks on beat and decays
+  beatPhase: number; // 0-1, where 0 is on-beat and 1 is just before next beat
+  beatNumber: number; // Current beat count from start
+  isOnBeat: boolean; // True when near a beat (within threshold)
+  measurePhase: number; // 0-1 within a 4-beat measure
+  beatIntensity: number; // 0-1, peaks on beat and decays
 }
 
 /**

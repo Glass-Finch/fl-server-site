@@ -61,9 +61,7 @@ export async function getRecentLogsClient(limit: number = 50): Promise<SyncLog[]
  * Subscribe to new logs via Supabase Realtime
  * Returns an unsubscribe function
  */
-export function subscribeToLogs(
-  onNewLog: (log: SyncLog) => void
-): () => void {
+export function subscribeToLogs(onNewLog: (log: SyncLog) => void): () => void {
   const client = getClientSupabase();
   if (!client) {
     console.warn("Supabase client not available - realtime logs disabled");

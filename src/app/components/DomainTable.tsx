@@ -43,7 +43,12 @@ function getVercelStatus(domain: Domain): "live" | "propagating" | "pending" | "
   return "pending";
 }
 
-export default function DomainTable({ domains, authToken, onViewLive, onActionComplete }: DomainTableProps) {
+export default function DomainTable({
+  domains,
+  authToken,
+  onViewLive,
+  onActionComplete,
+}: DomainTableProps) {
   if (domains.length === 0) {
     return (
       <div className="flex-1 flex items-center justify-center bg-[var(--bg-panel)]">
@@ -97,7 +102,10 @@ export default function DomainTable({ domains, authToken, onViewLive, onActionCo
                 >
                   {/* Track Title */}
                   <td className="px-3 py-2">
-                    <span className="text-[var(--text-primary)] truncate block max-w-[160px]" title={domain.trackName}>
+                    <span
+                      className="text-[var(--text-primary)] truncate block max-w-[160px]"
+                      title={domain.trackName}
+                    >
                       {domain.trackName}
                     </span>
                   </td>
@@ -125,10 +133,7 @@ export default function DomainTable({ domains, authToken, onViewLive, onActionCo
 
                   {/* Vercel Deployment */}
                   <td className="px-3 py-2">
-                    <StatusBadge
-                      status={vercelStatus}
-                      pulse={vercelStatus === "propagating"}
-                    />
+                    <StatusBadge status={vercelStatus} pulse={vercelStatus === "propagating"} />
                   </td>
 
                   {/* Actions */}

@@ -31,16 +31,15 @@ describe("GET /api/domains/check", () => {
 
   beforeEach(async () => {
     vi.clearAllMocks();
-    mockNamesilo = await import("@/lib/namesilo") as unknown as typeof mockNamesilo;
-    mockSupabase = await import("@/lib/supabase") as unknown as typeof mockSupabase;
+    mockNamesilo = (await import("@/lib/namesilo")) as unknown as typeof mockNamesilo;
+    mockSupabase = (await import("@/lib/supabase")) as unknown as typeof mockSupabase;
     mockSupabase.insertLog.mockResolvedValue(undefined);
   });
 
   it("returns 400 when domain parameter is missing", async () => {
-    const request = new NextRequest(
-      new URL("http://localhost/api/domains/check"),
-      { method: "GET" }
-    );
+    const request = new NextRequest(new URL("http://localhost/api/domains/check"), {
+      method: "GET",
+    });
 
     const response = await GET(request);
     const json = await response.json();
@@ -75,9 +74,7 @@ describe("GET /api/domains/check", () => {
   it("returns available domain with price", async () => {
     mockSupabase.getDomainByName.mockResolvedValue(null);
     mockNamesilo.checkAvailability.mockResolvedValue({
-      available: [
-        { domain: "newdomain.online", price: 2.99, premium: 0, renew: 8.99 },
-      ],
+      available: [{ domain: "newdomain.online", price: 2.99, premium: 0, renew: 8.99 }],
       unavailable: [],
     });
 
@@ -95,9 +92,7 @@ describe("GET /api/domains/check", () => {
   it("returns premium flag for premium domains", async () => {
     mockSupabase.getDomainByName.mockResolvedValue(null);
     mockNamesilo.checkAvailability.mockResolvedValue({
-      available: [
-        { domain: "premium.online", price: 199.99, premium: 1, renew: 19.99 },
-      ],
+      available: [{ domain: "premium.online", price: 199.99, premium: 1, renew: 19.99 }],
       unavailable: [],
     });
 
@@ -141,9 +136,7 @@ describe("GET /api/domains/check", () => {
   it("adds default TLD when not provided", async () => {
     mockSupabase.getDomainByName.mockResolvedValue(null);
     mockNamesilo.checkAvailability.mockResolvedValue({
-      available: [
-        { domain: "mydomain.online", price: 2.99, premium: 0, renew: 8.99 },
-      ],
+      available: [{ domain: "mydomain.online", price: 2.99, premium: 0, renew: 8.99 }],
       unavailable: [],
     });
 
@@ -191,9 +184,7 @@ describe("GET /api/domains/check", () => {
     it("handles domain with uppercase letters (case insensitive)", async () => {
       mockSupabase.getDomainByName.mockResolvedValue(null);
       mockNamesilo.checkAvailability.mockResolvedValue({
-        available: [
-          { domain: "mydomain.online", price: 2.99, premium: 0, renew: 8.99 },
-        ],
+        available: [{ domain: "mydomain.online", price: 2.99, premium: 0, renew: 8.99 }],
         unavailable: [],
       });
 

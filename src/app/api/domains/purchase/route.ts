@@ -21,6 +21,7 @@ import { canAffordDomain, recordDomainCost, isDryRun } from "@/lib/budget";
 import { validateDomain, parseDomainInput } from "@/lib/domain-validation";
 import { addDomainToProject } from "@/lib/vercel";
 import { isAuthorized } from "@/lib/auth";
+import { logError } from "@/lib/logger";
 
 // Force dynamic rendering - this route reads headers for auth
 export const dynamic = "force-dynamic";
@@ -53,54 +54,49 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     try {
       body = await request.json();
     } catch {
-      return NextResponse.json(
-        { error: "Invalid JSON in request body" },
-        { status: 400 }
-      );
+      return NextResponse.json({ error: "Invalid JSON in request body" }, { status: 400 });
     }
     const { domain: domainInput, overrideBudget = false } = body;
 
     if (!domainInput) {
-      return NextResponse.json(
-        { error: "Missing domain parameter" },
-        { status: 400 }
-      );
+      return NextResponse.json({ error: "Missing domain parameter" }, { status: 400 });
     }
 
     // Validate domain format
     const validation = validateDomain(domainInput);
     if (!validation.valid) {
-      return NextResponse.json(
-        { error: validation.error },
-        { status: 400 }
-      );
+      return NextResponse.json({ error: validation.error }, { status: 400 });
     }
 
     const domain = validation.normalized!;
     const { label, tld } = parseDomainInput(domain);
 
-    await insertLog("info", `Purchase requested: ${domain}${overrideBudget ? " (budget override)" : ""}`, {
-      domain,
-      overrideBudget,
-    });
+    await insertLog(
+      "info",
+      `Purchase requested: ${domain}${overrideBudget ? " (budget override)" : ""}`,
+      {
+        domain,
+        overrideBudget,
+      }
+    );
 
     // Check if already in our system
     const existing = await getDomainByName(domain);
     if (existing) {
-      return NextResponse.json<PurchaseResponse>({
-        success: false,
-        error: "Domain is already managed in this system",
-      });
+      return NextResponse.json<PurchaseResponse>(
+        { success: false, error: "Domain is already managed in this system" },
+        { status: 409 }
+      );
     }
 
     // Acquire sync lock to prevent concurrent purchases
     lockAcquired = await acquireSyncLock(lockId);
     if (!lockAcquired) {
       await insertLog("warn", `Purchase blocked: sync in progress`, { domain });
-      return NextResponse.json<PurchaseResponse>({
-        success: false,
-        error: "Another sync is in progress. Try again in a moment.",
-      });
+      return NextResponse.json<PurchaseResponse>(
+        { success: false, error: "Another sync is in progress. Try again in a moment." },
+        { status: 503 }
+      );
     }
 
     // Check availability and get price
@@ -111,10 +107,10 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 
     if (!availableInfo) {
       await insertLog("error", `Domain not available: ${domain}`, { domain });
-      return NextResponse.json<PurchaseResponse>({
-        success: false,
-        error: "Domain is not available for purchase",
-      });
+      return NextResponse.json<PurchaseResponse>(
+        { success: false, error: "Domain is not available for purchase" },
+        { status: 400 }
+      );
     }
 
     const price = availableInfo.price;
@@ -190,10 +186,10 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         code: registration.code,
         detail: registration.detail,
       });
-      return NextResponse.json<PurchaseResponse>({
-        success: false,
-        error: `Registration failed: ${registration.detail}`,
-      });
+      return NextResponse.json<PurchaseResponse>(
+        { success: false, error: `Registration failed: ${registration.detail}` },
+        { status: 502 }
+      );
     }
 
     // Record spending
@@ -228,8 +224,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 
     // Start Vercel setup (async, don't wait)
     addDomainToProject(domain).catch((err) => {
-      console.error(`Vercel setup failed for ${domain}:`, err);
-      insertLog("error", `Vercel setup failed: ${err.message}`, { domain });
+      logError("addDomainToProject", err, { domain });
     });
 
     return NextResponse.json<PurchaseResponse>({
@@ -238,13 +233,9 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       price,
     });
   } catch (error) {
-    console.error("Purchase error:", error);
     const message = error instanceof Error ? error.message : "Unknown error";
-    await insertLog("error", `Purchase failed: ${message}`, { error: message });
-    return NextResponse.json<PurchaseResponse>(
-      { success: false, error: message },
-      { status: 500 }
-    );
+    await logError("POST /api/domains/purchase", error, { message });
+    return NextResponse.json<PurchaseResponse>({ success: false, error: message }, { status: 500 });
   } finally {
     if (lockAcquired) {
       await releaseSyncLock(lockId);

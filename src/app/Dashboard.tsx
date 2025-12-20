@@ -48,7 +48,13 @@ interface Props {
   playlistName: string | null;
 }
 
-export default function Dashboard({ initialTracks, initialDomains, authToken, playlistCover, playlistName }: Props) {
+export default function Dashboard({
+  initialTracks,
+  initialDomains,
+  authToken,
+  playlistCover,
+  playlistName,
+}: Props) {
   const [domains, setDomains] = useState(initialDomains);
   const [checking, setChecking] = useState(false);
   const [lastSync, setLastSync] = useState<Date | null>(null);
@@ -171,9 +177,7 @@ export default function Dashboard({ initialTracks, initialDomains, authToken, pl
     }
   }
 
-  const workingCount = domains.filter(
-    (d) => d.verified && d.dnsConfigured
-  ).length;
+  const workingCount = domains.filter((d) => d.verified && d.dnsConfigured).length;
 
   return (
     <div className="min-h-screen bg-[var(--bg-primary)] text-[var(--text-primary)]">
@@ -200,9 +204,7 @@ export default function Dashboard({ initialTracks, initialDomains, authToken, pl
           {/* Section header */}
           <div className="flex-shrink-0 flex items-center gap-2 px-4 py-2 border-b border-[var(--copper-border)] bg-[var(--bg-elevated)]">
             <span className="text-xs font-mono uppercase tracking-wider text-[var(--text-muted)]">
-              SOURCE{" "}
-              <span className="text-[var(--copper)]">{"//"}</span>{" "}
-              AUDIO INPUT
+              SOURCE <span className="text-[var(--copper)]">{"//"}</span> AUDIO INPUT
             </span>
           </div>
 
@@ -211,7 +213,7 @@ export default function Dashboard({ initialTracks, initialDomains, authToken, pl
             <SpotifyPlayer
               state={playerState}
               controls={playerControls}
-              playlist={initialTracks.map(t => ({
+              playlist={initialTracks.map((t) => ({
                 name: t.name,
                 artists: t.artists,
                 trackId: t.trackId,
@@ -255,10 +257,7 @@ export default function Dashboard({ initialTracks, initialDomains, authToken, pl
                   style={{ animation: "status-pulse 2s ease-in-out infinite" }}
                 />
                 <span className="text-[var(--text-muted)] uppercase tracking-wider">
-                  {domains.length > 0
-                    ? `${workingCount}/${domains.length} LIVE`
-                    : "AWAITING"
-                  }
+                  {domains.length > 0 ? `${workingCount}/${domains.length} LIVE` : "AWAITING"}
                 </span>
               </div>
               <span className="text-[var(--copper-border)]">|</span>
@@ -288,9 +287,7 @@ export default function Dashboard({ initialTracks, initialDomains, authToken, pl
           {/* Section header */}
           <div className="flex-shrink-0 flex items-center justify-between px-4 py-2 border-b border-[var(--copper-border)] bg-[var(--bg-elevated)]">
             <span className="text-xs font-mono uppercase tracking-wider text-[var(--text-muted)]">
-              MACHINERY{" "}
-              <span className="text-[var(--copper)]">{"//"}</span>{" "}
-              DOMAIN REGISTRY
+              MACHINERY <span className="text-[var(--copper)]">{"//"}</span> DOMAIN REGISTRY
             </span>
             <button
               onClick={checkStatus}
@@ -303,11 +300,7 @@ export default function Dashboard({ initialTracks, initialDomains, authToken, pl
 
           {/* Domain table */}
           <div className="flex-1 overflow-hidden flex flex-col">
-            <DomainTable
-              domains={domains}
-              authToken={authToken}
-              onActionComplete={checkStatus}
-            />
+            <DomainTable domains={domains} authToken={authToken} onActionComplete={checkStatus} />
           </div>
 
           {/* Command Log */}

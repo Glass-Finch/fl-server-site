@@ -12,6 +12,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { setDomainRedirect, insertLog } from "@/lib/supabase";
 import { isAuthorized } from "@/lib/auth";
 import { normalizeDomainParam } from "@/lib/route-utils";
+import { logError } from "@/lib/logger";
 
 // Force dynamic rendering - this route reads headers for auth
 export const dynamic = "force-dynamic";
@@ -52,10 +53,7 @@ export async function POST(
 
     /* v8 ignore if -- @preserve Tested in route-utils.test.ts */
     if (!domain) {
-      return NextResponse.json(
-        { error: "Missing domain parameter" },
-        { status: 400 }
-      );
+      return NextResponse.json({ error: "Missing domain parameter" }, { status: 400 });
     }
 
     // Parse request body
@@ -63,10 +61,7 @@ export async function POST(
     try {
       body = await request.json();
     } catch {
-      return NextResponse.json(
-        { error: "Invalid JSON in request body" },
-        { status: 400 }
-      );
+      return NextResponse.json({ error: "Invalid JSON in request body" }, { status: 400 });
     }
     const { redirectUrl } = body;
 
@@ -115,12 +110,8 @@ export async function POST(
       redirectUrl: result.domain?.redirect_to,
     });
   } catch (error) {
-    console.error("Redirect error:", error);
     const message = error instanceof Error ? error.message : "Unknown error";
-    await insertLog("error", `Redirect failed: ${message}`, { error: message });
-    return NextResponse.json<RedirectResponse>(
-      { success: false, error: message },
-      { status: 500 }
-    );
+    await logError("POST /api/domains/[domain]/redirect", error, { message });
+    return NextResponse.json<RedirectResponse>({ success: false, error: message }, { status: 500 });
   }
 }

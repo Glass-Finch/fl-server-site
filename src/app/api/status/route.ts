@@ -10,6 +10,7 @@ export const dynamic = "force-dynamic";
 import { NextRequest, NextResponse } from "next/server";
 import { getAllDomains, getPlaylistFromCache } from "@/lib/supabase";
 import { getPlaylistId } from "@/lib/spotify";
+import { logError } from "@/lib/logger";
 
 // Vercel's IP address for DNS verification
 const VERCEL_IP = "76.76.21.21";
@@ -24,14 +25,14 @@ interface DnsResponse {
  */
 async function checkDns(domain: string): Promise<{ ok: boolean; ip?: string }> {
   try {
-    const res = await fetch(
-      `https://dns.google/resolve?name=${domain}&type=A`,
-      { next: { revalidate: 0 } }
-    );
+    const res = await fetch(`https://dns.google/resolve?name=${domain}&type=A`, {
+      next: { revalidate: 0 },
+    });
     const data: DnsResponse = await res.json();
     const ip = data.Answer?.[0]?.data;
     return { ok: ip === VERCEL_IP, ip };
-  } catch {
+  } catch (error) {
+    // Expected failure - DNS may not resolve for new domains
     return { ok: false };
   }
 }
@@ -52,7 +53,8 @@ async function checkHttp(domain: string): Promise<{ ok: boolean; status?: number
 
     clearTimeout(timeout);
     return { ok: res.ok, status: res.status };
-  } catch {
+  } catch (error) {
+    // Expected failure - HTTP may fail for unconfigured domains
     return { ok: false };
   }
 }
@@ -63,10 +65,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
 
   try {
     // Fetch data in parallel - tracks from cache to avoid Spotify rate limits (#78)
-    const [tracks, domains] = await Promise.all([
-      getPlaylistFromCache(),
-      getAllDomains(),
-    ]);
+    const [tracks, domains] = await Promise.all([getPlaylistFromCache(), getAllDomains()]);
 
     // Format tracks (last 5)
     // Include trackId for audio features lookup (Issue #6, #14)
@@ -95,10 +94,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
         };
 
         if (runChecks) {
-          const [dns, http] = await Promise.all([
-            checkDns(d.domain),
-            checkHttp(d.domain),
-          ]);
+          const [dns, http] = await Promise.all([checkDns(d.domain), checkHttp(d.domain)]);
           return {
             ...base,
             dnsOk: dns.ok,
@@ -115,14 +111,9 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     // Calculate summary
     const summary = {
       total: domains.length,
-      active: domains.filter(
-        (d) =>
-          d.vercel_verified && d.vercel_nameservers_set && !d.disabled
-      ).length,
-      pending: domains.filter(
-        (d) =>
-          !d.vercel_verified || !d.vercel_nameservers_set
-      ).length,
+      active: domains.filter((d) => d.vercel_verified && d.vercel_nameservers_set && !d.disabled)
+        .length,
+      pending: domains.filter((d) => !d.vercel_verified || !d.vercel_nameservers_set).length,
       disabled: domains.filter((d) => d.disabled).length,
     };
 
@@ -135,6 +126,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
+    await logError("GET /api/status", error, { message });
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }

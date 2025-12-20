@@ -39,7 +39,11 @@ export interface CommandResult {
 }
 
 export interface UseCommandParserOptions {
-  onLog: (level: "info" | "success" | "error" | "warn", message: string, isCommand?: boolean) => void;
+  onLog: (
+    level: "info" | "success" | "error" | "warn",
+    message: string,
+    isCommand?: boolean
+  ) => void;
   authToken: string;
   baseUrl?: string;
 }
@@ -314,7 +318,9 @@ export function useCommandParser(options: UseCommandParserOptions): UseCommandPa
             const status = data.status!;
             const statusParts = [
               status.vercelVerified ? "verified" : "unverified",
-              status.aRecordCorrect ? "A-record OK" : `A-record: ${status.currentARecord || "missing"}`,
+              status.aRecordCorrect
+                ? "A-record OK"
+                : `A-record: ${status.currentARecord || "missing"}`,
             ];
             onLog("success", `Refresh complete: ${data.domain} (${statusParts.join(", ")})`);
             const result: CommandResult = {

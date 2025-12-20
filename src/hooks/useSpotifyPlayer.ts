@@ -17,7 +17,7 @@ import {
   type SpotifyPlayerController,
 } from "@/lib/spotify-player";
 
-export type RepeatMode = 'off' | 'context' | 'track';
+export type RepeatMode = "off" | "context" | "track";
 
 // Threshold for skipPrevious: if position > this, restart current track instead of going to previous
 const SKIP_PREV_RESTART_THRESHOLD_MS = 3000;
@@ -27,9 +27,7 @@ const SKIP_PREV_RESTART_THRESHOLD_MS = 3000;
  * Returns currentIndex if playlist has only one track.
  */
 function getRandomTrackIndex(playlist: string[], excludeIndex: number): number {
-  const availableIndices = playlist
-    .map((_, i) => i)
-    .filter((i) => i !== excludeIndex);
+  const availableIndices = playlist.map((_, i) => i).filter((i) => i !== excludeIndex);
   return availableIndices.length > 0
     ? availableIndices[Math.floor(Math.random() * availableIndices.length)]
     : excludeIndex;
@@ -76,7 +74,7 @@ const DEFAULT_STATE: PlaybackState = {
   duration: 0,
   volume: 0.5,
   shuffle: false,
-  repeatMode: 'off',
+  repeatMode: "off",
   currentTrack: null,
   deviceId: null,
   error: null,
@@ -123,10 +121,7 @@ async function getToken(): Promise<string> {
  * Make Spotify API call with automatic 401 retry.
  * If call returns 401, clears token cache and retries once with fresh token.
  */
-async function spotifyApiFetch(
-  url: string,
-  options: RequestInit = {}
-): Promise<Response> {
+async function spotifyApiFetch(url: string, options: RequestInit = {}): Promise<Response> {
   const token = await getToken();
   const headers = {
     ...options.headers,
@@ -303,10 +298,7 @@ export function useSpotifyPlayer(): {
 
     async function init() {
       try {
-        const controller = await initSpotifyPlayer(
-          handleStateChange,
-          handleError
-        );
+        const controller = await initSpotifyPlayer(handleStateChange, handleError);
 
         if (!mounted || !controller) {
           return;
@@ -570,10 +562,9 @@ export function useSpotifyPlayer(): {
       setState((prev) => ({ ...prev, shuffle: newState }));
 
       try {
-        await spotifyApiFetch(
-          `https://api.spotify.com/v1/me/player/shuffle?state=${newState}`,
-          { method: "PUT" }
-        );
+        await spotifyApiFetch(`https://api.spotify.com/v1/me/player/shuffle?state=${newState}`, {
+          method: "PUT",
+        });
       } catch (err) {
         // Revert on failure
         setState((prev) => ({ ...prev, shuffle: !newState }));
@@ -592,10 +583,9 @@ export function useSpotifyPlayer(): {
       setState((prev) => ({ ...prev, repeatMode: nextMode }));
 
       try {
-        await spotifyApiFetch(
-          `https://api.spotify.com/v1/me/player/repeat?state=${nextMode}`,
-          { method: "PUT" }
-        );
+        await spotifyApiFetch(`https://api.spotify.com/v1/me/player/repeat?state=${nextMode}`, {
+          method: "PUT",
+        });
       } catch (err) {
         // Revert on failure
         setState((prev) => ({ ...prev, repeatMode: modes[currentIdx] }));

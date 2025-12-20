@@ -80,10 +80,7 @@ export function validateDomainLabel(label: string): DomainValidationResult {
  * - "cooldomain" → adds default TLD
  * - "cooldomain.online" → validates TLD
  */
-export function validateDomain(
-  input: string,
-  allowedTlds?: string[]
-): DomainValidationResult {
+export function validateDomain(input: string, allowedTlds?: string[]): DomainValidationResult {
   const trimmed = input.toLowerCase().trim();
   const tlds = allowedTlds || getTlds();
   /* v8 ignore next -- @preserve Defensive: getTlds() always returns at least one TLD */
@@ -155,10 +152,7 @@ export function parseDomainInput(input: string): {
  * Get autocomplete suggestion for a partial domain input
  * Returns the suggested completion or null
  */
-export function getAutocompleteSuggestion(
-  input: string,
-  tlds?: string[]
-): string | null {
+export function getAutocompleteSuggestion(input: string, tlds?: string[]): string | null {
   const trimmed = input.trim();
   if (!trimmed) return null;
 

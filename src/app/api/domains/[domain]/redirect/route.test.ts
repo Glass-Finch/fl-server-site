@@ -48,7 +48,9 @@ describe("POST /api/domains/[domain]/redirect", () => {
 
   it("returns 401 when not authorized", async () => {
     const request = createRequest({ redirectUrl: "https://target.com" });
-    const response = await POST(request, { params: Promise.resolve({ domain: "mydomain.online" }) });
+    const response = await POST(request, {
+      params: Promise.resolve({ domain: "mydomain.online" }),
+    });
     const json = await response.json();
 
     expect(response.status).toBe(401);
@@ -66,13 +68,18 @@ describe("POST /api/domains/[domain]/redirect", () => {
       { Authorization: "Bearer test-secret" }
     );
 
-    const response = await POST(request, { params: Promise.resolve({ domain: "mydomain.online" }) });
+    const response = await POST(request, {
+      params: Promise.resolve({ domain: "mydomain.online" }),
+    });
     const json = await response.json();
 
     expect(response.status).toBe(200);
     expect(json.success).toBe(true);
     expect(json.redirectUrl).toBe("https://target.com");
-    expect(mockSupabase.setDomainRedirect).toHaveBeenCalledWith("mydomain.online", "https://target.com");
+    expect(mockSupabase.setDomainRedirect).toHaveBeenCalledWith(
+      "mydomain.online",
+      "https://target.com"
+    );
   });
 
   it("clears redirect URL with null", async () => {
@@ -81,12 +88,11 @@ describe("POST /api/domains/[domain]/redirect", () => {
       domain: { domain: "mydomain.online", redirect_to: null },
     });
 
-    const request = createRequest(
-      { redirectUrl: null },
-      { Authorization: "Bearer test-secret" }
-    );
+    const request = createRequest({ redirectUrl: null }, { Authorization: "Bearer test-secret" });
 
-    const response = await POST(request, { params: Promise.resolve({ domain: "mydomain.online" }) });
+    const response = await POST(request, {
+      params: Promise.resolve({ domain: "mydomain.online" }),
+    });
     const json = await response.json();
 
     expect(response.status).toBe(200);
@@ -101,7 +107,9 @@ describe("POST /api/domains/[domain]/redirect", () => {
       { Authorization: "Bearer test-secret" }
     );
 
-    const response = await POST(request, { params: Promise.resolve({ domain: "mydomain.online" }) });
+    const response = await POST(request, {
+      params: Promise.resolve({ domain: "mydomain.online" }),
+    });
     const json = await response.json();
 
     expect(response.status).toBe(400);
@@ -114,7 +122,9 @@ describe("POST /api/domains/[domain]/redirect", () => {
       { Authorization: "Bearer test-secret" }
     );
 
-    const response = await POST(request, { params: Promise.resolve({ domain: "mydomain.online" }) });
+    const response = await POST(request, {
+      params: Promise.resolve({ domain: "mydomain.online" }),
+    });
     const json = await response.json();
 
     expect(response.status).toBe(400);
@@ -132,7 +142,9 @@ describe("POST /api/domains/[domain]/redirect", () => {
       { Authorization: "Bearer test-secret" }
     );
 
-    const response = await POST(request, { params: Promise.resolve({ domain: "mydomain.online" }) });
+    const response = await POST(request, {
+      params: Promise.resolve({ domain: "mydomain.online" }),
+    });
     const json = await response.json();
 
     expect(response.status).toBe(200);
@@ -150,7 +162,9 @@ describe("POST /api/domains/[domain]/redirect", () => {
       { Authorization: "Bearer test-secret" }
     );
 
-    const response = await POST(request, { params: Promise.resolve({ domain: "notfound.online" }) });
+    const response = await POST(request, {
+      params: Promise.resolve({ domain: "notfound.online" }),
+    });
     const json = await response.json();
 
     expect(response.status).toBe(200);
@@ -166,7 +180,9 @@ describe("POST /api/domains/[domain]/redirect", () => {
       { Authorization: "Bearer test-secret" }
     );
 
-    const response = await POST(request, { params: Promise.resolve({ domain: "mydomain.online" }) });
+    const response = await POST(request, {
+      params: Promise.resolve({ domain: "mydomain.online" }),
+    });
     const json = await response.json();
 
     expect(response.status).toBe(500);
@@ -181,7 +197,9 @@ describe("POST /api/domains/[domain]/redirect", () => {
       { Authorization: "Bearer test-secret" }
     );
 
-    const response = await POST(request, { params: Promise.resolve({ domain: "mydomain.online" }) });
+    const response = await POST(request, {
+      params: Promise.resolve({ domain: "mydomain.online" }),
+    });
     const json = await response.json();
 
     expect(response.status).toBe(500);
@@ -203,7 +221,9 @@ describe("POST /api/domains/[domain]/redirect", () => {
         }
       );
 
-      const response = await POST(request, { params: Promise.resolve({ domain: "mydomain.online" }) });
+      const response = await POST(request, {
+        params: Promise.resolve({ domain: "mydomain.online" }),
+      });
       const json = await response.json();
 
       expect(response.status).toBe(400);
@@ -224,7 +244,9 @@ describe("POST /api/domains/[domain]/redirect", () => {
         { Authorization: "Bearer test-secret" }
       );
 
-      const response = await POST(request, { params: Promise.resolve({ domain: "mydomain.online" }) });
+      const response = await POST(request, {
+        params: Promise.resolve({ domain: "mydomain.online" }),
+      });
       const json = await response.json();
 
       expect(response.status).toBe(200);
@@ -250,7 +272,9 @@ describe("POST /api/domains/[domain]/redirect", () => {
         }
       );
 
-      const response = await POST(request, { params: Promise.resolve({ domain: "mydomain.online" }) });
+      const response = await POST(request, {
+        params: Promise.resolve({ domain: "mydomain.online" }),
+      });
       const json = await response.json();
 
       expect(response.status).toBe(200);
@@ -269,7 +293,9 @@ describe("POST /api/domains/[domain]/redirect", () => {
         { Authorization: "Bearer test-secret" }
       );
 
-      const response = await POST(request, { params: Promise.resolve({ domain: "mydomain.online" }) });
+      const response = await POST(request, {
+        params: Promise.resolve({ domain: "mydomain.online" }),
+      });
       const json = await response.json();
 
       expect(response.status).toBe(200);
@@ -289,7 +315,9 @@ describe("POST /api/domains/[domain]/redirect", () => {
         }
       );
 
-      const response = await POST(request, { params: Promise.resolve({ domain: "mydomain.online" }) });
+      const response = await POST(request, {
+        params: Promise.resolve({ domain: "mydomain.online" }),
+      });
       const json = await response.json();
 
       expect(response.status).toBe(400);
@@ -307,21 +335,25 @@ describe("POST /api/domains/[domain]/redirect", () => {
         { Authorization: "Bearer test-secret" }
       );
 
-      const response = await POST(request, { params: Promise.resolve({ domain: "MYDOMAIN.ONLINE" }) });
+      const response = await POST(request, {
+        params: Promise.resolve({ domain: "MYDOMAIN.ONLINE" }),
+      });
       const json = await response.json();
 
       expect(response.status).toBe(200);
       expect(json.success).toBe(true);
-      expect(mockSupabase.setDomainRedirect).toHaveBeenCalledWith("mydomain.online", "https://target.com");
+      expect(mockSupabase.setDomainRedirect).toHaveBeenCalledWith(
+        "mydomain.online",
+        "https://target.com"
+      );
     });
 
     it("returns 400 for empty string URL", async () => {
-      const request = createRequest(
-        { redirectUrl: "" },
-        { Authorization: "Bearer test-secret" }
-      );
+      const request = createRequest({ redirectUrl: "" }, { Authorization: "Bearer test-secret" });
 
-      const response = await POST(request, { params: Promise.resolve({ domain: "mydomain.online" }) });
+      const response = await POST(request, {
+        params: Promise.resolve({ domain: "mydomain.online" }),
+      });
       const json = await response.json();
 
       expect(response.status).toBe(400);
@@ -339,7 +371,9 @@ describe("POST /api/domains/[domain]/redirect", () => {
         { Authorization: "Bearer test-secret" }
       );
 
-      const response = await POST(request, { params: Promise.resolve({ domain: "mydomain.online" }) });
+      const response = await POST(request, {
+        params: Promise.resolve({ domain: "mydomain.online" }),
+      });
       const json = await response.json();
 
       expect(response.status).toBe(200);

@@ -11,6 +11,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { checkAvailability } from "@/lib/namesilo";
 import { getDomainByName, insertLog } from "@/lib/supabase";
 import { validateDomain } from "@/lib/domain-validation";
+import { logError } from "@/lib/logger";
 
 // Force dynamic rendering - this route uses searchParams
 export const dynamic = "force-dynamic";
@@ -31,19 +32,13 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     const domainInput = searchParams.get("domain");
 
     if (!domainInput) {
-      return NextResponse.json(
-        { error: "Missing domain parameter" },
-        { status: 400 }
-      );
+      return NextResponse.json({ error: "Missing domain parameter" }, { status: 400 });
     }
 
     // Validate domain format
     const validation = validateDomain(domainInput);
     if (!validation.valid) {
-      return NextResponse.json(
-        { error: validation.error },
-        { status: 400 }
-      );
+      return NextResponse.json({ error: validation.error }, { status: 400 });
     }
 
     const domain = validation.normalized!;
@@ -92,9 +87,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     }
 
     // Check if domain is in unavailable list
-    const isUnavailable = result.unavailable.some(
-      (d) => d.toLowerCase() === domain.toLowerCase()
-    );
+    const isUnavailable = result.unavailable.some((d) => d.toLowerCase() === domain.toLowerCase());
 
     if (isUnavailable) {
       await insertLog("info", `Not available: ${domain} (already registered)`, { domain });
@@ -113,9 +106,8 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       reason: "Unable to determine availability",
     });
   } catch (error) {
-    console.error("Domain check error:", error);
     const message = error instanceof Error ? error.message : "Unknown error";
-    await insertLog("error", `Check failed: ${message}`, { error: message });
+    await logError("GET /api/domains/check", error, { message });
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }

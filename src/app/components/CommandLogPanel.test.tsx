@@ -167,10 +167,7 @@ describe("CommandLogPanel - Confirmation Timeout (Issue #114)", () => {
       });
 
       // Should have called addLocalLog with timeout message
-      expect(mockAddLocalLog).toHaveBeenCalledWith(
-        "info",
-        "Removal cancelled (timeout after 60s)"
-      );
+      expect(mockAddLocalLog).toHaveBeenCalledWith("info", "Removal cancelled (timeout after 60s)");
     });
   });
 

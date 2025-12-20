@@ -74,7 +74,6 @@ describe("useAudioAnalyser", () => {
   });
 
   describe("with mock analyser node", () => {
-
     it("normalizes frequency data to 0-1 range", async () => {
       // Create data where all values are 255 (max) -> should normalize to 1
       const mockAnalyser = createMockAnalyser(new Array(64).fill(255));
@@ -163,9 +162,7 @@ describe("useAudioAnalyser", () => {
 describe("useSimulatedAudio", () => {
   describe("idle state (not playing)", () => {
     it("produces breathing animation when not playing", async () => {
-      const { result } = renderHook(() =>
-        useSimulatedAudio(120, 0.5, false, 48)
-      );
+      const { result } = renderHook(() => useSimulatedAudio(120, 0.5, false, 48));
 
       await act(async () => {
         vi.advanceTimersByTime(16);
@@ -179,9 +176,7 @@ describe("useSimulatedAudio", () => {
     });
 
     it("produces gentle variation across bins in idle state", async () => {
-      const { result } = renderHook(() =>
-        useSimulatedAudio(120, 0.5, false, 48)
-      );
+      const { result } = renderHook(() => useSimulatedAudio(120, 0.5, false, 48));
 
       await act(async () => {
         vi.advanceTimersByTime(16);
@@ -199,9 +194,7 @@ describe("useSimulatedAudio", () => {
 
   describe("playing state", () => {
     it("produces beat-synced animation when playing", async () => {
-      const { result } = renderHook(() =>
-        useSimulatedAudio(120, 0.7, true, 48)
-      );
+      const { result } = renderHook(() => useSimulatedAudio(120, 0.7, true, 48));
 
       await act(async () => {
         vi.advanceTimersByTime(16);
@@ -215,14 +208,10 @@ describe("useSimulatedAudio", () => {
 
     it("responds to tempo parameter", async () => {
       // Fast tempo
-      const { result: fastResult } = renderHook(() =>
-        useSimulatedAudio(180, 0.5, true, 48)
-      );
+      const { result: fastResult } = renderHook(() => useSimulatedAudio(180, 0.5, true, 48));
 
       // Slow tempo
-      const { result: slowResult } = renderHook(() =>
-        useSimulatedAudio(60, 0.5, true, 48)
-      );
+      const { result: slowResult } = renderHook(() => useSimulatedAudio(60, 0.5, true, 48));
 
       await act(async () => {
         vi.advanceTimersByTime(16);
@@ -234,13 +223,9 @@ describe("useSimulatedAudio", () => {
     });
 
     it("responds to energy parameter", async () => {
-      const { result: highEnergy } = renderHook(() =>
-        useSimulatedAudio(120, 1.0, true, 48)
-      );
+      const { result: highEnergy } = renderHook(() => useSimulatedAudio(120, 1.0, true, 48));
 
-      const { result: lowEnergy } = renderHook(() =>
-        useSimulatedAudio(120, 0.3, true, 48)
-      );
+      const { result: lowEnergy } = renderHook(() => useSimulatedAudio(120, 0.3, true, 48));
 
       await act(async () => {
         vi.advanceTimersByTime(50);
@@ -253,9 +238,7 @@ describe("useSimulatedAudio", () => {
     });
 
     it("produces different values for bass vs treble", async () => {
-      const { result } = renderHook(() =>
-        useSimulatedAudio(120, 0.7, true, 48)
-      );
+      const { result } = renderHook(() => useSimulatedAudio(120, 0.7, true, 48));
 
       await act(async () => {
         vi.advanceTimersByTime(16);
@@ -270,9 +253,7 @@ describe("useSimulatedAudio", () => {
 
   describe("position-based beat sync", () => {
     it("accepts optional position parameter for external sync", async () => {
-      const { result } = renderHook(() =>
-        useSimulatedAudio(120, 0.5, true, 48, 1000)
-      );
+      const { result } = renderHook(() => useSimulatedAudio(120, 0.5, true, 48, 1000));
 
       await act(async () => {
         vi.advanceTimersByTime(16);
@@ -286,9 +267,7 @@ describe("useSimulatedAudio", () => {
 
 describe("useAudioVisualization", () => {
   it("returns simulated audio when analyser is null", async () => {
-    const { result } = renderHook(() =>
-      useAudioVisualization(null, 120, 0.5, true, 48)
-    );
+    const { result } = renderHook(() => useAudioVisualization(null, 120, 0.5, true, 48));
 
     await act(async () => {
       vi.advanceTimersByTime(16);
@@ -301,9 +280,7 @@ describe("useAudioVisualization", () => {
   it("returns real audio when analyser produces data", async () => {
     const mockAnalyser = createMockAnalyser(new Array(64).fill(128));
 
-    const { result } = renderHook(() =>
-      useAudioVisualization(mockAnalyser, 120, 0.5, true, 64)
-    );
+    const { result } = renderHook(() => useAudioVisualization(mockAnalyser, 120, 0.5, true, 64));
 
     await act(async () => {
       vi.advanceTimersByTime(50);
@@ -318,9 +295,7 @@ describe("useAudioVisualization", () => {
     // Silent audio (all zeros)
     const mockAnalyser = createMockAnalyser(new Array(64).fill(0));
 
-    const { result } = renderHook(() =>
-      useAudioVisualization(mockAnalyser, 120, 0.5, true, 64)
-    );
+    const { result } = renderHook(() => useAudioVisualization(mockAnalyser, 120, 0.5, true, 64));
 
     await act(async () => {
       vi.advanceTimersByTime(50);
@@ -344,9 +319,7 @@ describe("helper functions", () => {
 
   it("produces reasonable average values in range 0-1", async () => {
     // Use simulated audio to verify averaging produces sensible values
-    const { result } = renderHook(() =>
-      useSimulatedAudio(120, 0.5, true, 48)
-    );
+    const { result } = renderHook(() => useSimulatedAudio(120, 0.5, true, 48));
 
     await act(async () => {
       vi.advanceTimersByTime(16);
@@ -356,7 +329,7 @@ describe("helper functions", () => {
     expect(result.current.average).toBeGreaterThanOrEqual(0);
     expect(result.current.average).toBeLessThanOrEqual(1);
     // All individual values should also be in range
-    result.current.all.forEach(val => {
+    result.current.all.forEach((val) => {
       expect(val).toBeGreaterThanOrEqual(0);
       expect(val).toBeLessThanOrEqual(1);
     });

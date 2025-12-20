@@ -160,9 +160,7 @@ describe("vercel", () => {
 
       const { addDomainToProject } = await import("./vercel");
 
-      await expect(addDomainToProject("test.online")).rejects.toThrow(
-        "Missing VERCEL_TOKEN"
-      );
+      await expect(addDomainToProject("test.online")).rejects.toThrow("Missing VERCEL_TOKEN");
     });
 
     it("throws when TARGET_PROJECT_ID is missing", async () => {
@@ -171,9 +169,7 @@ describe("vercel", () => {
 
       const { addDomainToProject } = await import("./vercel");
 
-      await expect(addDomainToProject("test.online")).rejects.toThrow(
-        "Missing TARGET_PROJECT_ID"
-      );
+      await expect(addDomainToProject("test.online")).rejects.toThrow("Missing TARGET_PROJECT_ID");
     });
 
     it("sends Authorization header with Bearer token", async () => {
@@ -234,21 +230,15 @@ describe("vercel", () => {
     it("throws on API error", async () => {
       const { verifyDomain } = await import("./vercel");
 
-      mockFetch.mockResolvedValue(
-        createMockResponse({ error: "Verification failed" }, false, 400)
-      );
+      mockFetch.mockResolvedValue(createMockResponse({ error: "Verification failed" }, false, 400));
 
-      await expect(verifyDomain("test.online")).rejects.toThrow(
-        "Vercel verify error 400"
-      );
+      await expect(verifyDomain("test.online")).rejects.toThrow("Vercel verify error 400");
     });
 
     it("uses correct API endpoint", async () => {
       const { verifyDomain } = await import("./vercel");
 
-      mockFetch.mockResolvedValue(
-        createMockResponse({ name: "test.online", verified: true })
-      );
+      mockFetch.mockResolvedValue(createMockResponse({ name: "test.online", verified: true }));
 
       await verifyDomain("test.online");
 
@@ -291,13 +281,9 @@ describe("vercel", () => {
     it("throws on other errors", async () => {
       const { getDomainStatus } = await import("./vercel");
 
-      mockFetch.mockResolvedValue(
-        createMockResponse({ error: "Server error" }, false, 500)
-      );
+      mockFetch.mockResolvedValue(createMockResponse({ error: "Server error" }, false, 500));
 
-      await expect(getDomainStatus("test.online")).rejects.toThrow(
-        "Vercel status error 500"
-      );
+      await expect(getDomainStatus("test.online")).rejects.toThrow("Vercel status error 500");
     });
 
     it("uses correct API endpoint", async () => {
@@ -355,13 +341,9 @@ describe("vercel", () => {
     it("throws on other errors", async () => {
       const { removeDomain } = await import("./vercel");
 
-      mockFetch.mockResolvedValue(
-        createMockResponse({ error: "Forbidden" }, false, 403)
-      );
+      mockFetch.mockResolvedValue(createMockResponse({ error: "Forbidden" }, false, 403));
 
-      await expect(removeDomain("test.online")).rejects.toThrow(
-        "Vercel remove error 403"
-      );
+      await expect(removeDomain("test.online")).rejects.toThrow("Vercel remove error 403");
     });
 
     it("uses DELETE method", async () => {

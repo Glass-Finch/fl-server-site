@@ -117,7 +117,7 @@ describe("POST /api/domains/add-existing", () => {
     const response = await POST(request);
     const json = await response.json();
 
-    expect(response.status).toBe(200);
+    expect(response.status).toBe(409);
     expect(json.success).toBe(false);
     expect(json.error).toBe("Domain is already managed in this system");
     // Should NOT verify ownership
@@ -136,7 +136,7 @@ describe("POST /api/domains/add-existing", () => {
     const response = await POST(request);
     const json = await response.json();
 
-    expect(response.status).toBe(200);
+    expect(response.status).toBe(404);
     expect(json.success).toBe(false);
     expect(json.error).toBe("Domain not found in your NameSilo account");
     // Should have verified ownership

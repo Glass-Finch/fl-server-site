@@ -55,9 +55,7 @@ export default function SyncedLyrics({
   // No track selected
   if (!trackName) {
     return (
-      <div
-        className="lyrics-container h-full flex flex-col rounded-sm overflow-hidden"
-      >
+      <div className="lyrics-container h-full flex flex-col rounded-sm overflow-hidden">
         <div className="flex-shrink-0 flex items-center gap-2 px-4 py-2 border-b border-[var(--copper-border)] bg-[var(--bg-elevated)]">
           <span className="text-xs font-mono uppercase tracking-wider text-[var(--text-muted)]">
             LYRICS
@@ -71,26 +69,19 @@ export default function SyncedLyrics({
   }
 
   return (
-    <div
-      className="lyrics-container h-full flex flex-col rounded-sm overflow-hidden"
-    >
+    <div className="lyrics-container h-full flex flex-col rounded-sm overflow-hidden">
       {/* Header */}
       <div className="flex-shrink-0 flex items-center gap-2 px-4 py-2 border-b border-[var(--copper-border)] bg-[var(--bg-elevated)]">
         <span className="text-xs font-mono uppercase tracking-wider text-[var(--text-muted)] flex-shrink-0">
           LYRICS
         </span>
         {lyricsData?.trackName && (
-          <span className="text-xs text-[var(--copper)] truncate">
-            {lyricsData.trackName}
-          </span>
+          <span className="text-xs text-[var(--copper)] truncate">{lyricsData.trackName}</span>
         )}
       </div>
 
       {/* Content */}
-      <div
-        ref={containerRef}
-        className="flex-1 min-h-0 overflow-y-auto p-4"
-      >
+      <div ref={containerRef} className="flex-1 min-h-0 overflow-y-auto p-4">
         {isLoading ? (
           <div className="flex items-center justify-center py-8">
             <div className="flex items-center gap-2 text-[var(--text-muted)]">
@@ -110,9 +101,7 @@ export default function SyncedLyrics({
           </div>
         ) : lyricsData?.instrumental ? (
           <div className="text-center py-8">
-            <p className="text-[var(--copper)] text-sm">
-              ♪ Instrumental Track ♪
-            </p>
+            <p className="text-[var(--copper)] text-sm">♪ Instrumental Track ♪</p>
             <p className="text-xs text-[var(--text-muted)] mt-2">
               {lyricsData.trackName} by {lyricsData.artistName}
             </p>
@@ -125,9 +114,7 @@ export default function SyncedLyrics({
               <h3 className="text-sm font-medium text-[var(--text-primary)] truncate">
                 {lyricsData?.trackName}
               </h3>
-              <p className="text-xs text-[var(--copper)] truncate">
-                {lyricsData?.artistName}
-              </p>
+              <p className="text-xs text-[var(--copper)] truncate">{lyricsData?.artistName}</p>
               {lyricsData?.albumName && (
                 <p className="text-xs text-[var(--text-muted)] truncate mt-0.5">
                   {lyricsData.albumName}
@@ -136,31 +123,36 @@ export default function SyncedLyrics({
             </div>
             <div className="space-y-0.5">
               {lines.map((line: ParsedLine, index: number) => {
-              const isCurrent = index === currentIndex;
-              const isNear = Math.abs(index - currentIndex) <= 2;
+                const isCurrent = index === currentIndex;
+                const isNear = Math.abs(index - currentIndex) <= 2;
 
-              return (
-                <div
-                  key={`${line.time}-${index}`}
-                  ref={isCurrent ? currentLineRef : null}
-                  className={`
+                return (
+                  <div
+                    key={`${line.time}-${index}`}
+                    ref={isCurrent ? currentLineRef : null}
+                    className={`
                     py-0.5 px-1 rounded transition-all duration-300 text-xs
-                    ${isCurrent
-                      ? "text-[var(--copper-light)] bg-[var(--bg-elevated)]"
-                      : isNear
-                        ? "text-[var(--text-muted)]"
-                        : "text-[var(--text-muted)] opacity-50"
+                    ${
+                      isCurrent
+                        ? "text-[var(--copper-light)] bg-[var(--bg-elevated)]"
+                        : isNear
+                          ? "text-[var(--text-muted)]"
+                          : "text-[var(--text-muted)] opacity-50"
                     }
                   `}
-                  style={isCurrent ? {
-                    textShadow: "0 0 8px var(--copper-glow)",
-                    fontSize: "1.05em",
-                  } : undefined}
-                >
-                  {line.text || "♪"}
-                </div>
-              );
-            })}
+                    style={
+                      isCurrent
+                        ? {
+                            textShadow: "0 0 8px var(--copper-glow)",
+                            fontSize: "1.05em",
+                          }
+                        : undefined
+                    }
+                  >
+                    {line.text || "♪"}
+                  </div>
+                );
+              })}
             </div>
           </>
         ) : lyricsData?.lyrics ? (
@@ -170,9 +162,7 @@ export default function SyncedLyrics({
               <h3 className="text-sm font-medium text-[var(--text-primary)] truncate">
                 {lyricsData.trackName}
               </h3>
-              <p className="text-xs text-[var(--copper)] truncate">
-                {lyricsData.artistName}
-              </p>
+              <p className="text-xs text-[var(--copper)] truncate">{lyricsData.artistName}</p>
               {lyricsData.albumName && (
                 <p className="text-xs text-[var(--text-muted)] truncate mt-0.5">
                   {lyricsData.albumName}
@@ -185,9 +175,7 @@ export default function SyncedLyrics({
           </div>
         ) : (
           <div className="text-center py-8">
-            <p className="text-[var(--text-muted)] text-sm italic">
-              No lyrics available
-            </p>
+            <p className="text-[var(--text-muted)] text-sm italic">No lyrics available</p>
             <p className="text-xs text-[var(--copper-dark)] mt-2">
               {trackName} {artistName && `by ${artistName}`}
             </p>

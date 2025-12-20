@@ -8,6 +8,11 @@ import { describe, it, expect, vi, beforeEach, afterEach, Mock } from "vitest";
 import { NextRequest } from "next/server";
 import { GET } from "./route";
 
+// Mock Supabase for logger
+vi.mock("@/lib/supabase", () => ({
+  insertLog: vi.fn(),
+}));
+
 // Mock global fetch
 const mockFetch = vi.fn();
 
@@ -241,19 +246,21 @@ describe("GET /api/lyrics", () => {
       expect(json.error).toBe("Internal server error");
     });
 
-    it("returns 503 for rate limiting", async () => {
+    it("returns 429 for rate limiting with Retry-After header", async () => {
       mockFetch.mockResolvedValueOnce({
         ok: false,
         status: 429,
+        headers: new Map([["Retry-After", "30"]]),
       });
 
       const request = createRequest({ title: "Some Track" });
       const response = await GET(request);
       const json = await response.json();
 
-      // Should pass through the API status
+      // Should pass through the API status with Retry-After header
       expect(response.status).toBe(429);
-      expect(json.error).toBe("Failed to fetch lyrics");
+      expect(json.error).toBe("Rate limited by lyrics service");
+      expect(response.headers.get("Retry-After")).toBe("30");
     });
   });
 

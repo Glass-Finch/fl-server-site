@@ -115,12 +115,13 @@ describe("sync route", () => {
     vi.unstubAllEnvs();
 
     // Get mock references (cast through unknown to satisfy TypeScript)
-    mockSpotify = await import("@/lib/spotify") as unknown as typeof mockSpotify;
-    mockDomainGenerator = await import("@/lib/domain-generator") as unknown as typeof mockDomainGenerator;
-    mockNamesilo = await import("@/lib/namesilo") as unknown as typeof mockNamesilo;
-    mockVercel = await import("@/lib/vercel") as unknown as typeof mockVercel;
-    mockSupabase = await import("@/lib/supabase") as unknown as typeof mockSupabase;
-    mockBudget = await import("@/lib/budget") as unknown as typeof mockBudget;
+    mockSpotify = (await import("@/lib/spotify")) as unknown as typeof mockSpotify;
+    mockDomainGenerator =
+      (await import("@/lib/domain-generator")) as unknown as typeof mockDomainGenerator;
+    mockNamesilo = (await import("@/lib/namesilo")) as unknown as typeof mockNamesilo;
+    mockVercel = (await import("@/lib/vercel")) as unknown as typeof mockVercel;
+    mockSupabase = (await import("@/lib/supabase")) as unknown as typeof mockSupabase;
+    mockBudget = (await import("@/lib/budget")) as unknown as typeof mockBudget;
 
     // Default mock implementations for common operations
     mockBudget.isDryRun.mockReturnValue(false);
@@ -334,9 +335,7 @@ describe("sync route", () => {
         ],
         snapshotId: "snap123",
       });
-      mockSupabase.getAllProcessedTrackIds.mockResolvedValue(
-        new Set(["already-processed"])
-      );
+      mockSupabase.getAllProcessedTrackIds.mockResolvedValue(new Set(["already-processed"]));
 
       const request = createRequest("POST");
       const response = await POST(request);
@@ -955,7 +954,11 @@ describe("sync route", () => {
       const response = await POST(request);
       const json = await response.json();
 
-      expect(json.errors.some((e: string) => e.includes("DNS setup") && e.includes("string error from namesilo"))).toBe(true);
+      expect(
+        json.errors.some(
+          (e: string) => e.includes("DNS setup") && e.includes("string error from namesilo")
+        )
+      ).toBe(true);
       expect(mockSupabase.updateDomain).toHaveBeenCalledWith("error.online", {
         last_error: "string error from namesilo",
       });
@@ -1036,8 +1039,14 @@ describe("sync route", () => {
       const response = await POST(request);
       const json = await response.json();
 
-      expect(json.errors.some((e: string) => e.includes("Vercel setup") && e.includes("string error from vercel"))).toBe(true);
-      expect(mockSupabase.updateDomain).toHaveBeenCalledWith("error.online", { last_error: "string error from vercel" });
+      expect(
+        json.errors.some(
+          (e: string) => e.includes("Vercel setup") && e.includes("string error from vercel")
+        )
+      ).toBe(true);
+      expect(mockSupabase.updateDomain).toHaveBeenCalledWith("error.online", {
+        last_error: "string error from vercel",
+      });
     });
 
     it("handles verification pending (not yet verified)", async () => {
@@ -1150,7 +1159,12 @@ describe("sync route", () => {
       });
       mockSupabase.getAllProcessedTrackIds.mockResolvedValue(new Set());
       mockSupabase.getDomainsNeedingVerification.mockResolvedValue([
-        { domain: "test.online", vercel_domain_added: true, vercel_verified: false, verification_attempts: 0 },
+        {
+          domain: "test.online",
+          vercel_domain_added: true,
+          vercel_verified: false,
+          verification_attempts: 0,
+        },
       ]);
 
       const request = createRequest("POST");
@@ -1325,16 +1339,27 @@ describe("sync route", () => {
         tracks: [
           {
             added_at: "2025-12-10T00:00:00Z",
-            track: { id: "track-1", name: "Song One", artists: [{ name: "Artist" }], album: { name: "Album" }, external_urls: { spotify: "url" } },
+            track: {
+              id: "track-1",
+              name: "Song One",
+              artists: [{ name: "Artist" }],
+              album: { name: "Album" },
+              external_urls: { spotify: "url" },
+            },
           },
         ],
         snapshotId: "snap123",
       });
       mockSupabase.getAllProcessedTrackIds.mockResolvedValue(new Set());
-      mockBudget.checkBudget.mockResolvedValue({ canRegister: true, today: { total_cost_usd: 0, domain_count: 0 } });
+      mockBudget.checkBudget.mockResolvedValue({
+        canRegister: true,
+        today: { total_cost_usd: 0, domain_count: 0 },
+      });
       mockDomainGenerator.generateDomainCandidates.mockReturnValue(["songo.online"]);
       mockNamesilo.findAvailableDomain.mockResolvedValue({ domain: "songo.online", price: 2.99 });
-      mockNamesilo.checkAvailability.mockResolvedValue({ available: [{ domain: "songo.online", premium: 0, price: 2.99 }] });
+      mockNamesilo.checkAvailability.mockResolvedValue({
+        available: [{ domain: "songo.online", premium: 0, price: 2.99 }],
+      });
       mockNamesilo.registerDomain.mockResolvedValue({ code: "300", detail: "success" });
       mockDomainGenerator.parseDomain.mockReturnValue({ label: "songo", tld: "online" });
       mockSupabase.insertDomain.mockResolvedValue({ id: "domain-1" });
@@ -1354,7 +1379,10 @@ describe("sync route", () => {
 
       const { POST } = await import("./route");
 
-      mockSpotify.getAllPlaylistTracksWithSnapshot.mockResolvedValue({ tracks: [], snapshotId: "snap123" });
+      mockSpotify.getAllPlaylistTracksWithSnapshot.mockResolvedValue({
+        tracks: [],
+        snapshotId: "snap123",
+      });
       mockSupabase.getAllProcessedTrackIds.mockResolvedValue(new Set());
       // Lock release fails in finally block
       mockSupabase.releaseSyncLock.mockRejectedValue(new Error("Lock release failed"));
@@ -1371,11 +1399,24 @@ describe("sync route", () => {
 
       const { POST } = await import("./route");
 
-      mockSpotify.getAllPlaylistTracksWithSnapshot.mockResolvedValue({ tracks: [], snapshotId: "snap123" });
+      mockSpotify.getAllPlaylistTracksWithSnapshot.mockResolvedValue({
+        tracks: [],
+        snapshotId: "snap123",
+      });
       mockSupabase.getAllProcessedTrackIds.mockResolvedValue(new Set());
       mockSupabase.getDomainsNeedingVerification.mockResolvedValue([
-        { domain: "timeout1.online", vercel_domain_added: true, vercel_verified: false, verification_attempts: 0 },
-        { domain: "timeout2.online", vercel_domain_added: true, vercel_verified: false, verification_attempts: 0 },
+        {
+          domain: "timeout1.online",
+          vercel_domain_added: true,
+          vercel_verified: false,
+          verification_attempts: 0,
+        },
+        {
+          domain: "timeout2.online",
+          vercel_domain_added: true,
+          vercel_verified: false,
+          verification_attempts: 0,
+        },
       ]);
       // First domain times out, second succeeds
       mockVercel.verifyDomain
@@ -1398,10 +1439,18 @@ describe("sync route", () => {
 
       const { POST } = await import("./route");
 
-      mockSpotify.getAllPlaylistTracksWithSnapshot.mockResolvedValue({ tracks: [], snapshotId: "snap123" });
+      mockSpotify.getAllPlaylistTracksWithSnapshot.mockResolvedValue({
+        tracks: [],
+        snapshotId: "snap123",
+      });
       mockSupabase.getAllProcessedTrackIds.mockResolvedValue(new Set());
       mockSupabase.getDomainsNeedingVerification.mockResolvedValue([
-        { domain: "maxretry.online", vercel_domain_added: true, vercel_verified: false, verification_attempts: 100 },
+        {
+          domain: "maxretry.online",
+          vercel_domain_added: true,
+          vercel_verified: false,
+          verification_attempts: 100,
+        },
       ]);
       mockVercel.verifyDomain.mockResolvedValue({ verified: false });
       mockSupabase.updateDomain.mockResolvedValue({});
@@ -1428,17 +1477,40 @@ describe("sync route", () => {
       // Multiple tracks in playlist, only most recent is new
       mockSpotify.getAllPlaylistTracksWithSnapshot.mockResolvedValue({
         tracks: [
-          { added_at: "2025-12-10T02:00:00Z", track: { id: "new-track", name: "Brand New", artists: [{ name: "Artist" }], album: { name: "Album" }, external_urls: { spotify: "url" } } },
-          { added_at: "2025-12-10T01:00:00Z", track: { id: "old-track", name: "Older Song", artists: [{ name: "Artist" }], album: { name: "Album" }, external_urls: { spotify: "url" } } },
+          {
+            added_at: "2025-12-10T02:00:00Z",
+            track: {
+              id: "new-track",
+              name: "Brand New",
+              artists: [{ name: "Artist" }],
+              album: { name: "Album" },
+              external_urls: { spotify: "url" },
+            },
+          },
+          {
+            added_at: "2025-12-10T01:00:00Z",
+            track: {
+              id: "old-track",
+              name: "Older Song",
+              artists: [{ name: "Artist" }],
+              album: { name: "Album" },
+              external_urls: { spotify: "url" },
+            },
+          },
         ],
         snapshotId: "snap123",
       });
       // First track is not processed, second is
       mockSupabase.getAllProcessedTrackIds.mockResolvedValue(new Set(["old-track"]));
-      mockBudget.checkBudget.mockResolvedValue({ canRegister: true, today: { total_cost_usd: 0, domain_count: 0 } });
+      mockBudget.checkBudget.mockResolvedValue({
+        canRegister: true,
+        today: { total_cost_usd: 0, domain_count: 0 },
+      });
       mockDomainGenerator.generateDomainCandidates.mockReturnValue(["brand.online"]);
       mockNamesilo.findAvailableDomain.mockResolvedValue({ domain: "brand.online", price: 2.99 });
-      mockNamesilo.checkAvailability.mockResolvedValue({ available: [{ domain: "brand.online", premium: 0, price: 2.99 }] });
+      mockNamesilo.checkAvailability.mockResolvedValue({
+        available: [{ domain: "brand.online", premium: 0, price: 2.99 }],
+      });
       mockNamesilo.registerDomain.mockResolvedValue({ code: "300", detail: "success" });
       mockDomainGenerator.parseDomain.mockReturnValue({ label: "brand", tld: "online" });
       mockSupabase.insertDomain.mockResolvedValue({ id: "domain-1" });

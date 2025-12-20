@@ -32,9 +32,7 @@ export interface DomainFixture {
  * Create a domain fixture for testing.
  * id and created_at are optional - only include them if your test needs them.
  */
-export function createDomainFixture(
-  overrides: Partial<DomainFixture> = {}
-): DomainFixture {
+export function createDomainFixture(overrides: Partial<DomainFixture> = {}): DomainFixture {
   const label = overrides.label ?? "test";
   const domain = overrides.domain ?? `${label}.online`;
 
@@ -76,9 +74,7 @@ export interface TrackFixture {
 
 let trackCounter = 0;
 
-export function createTrackFixture(
-  overrides: Partial<TrackFixture> = {}
-): TrackFixture {
+export function createTrackFixture(overrides: Partial<TrackFixture> = {}): TrackFixture {
   trackCounter++;
   return {
     id: `track-${trackCounter}`,

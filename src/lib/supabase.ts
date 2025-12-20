@@ -81,15 +81,9 @@ function getErrorMessage(err: unknown): string {
 // Domain operations
 // -----------------------------------------------------------------------------
 
-export async function getDomainByTrackId(
-  trackId: string
-): Promise<Domain | null> {
+export async function getDomainByTrackId(trackId: string): Promise<Domain | null> {
   const client = getSupabaseClient();
-  const { data, error } = await client
-    .from("domains")
-    .select("*")
-    .eq("track_id", trackId)
-    .single();
+  const { data, error } = await client.from("domains").select("*").eq("track_id", trackId).single();
 
   if (error && error.code !== "PGRST116") {
     // PGRST116 = no rows returned
@@ -106,24 +100,15 @@ export async function getAllProcessedTrackIds(): Promise<Set<string>> {
   return new Set(data?.map((d) => d.track_id) || []);
 }
 
-export async function insertDomain(
-  domain: Omit<Domain, "id" | "created_at">
-): Promise<Domain> {
+export async function insertDomain(domain: Omit<Domain, "id" | "created_at">): Promise<Domain> {
   const client = getSupabaseClient();
-  const { data, error } = await client
-    .from("domains")
-    .insert(domain)
-    .select()
-    .single();
+  const { data, error } = await client.from("domains").insert(domain).select().single();
 
   if (error) throw error;
   return data;
 }
 
-export async function updateDomain(
-  domainName: string,
-  updates: Partial<Domain>
-): Promise<Domain> {
+export async function updateDomain(domainName: string, updates: Partial<Domain>): Promise<Domain> {
   const client = getSupabaseClient();
   const { data, error } = await client
     .from("domains")
@@ -138,10 +123,7 @@ export async function updateDomain(
 
 export async function getDomainsNeedingVercelSetup(): Promise<Domain[]> {
   const client = getSupabaseClient();
-  const { data, error } = await client
-    .from("domains")
-    .select("*")
-    .eq("vercel_domain_added", false);
+  const { data, error } = await client.from("domains").select("*").eq("vercel_domain_added", false);
 
   if (error) throw error;
   return data || [];
@@ -185,9 +167,7 @@ export async function getAllDomains(): Promise<Domain[]> {
   return data || [];
 }
 
-export async function getDomainByName(
-  domainName: string
-): Promise<Domain | null> {
+export async function getDomainByName(domainName: string): Promise<Domain | null> {
   const client = getSupabaseClient();
   const { data, error } = await client
     .from("domains")
@@ -207,11 +187,7 @@ export async function getDomainByName(
 
 export async function getSyncState(): Promise<SyncState | null> {
   const client = getSupabaseClient();
-  const { data, error } = await client
-    .from("sync_state")
-    .select("*")
-    .eq("id", 1)
-    .single();
+  const { data, error } = await client.from("sync_state").select("*").eq("id", 1).single();
 
   if (error && error.code !== "PGRST116") {
     throw error;
@@ -236,10 +212,7 @@ export async function updateSyncState(
     updates.last_track_added_at = lastTrackAddedAt;
   }
 
-  const { error } = await client
-    .from("sync_state")
-    .upsert(updates)
-    .eq("id", 1);
+  const { error } = await client.from("sync_state").upsert(updates).eq("id", 1);
 
   if (error) throw error;
 }
@@ -252,11 +225,7 @@ export async function getTodaySpend(): Promise<DailySpend> {
   const client = getSupabaseClient();
   const today = new Date().toISOString().split("T")[0]; // YYYY-MM-DD
 
-  const { data, error } = await client
-    .from("daily_spend")
-    .select("*")
-    .eq("date", today)
-    .single();
+  const { data, error } = await client.from("daily_spend").select("*").eq("date", today).single();
 
   if (error && error.code !== "PGRST116") {
     throw error;
@@ -319,11 +288,7 @@ export async function acquireSyncLock(lockId: string): Promise<boolean> {
   const now = new Date();
 
   // First, check if lock exists and is expired
-  const { data: existing } = await client
-    .from("sync_locks")
-    .select("*")
-    .eq("id", "sync")
-    .single();
+  const { data: existing } = await client.from("sync_locks").select("*").eq("id", "sync").single();
 
   if (existing?.locked_at) {
     const lockedAt = new Date(existing.locked_at);
@@ -339,13 +304,11 @@ export async function acquireSyncLock(lockId: string): Promise<boolean> {
   }
 
   // Try to acquire the lock
-  const { error } = await client
-    .from("sync_locks")
-    .upsert({
-      id: "sync",
-      locked_at: now.toISOString(),
-      locked_by: lockId,
-    });
+  const { error } = await client.from("sync_locks").upsert({
+    id: "sync",
+    locked_at: now.toISOString(),
+    locked_by: lockId,
+  });
 
   if (error) {
     console.error("Failed to acquire sync lock:", error);
@@ -402,13 +365,11 @@ export async function insertLog(
 ): Promise<void> {
   const client = getSupabaseClient();
 
-  const { error } = await client
-    .from("sync_logs")
-    .insert({
-      level,
-      message,
-      metadata,
-    });
+  const { error } = await client.from("sync_logs").insert({
+    level,
+    message,
+    metadata,
+  });
 
   if (error) {
     // Don't throw - logging failures shouldn't break sync
@@ -515,14 +476,12 @@ export async function upsertPlaylistCache(
 ): Promise<void> {
   const client = getSupabaseClient();
 
-  const { error } = await client
-    .from("playlist_cache")
-    .upsert({
-      id: "current",
-      tracks: tracks,
-      snapshot_id: snapshotId,
-      updated_at: new Date().toISOString(),
-    });
+  const { error } = await client.from("playlist_cache").upsert({
+    id: "current",
+    tracks: tracks,
+    snapshot_id: snapshotId,
+    updated_at: new Date().toISOString(),
+  });
 
   if (error) {
     console.error("Failed to update playlist cache:", error);
@@ -545,9 +504,7 @@ export interface DomainManagementResult {
  * Disable a domain (blocks access with 404)
  * Used by: CLI scripts/disable-domain.ts, API /api/domains/[domain]/disable
  */
-export async function disableDomain(
-  domainName: string
-): Promise<DomainManagementResult> {
+export async function disableDomain(domainName: string): Promise<DomainManagementResult> {
   const existing = await getDomainByName(domainName);
 
   if (!existing) {
@@ -574,9 +531,7 @@ export async function disableDomain(
  * Enable a domain (restores access, clears redirect)
  * Used by: CLI scripts/enable-domain.ts, API /api/domains/[domain]/disable
  */
-export async function enableDomain(
-  domainName: string
-): Promise<DomainManagementResult> {
+export async function enableDomain(domainName: string): Promise<DomainManagementResult> {
   const existing = await getDomainByName(domainName);
 
   if (!existing) {
@@ -650,9 +605,7 @@ export async function setDomainRedirect(
  * Remove a domain from the system (keeps in NameSilo, removes from DB)
  * Used by: API /api/domains/[domain]/remove
  */
-export async function removeDomain(
-  domainName: string
-): Promise<DomainManagementResult> {
+export async function removeDomain(domainName: string): Promise<DomainManagementResult> {
   const existing = await getDomainByName(domainName);
 
   if (!existing) {
@@ -661,10 +614,7 @@ export async function removeDomain(
 
   try {
     const client = getSupabaseClient();
-    const { error } = await client
-      .from("domains")
-      .delete()
-      .eq("domain", domainName);
+    const { error } = await client.from("domains").delete().eq("domain", domainName);
 
     if (error) throw error;
 
@@ -724,15 +674,13 @@ export async function getSpotifyTokens(): Promise<SpotifyTokens | null> {
 export async function saveSpotifyTokens(tokens: SpotifyTokens): Promise<void> {
   const client = getSupabaseClient();
 
-  const { error } = await client
-    .from("spotify_tokens")
-    .upsert({
-      id: "singleton",
-      access_token: tokens.access_token,
-      refresh_token: tokens.refresh_token,
-      token_expires_at: tokens.token_expires_at,
-      updated_at: new Date().toISOString(),
-    });
+  const { error } = await client.from("spotify_tokens").upsert({
+    id: "singleton",
+    access_token: tokens.access_token,
+    refresh_token: tokens.refresh_token,
+    token_expires_at: tokens.token_expires_at,
+    updated_at: new Date().toISOString(),
+  });
 
   if (error) {
     console.error("Failed to save Spotify tokens:", error);

@@ -28,9 +28,20 @@ const createMockSupabaseClient = () => {
   // Create a chainable/thenable mock object
   const createChainableMock = () => {
     const chainable: Record<string, unknown> & { then?: unknown } = {};
-    const methods = ['select', 'insert', 'update', 'upsert', 'delete', 'eq', 'lt', 'single', 'order', 'limit'];
+    const methods = [
+      "select",
+      "insert",
+      "update",
+      "upsert",
+      "delete",
+      "eq",
+      "lt",
+      "single",
+      "order",
+      "limit",
+    ];
 
-    methods.forEach(method => {
+    methods.forEach((method) => {
       chainable[method] = vi.fn().mockImplementation((...args: unknown[]) => {
         // Track this call for later verification
         methodCalls.push({ method, args });
@@ -159,11 +170,14 @@ describe("supabase", () => {
 
       // Existing lock from 10 minutes ago (expired - timeout is 5 min)
       const expiredTime = new Date(Date.now() - 10 * 60 * 1000).toISOString();
-      mockClient.setNextResponse({
-        id: "sync",
-        locked_at: expiredTime,
-        locked_by: "old-lock-id",
-      }, null);
+      mockClient.setNextResponse(
+        {
+          id: "sync",
+          locked_at: expiredTime,
+          locked_by: "old-lock-id",
+        },
+        null
+      );
       mockClient.setNextResponse(null, null);
 
       const result = await acquireSyncLock("new-lock-id");
@@ -176,11 +190,14 @@ describe("supabase", () => {
 
       // Existing lock from 1 minute ago (not expired)
       const recentTime = new Date(Date.now() - 1 * 60 * 1000).toISOString();
-      mockClient.setNextResponse({
-        id: "sync",
-        locked_at: recentTime,
-        locked_by: "existing-lock-id",
-      }, null);
+      mockClient.setNextResponse(
+        {
+          id: "sync",
+          locked_at: recentTime,
+          locked_by: "existing-lock-id",
+        },
+        null
+      );
 
       const result = await acquireSyncLock("new-lock-id");
 
@@ -224,10 +241,14 @@ describe("supabase", () => {
 
       // CRITICAL: Verify the upsert was called with correct lock data
       const calls = mockClient.getMethodCalls();
-      const upsertCall = calls.find(c => c.method === "upsert");
+      const upsertCall = calls.find((c) => c.method === "upsert");
       expect(upsertCall).toBeDefined();
 
-      const upsertData = upsertCall?.args[0] as { id: string; locked_at: string; locked_by: string };
+      const upsertData = upsertCall?.args[0] as {
+        id: string;
+        locked_at: string;
+        locked_by: string;
+      };
       expect(upsertData.id).toBe("sync");
       expect(upsertData.locked_by).toBe("my-unique-lock-456");
 
@@ -251,7 +272,7 @@ describe("supabase", () => {
 
       // Verify update() was called with { locked_at: null, locked_by: null }
       const calls = mockClient.getMethodCalls();
-      const updateCall = calls.find(c => c.method === "update");
+      const updateCall = calls.find((c) => c.method === "update");
       expect(updateCall).toBeDefined();
       expect(updateCall?.args[0]).toEqual({
         locked_at: null,
@@ -259,10 +280,12 @@ describe("supabase", () => {
       });
 
       // Verify .eq() constraints were applied (id = "sync" AND locked_by = lockId)
-      const eqCalls = calls.filter(c => c.method === "eq");
+      const eqCalls = calls.filter((c) => c.method === "eq");
       expect(eqCalls.length).toBeGreaterThanOrEqual(2);
-      expect(eqCalls.some(c => c.args[0] === "id" && c.args[1] === "sync")).toBe(true);
-      expect(eqCalls.some(c => c.args[0] === "locked_by" && c.args[1] === "test-lock-id")).toBe(true);
+      expect(eqCalls.some((c) => c.args[0] === "id" && c.args[1] === "sync")).toBe(true);
+      expect(eqCalls.some((c) => c.args[0] === "locked_by" && c.args[1] === "test-lock-id")).toBe(
+        true
+      );
     });
 
     it("only releases lock owned by the same lock ID", async () => {
@@ -274,8 +297,8 @@ describe("supabase", () => {
 
       // Critical: verify the eq constraint uses the correct lockId
       const calls = mockClient.getMethodCalls();
-      const eqCalls = calls.filter(c => c.method === "eq");
-      const lockedByConstraint = eqCalls.find(c => c.args[0] === "locked_by");
+      const eqCalls = calls.filter((c) => c.method === "eq");
+      const lockedByConstraint = eqCalls.find((c) => c.args[0] === "locked_by");
       expect(lockedByConstraint?.args[1]).toBe("my-unique-lock-id");
     });
 
@@ -330,11 +353,10 @@ describe("supabase", () => {
     it("returns Set of track IDs", async () => {
       const { getAllProcessedTrackIds } = await import("./supabase");
 
-      mockClient.setNextResponse([
-        { track_id: "track1" },
-        { track_id: "track2" },
-        { track_id: "track3" },
-      ], null);
+      mockClient.setNextResponse(
+        [{ track_id: "track1" }, { track_id: "track2" }, { track_id: "track3" }],
+        null
+      );
 
       const result = await getAllProcessedTrackIds();
 
@@ -396,9 +418,7 @@ describe("supabase", () => {
 
       mockClient.setNextResponse(null, { code: "23505", message: "Duplicate key" });
 
-      await expect(
-        insertDomain(createDomainFixture())
-      ).rejects.toMatchObject({ code: "23505" });
+      await expect(insertDomain(createDomainFixture())).rejects.toMatchObject({ code: "23505" });
     });
   });
 
@@ -453,7 +473,7 @@ describe("supabase", () => {
       // CRITICAL: Verify update() was called with the correct CALCULATED values
       // Should be: total_cost_usd: 5 + 2.99 = 7.99, domain_count: 2 + 1 = 3
       const calls = mockClient.getMethodCalls();
-      const updateCall = calls.find(c => c.method === "update");
+      const updateCall = calls.find((c) => c.method === "update");
       expect(updateCall).toBeDefined();
       expect(updateCall?.args[0]).toEqual({
         total_cost_usd: 7.99,
@@ -475,7 +495,7 @@ describe("supabase", () => {
 
       // Verify insert was called with initial values
       const calls = mockClient.getMethodCalls();
-      const insertCall = calls.find(c => c.method === "insert");
+      const insertCall = calls.find((c) => c.method === "insert");
       expect(insertCall).toBeDefined();
       // First domain of the day should have the cost and count of 1
       expect(insertCall?.args[0]).toMatchObject({
@@ -548,7 +568,7 @@ describe("supabase", () => {
 
       // CRITICAL: Verify order() was called with correct parameters
       const calls = mockClient.getMethodCalls();
-      const orderCall = calls.find(c => c.method === "order");
+      const orderCall = calls.find((c) => c.method === "order");
       expect(orderCall).toBeDefined();
       expect(orderCall?.args[0]).toBe("created_at");
       expect(orderCall?.args[1]).toEqual({ ascending: false });
@@ -564,7 +584,7 @@ describe("supabase", () => {
       // Verify correct table and select
       expect(mockClient.from).toHaveBeenCalledWith("domains");
       const calls = mockClient.getMethodCalls();
-      const selectCall = calls.find(c => c.method === "select");
+      const selectCall = calls.find((c) => c.method === "select");
       expect(selectCall?.args[0]).toBe("*");
     });
 
@@ -619,10 +639,31 @@ describe("supabase", () => {
       const { getPlaylistFromCache } = await import("./supabase");
 
       const mockTracks = [
-        { added_at: "2025-12-10T00:00:00Z", track: { id: "track1", name: "Song 1", artists: [{ name: "Artist" }], album: { name: "Album" }, external_urls: { spotify: "url" } } },
-        { added_at: "2025-12-09T00:00:00Z", track: { id: "track2", name: "Song 2", artists: [{ name: "Artist" }], album: { name: "Album" }, external_urls: { spotify: "url" } } },
+        {
+          added_at: "2025-12-10T00:00:00Z",
+          track: {
+            id: "track1",
+            name: "Song 1",
+            artists: [{ name: "Artist" }],
+            album: { name: "Album" },
+            external_urls: { spotify: "url" },
+          },
+        },
+        {
+          added_at: "2025-12-09T00:00:00Z",
+          track: {
+            id: "track2",
+            name: "Song 2",
+            artists: [{ name: "Artist" }],
+            album: { name: "Album" },
+            external_urls: { spotify: "url" },
+          },
+        },
       ];
-      mockClient.setNextResponse({ id: "current", tracks: mockTracks, snapshot_id: "snap123" }, null);
+      mockClient.setNextResponse(
+        { id: "current", tracks: mockTracks, snapshot_id: "snap123" },
+        null
+      );
 
       const result = await getPlaylistFromCache();
 
@@ -663,7 +704,16 @@ describe("supabase", () => {
 
       const mixedTracks = [
         // Valid track
-        { added_at: "2025-12-10T00:00:00Z", track: { id: "track1", name: "Song 1", artists: [{ name: "Artist" }], album: { name: "Album" }, external_urls: { spotify: "url" } } },
+        {
+          added_at: "2025-12-10T00:00:00Z",
+          track: {
+            id: "track1",
+            name: "Song 1",
+            artists: [{ name: "Artist" }],
+            album: { name: "Album" },
+            external_urls: { spotify: "url" },
+          },
+        },
         // Invalid - missing added_at
         { track: { id: "track2", name: "Song 2" } },
         // Invalid - added_at is not a string
@@ -673,7 +723,10 @@ describe("supabase", () => {
         // Invalid - track.id is not a string
         { added_at: "2025-12-08T00:00:00Z", track: { id: 123, name: "Bad ID" } },
       ];
-      mockClient.setNextResponse({ id: "current", tracks: mixedTracks, snapshot_id: "snap123" }, null);
+      mockClient.setNextResponse(
+        { id: "current", tracks: mixedTracks, snapshot_id: "snap123" },
+        null
+      );
 
       const result = await getPlaylistFromCache();
 
@@ -688,7 +741,16 @@ describe("supabase", () => {
 
       const mixedTracks = [
         // Valid track
-        { added_at: "2025-12-10T00:00:00Z", track: { id: "track1", name: "Song 1", artists: [{ name: "Artist" }], album: { name: "Album" }, external_urls: { spotify: "url" } } },
+        {
+          added_at: "2025-12-10T00:00:00Z",
+          track: {
+            id: "track1",
+            name: "Song 1",
+            artists: [{ name: "Artist" }],
+            album: { name: "Album" },
+            external_urls: { spotify: "url" },
+          },
+        },
         // Invalid - null entry (not an object)
         null,
         // Invalid - string entry (not an object)
@@ -700,7 +762,10 @@ describe("supabase", () => {
         // Invalid - track is a number (not null and not object)
         { added_at: "2025-12-07T00:00:00Z", track: 999 },
       ];
-      mockClient.setNextResponse({ id: "current", tracks: mixedTracks, snapshot_id: "snap123" }, null);
+      mockClient.setNextResponse(
+        { id: "current", tracks: mixedTracks, snapshot_id: "snap123" },
+        null
+      );
 
       const result = await getPlaylistFromCache();
 
@@ -718,7 +783,7 @@ describe("supabase", () => {
 
       expect(mockClient.from).toHaveBeenCalledWith("playlist_cache");
       const calls = mockClient.getMethodCalls();
-      const eqCall = calls.find(c => c.method === "eq");
+      const eqCall = calls.find((c) => c.method === "eq");
       expect(eqCall?.args[0]).toBe("id");
       expect(eqCall?.args[1]).toBe("current");
     });
@@ -729,7 +794,16 @@ describe("supabase", () => {
       const { upsertPlaylistCache } = await import("./supabase");
 
       const mockTracks = [
-        { added_at: "2025-12-10T00:00:00Z", track: { id: "track1", name: "Song 1", artists: [{ name: "Artist" }], album: { name: "Album" }, external_urls: { spotify: "url" } } },
+        {
+          added_at: "2025-12-10T00:00:00Z",
+          track: {
+            id: "track1",
+            name: "Song 1",
+            artists: [{ name: "Artist" }],
+            album: { name: "Album" },
+            external_urls: { spotify: "url" },
+          },
+        },
       ];
       mockClient.setNextResponse(null, null);
 
@@ -737,7 +811,7 @@ describe("supabase", () => {
 
       expect(mockClient.from).toHaveBeenCalledWith("playlist_cache");
       const calls = mockClient.getMethodCalls();
-      const upsertCall = calls.find(c => c.method === "upsert");
+      const upsertCall = calls.find((c) => c.method === "upsert");
       expect(upsertCall).toBeDefined();
       expect(upsertCall?.args[0]).toMatchObject({
         id: "current",
@@ -751,9 +825,9 @@ describe("supabase", () => {
 
       mockClient.setNextResponse(null, { message: "Database error" });
 
-      await expect(
-        upsertPlaylistCache([], "snap123")
-      ).rejects.toMatchObject({ message: "Database error" });
+      await expect(upsertPlaylistCache([], "snap123")).rejects.toMatchObject({
+        message: "Database error",
+      });
     });
 
     it("handles null snapshot_id", async () => {
@@ -764,7 +838,7 @@ describe("supabase", () => {
       await upsertPlaylistCache([], null);
 
       const calls = mockClient.getMethodCalls();
-      const upsertCall = calls.find(c => c.method === "upsert");
+      const upsertCall = calls.find((c) => c.method === "upsert");
       expect(upsertCall?.args[0]).toMatchObject({
         id: "current",
         tracks: [],
@@ -820,7 +894,7 @@ describe("supabase", () => {
 
       expect(mockClient.from).toHaveBeenCalledWith("sync_state");
       const calls = mockClient.getMethodCalls();
-      const upsertCall = calls.find(c => c.method === "upsert");
+      const upsertCall = calls.find((c) => c.method === "upsert");
       expect(upsertCall).toBeDefined();
       expect(upsertCall?.args[0]).toMatchObject({
         id: 1,
@@ -838,7 +912,7 @@ describe("supabase", () => {
       await updateSyncState("snapshot_456", "2025-12-10T12:00:00Z");
 
       const calls = mockClient.getMethodCalls();
-      const upsertCall = calls.find(c => c.method === "upsert");
+      const upsertCall = calls.find((c) => c.method === "upsert");
       expect(upsertCall?.args[0]).toMatchObject({
         id: 1,
         last_snapshot_id: "snapshot_456",
@@ -854,7 +928,7 @@ describe("supabase", () => {
       await updateSyncState(null);
 
       const calls = mockClient.getMethodCalls();
-      const upsertCall = calls.find(c => c.method === "upsert");
+      const upsertCall = calls.find((c) => c.method === "upsert");
       expect(upsertCall?.args[0]).toMatchObject({
         id: 1,
         last_snapshot_id: null,
@@ -887,7 +961,7 @@ describe("supabase", () => {
 
       // Verify the eq constraint
       const calls = mockClient.getMethodCalls();
-      const eqCall = calls.find(c => c.method === "eq");
+      const eqCall = calls.find((c) => c.method === "eq");
       expect(eqCall?.args[0]).toBe("vercel_domain_added");
       expect(eqCall?.args[1]).toBe(false);
     });
@@ -917,7 +991,9 @@ describe("supabase", () => {
 
       mockClient.setNextResponse(null, { message: "Database error" });
 
-      await expect(getDomainsNeedingVercelSetup()).rejects.toMatchObject({ message: "Database error" });
+      await expect(getDomainsNeedingVercelSetup()).rejects.toMatchObject({
+        message: "Database error",
+      });
     });
   });
 
@@ -937,9 +1013,11 @@ describe("supabase", () => {
 
       // Verify the eq constraints
       const calls = mockClient.getMethodCalls();
-      const eqCalls = calls.filter(c => c.method === "eq");
-      expect(eqCalls.some(c => c.args[0] === "vercel_verified" && c.args[1] === true)).toBe(true);
-      expect(eqCalls.some(c => c.args[0] === "vercel_nameservers_set" && c.args[1] === false)).toBe(true);
+      const eqCalls = calls.filter((c) => c.method === "eq");
+      expect(eqCalls.some((c) => c.args[0] === "vercel_verified" && c.args[1] === true)).toBe(true);
+      expect(
+        eqCalls.some((c) => c.args[0] === "vercel_nameservers_set" && c.args[1] === false)
+      ).toBe(true);
     });
 
     it("returns empty array when no domains need nameservers", async () => {
@@ -957,7 +1035,9 @@ describe("supabase", () => {
 
       mockClient.setNextResponse(null, { message: "Database error" });
 
-      await expect(getDomainsNeedingNameservers()).rejects.toMatchObject({ message: "Database error" });
+      await expect(getDomainsNeedingNameservers()).rejects.toMatchObject({
+        message: "Database error",
+      });
     });
   });
 
@@ -979,7 +1059,7 @@ describe("supabase", () => {
 
       // Verify the eq constraint uses domain name
       const calls = mockClient.getMethodCalls();
-      const eqCall = calls.find(c => c.method === "eq");
+      const eqCall = calls.find((c) => c.method === "eq");
       expect(eqCall?.args[0]).toBe("domain");
       expect(eqCall?.args[1]).toBe("found.online");
     });
@@ -1013,7 +1093,7 @@ describe("supabase", () => {
 
       expect(mockClient.from).toHaveBeenCalledWith("sync_logs");
       const calls = mockClient.getMethodCalls();
-      const insertCall = calls.find(c => c.method === "insert");
+      const insertCall = calls.find((c) => c.method === "insert");
       expect(insertCall).toBeDefined();
       expect(insertCall?.args[0]).toEqual({
         level: "info",
@@ -1039,7 +1119,7 @@ describe("supabase", () => {
       await insertLog("warn", "Warning message");
 
       const calls = mockClient.getMethodCalls();
-      const insertCall = calls.find(c => c.method === "insert");
+      const insertCall = calls.find((c) => c.method === "insert");
       expect(insertCall?.args[0]).toEqual({
         level: "warn",
         message: "Warning message",
@@ -1089,7 +1169,7 @@ describe("supabase", () => {
 
       // Verify limit() was called with default value of 50
       const calls = mockClient.getMethodCalls();
-      const limitCall = calls.find(c => c.method === "limit");
+      const limitCall = calls.find((c) => c.method === "limit");
       expect(limitCall).toBeDefined();
       expect(limitCall?.args[0]).toBe(50);
     });
@@ -1105,7 +1185,7 @@ describe("supabase", () => {
 
       // Verify limit() was called with custom value
       const calls = mockClient.getMethodCalls();
-      const limitCall = calls.find(c => c.method === "limit");
+      const limitCall = calls.find((c) => c.method === "limit");
       expect(limitCall).toBeDefined();
       expect(limitCall?.args[0]).toBe(10);
     });
@@ -1121,7 +1201,7 @@ describe("supabase", () => {
     });
   });
 
-describe("getErrorMessage (via domain functions)", () => {
+  describe("getErrorMessage (via domain functions)", () => {
     it("extracts message from Error instance", async () => {
       const { disableDomain } = await import("./supabase");
 
@@ -1174,7 +1254,6 @@ describe("getErrorMessage (via domain functions)", () => {
       expect(result.success).toBe(false);
       expect(result.error).toBe("Unknown error");
     });
-
   });
 
   describe("disableDomain", () => {
@@ -1223,7 +1302,7 @@ describe("getErrorMessage (via domain functions)", () => {
 
       // Verify update was called with correct params
       const calls = mockClient.getMethodCalls();
-      const updateCall = calls.find(c => c.method === "update");
+      const updateCall = calls.find((c) => c.method === "update");
       expect(updateCall).toBeDefined();
       expect(updateCall?.args[0]).toEqual({ disabled: true });
     });
@@ -1292,7 +1371,7 @@ describe("getErrorMessage (via domain functions)", () => {
       await enableDomain("test.online");
 
       const calls = mockClient.getMethodCalls();
-      const updateCall = calls.find(c => c.method === "update");
+      const updateCall = calls.find((c) => c.method === "update");
       expect(updateCall).toBeDefined();
       expect(updateCall?.args[0]).toEqual({ disabled: false, redirect_to: null });
     });
@@ -1388,7 +1467,7 @@ describe("getErrorMessage (via domain functions)", () => {
       await setDomainRedirect("test.online", "https://target.com");
 
       const calls = mockClient.getMethodCalls();
-      const updateCall = calls.find(c => c.method === "update");
+      const updateCall = calls.find((c) => c.method === "update");
       expect(updateCall).toBeDefined();
       expect(updateCall?.args[0]).toEqual({ redirect_to: "https://target.com" });
     });
@@ -1452,9 +1531,9 @@ describe("getErrorMessage (via domain functions)", () => {
 
       expect(mockClient.from).toHaveBeenCalledWith("domains");
       const calls = mockClient.getMethodCalls();
-      const deleteCall = calls.find(c => c.method === "delete");
+      const deleteCall = calls.find((c) => c.method === "delete");
       expect(deleteCall).toBeDefined();
-      const eqCall = calls.find(c => c.method === "eq" && c.args[0] === "domain");
+      const eqCall = calls.find((c) => c.method === "eq" && c.args[0] === "domain");
       expect(eqCall?.args[1]).toBe("test.online");
     });
 
@@ -1538,7 +1617,7 @@ describe("getErrorMessage (via domain functions)", () => {
 
       expect(mockClient.from).toHaveBeenCalledWith("spotify_tokens");
       const calls = mockClient.getMethodCalls();
-      const upsertCall = calls.find(c => c.method === "upsert");
+      const upsertCall = calls.find((c) => c.method === "upsert");
       expect(upsertCall).toBeDefined();
       expect(upsertCall?.args[0]).toMatchObject({
         id: "singleton",

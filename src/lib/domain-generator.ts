@@ -39,10 +39,7 @@ export function normalizeTrackName(trackName: string): string {
  * generateDomainCandidates("Happy Birthday")
  * => ["happy.online", "happy9.online"]
  */
-export function generateDomainCandidates(
-  trackName: string,
-  tlds?: string[]
-): string[] {
+export function generateDomainCandidates(trackName: string, tlds?: string[]): string[] {
   const normalized = normalizeTrackName(trackName);
 
   // Minimum 3 characters required for a valid domain label

@@ -12,6 +12,7 @@ import { removeDomain, insertLog } from "@/lib/supabase";
 import { removeDomain as removeFromVercel } from "@/lib/vercel";
 import { isAuthorized } from "@/lib/auth";
 import { normalizeDomainParam } from "@/lib/route-utils";
+import { logError } from "@/lib/logger";
 
 // Force dynamic rendering - this route reads headers for auth
 export const dynamic = "force-dynamic";
@@ -37,10 +38,7 @@ export async function DELETE(
 
     /* v8 ignore if -- @preserve Tested in route-utils.test.ts */
     if (!domain) {
-      return NextResponse.json(
-        { error: "Missing domain parameter" },
-        { status: 400 }
-      );
+      return NextResponse.json({ error: "Missing domain parameter" }, { status: 400 });
     }
 
     await insertLog("info", `Remove requested: ${domain}`, { domain });
@@ -76,12 +74,8 @@ export async function DELETE(
       domain,
     });
   } catch (error) {
-    console.error("Remove error:", error);
     const message = error instanceof Error ? error.message : "Unknown error";
-    await insertLog("error", `Remove failed: ${message}`, { error: message });
-    return NextResponse.json<RemoveResponse>(
-      { success: false, error: message },
-      { status: 500 }
-    );
+    await logError("DELETE /api/domains/[domain]/remove", error, { message });
+    return NextResponse.json<RemoveResponse>({ success: false, error: message }, { status: 500 });
   }
 }

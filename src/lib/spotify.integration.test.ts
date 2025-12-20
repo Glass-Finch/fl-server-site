@@ -92,8 +92,12 @@ describe("Spotify API Integration", () => {
 
     // Required scopes - these are mandatory, not optional
     expect(scopes, "Missing 'streaming' scope").toContain("streaming");
-    expect(scopes, "Missing 'user-read-playback-state' scope").toContain("user-read-playback-state");
-    expect(scopes, "Missing 'user-modify-playback-state' scope").toContain("user-modify-playback-state");
+    expect(scopes, "Missing 'user-read-playback-state' scope").toContain(
+      "user-read-playback-state"
+    );
+    expect(scopes, "Missing 'user-modify-playback-state' scope").toContain(
+      "user-modify-playback-state"
+    );
   });
 
   it("rejects malformed refresh token with 400", async () => {

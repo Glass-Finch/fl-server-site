@@ -97,10 +97,7 @@ describe("supabase-client", () => {
       expect(client2).toBe(mockClient);
       // Should only create client once
       expect(createClientMock).toHaveBeenCalledTimes(1);
-      expect(createClientMock).toHaveBeenCalledWith(
-        "https://test.supabase.co",
-        "test-anon-key"
-      );
+      expect(createClientMock).toHaveBeenCalledWith("https://test.supabase.co", "test-anon-key");
     });
 
     it("warns and returns null when env vars missing", async () => {
@@ -114,9 +111,7 @@ describe("supabase-client", () => {
       const client = getClientSupabase();
 
       expect(client).toBeNull();
-      expect(consoleWarnSpy).toHaveBeenCalledWith(
-        expect.stringContaining("NEXT_PUBLIC_SUPABASE")
-      );
+      expect(consoleWarnSpy).toHaveBeenCalledWith(expect.stringContaining("NEXT_PUBLIC_SUPABASE"));
     });
   });
 
@@ -140,8 +135,20 @@ describe("supabase-client", () => {
         order: vi.fn().mockReturnValue({
           limit: vi.fn().mockResolvedValue({
             data: [
-              { id: "1", timestamp: "2025-01-01T00:00:00Z", level: "info", message: "Test", metadata: {} },
-              { id: "2", timestamp: "2025-01-01T00:01:00Z", level: "info", message: "Test 2", metadata: {} },
+              {
+                id: "1",
+                timestamp: "2025-01-01T00:00:00Z",
+                level: "info",
+                message: "Test",
+                metadata: {},
+              },
+              {
+                id: "2",
+                timestamp: "2025-01-01T00:01:00Z",
+                level: "info",
+                message: "Test 2",
+                metadata: {},
+              },
             ],
             error: null,
           }),
@@ -162,8 +169,20 @@ describe("supabase-client", () => {
       global.window = {} as Window & typeof globalThis;
 
       const mockLogs = [
-        { id: "2", timestamp: "2025-01-01T00:01:00Z", level: "info", message: "Second", metadata: {} },
-        { id: "1", timestamp: "2025-01-01T00:00:00Z", level: "info", message: "First", metadata: {} },
+        {
+          id: "2",
+          timestamp: "2025-01-01T00:01:00Z",
+          level: "info",
+          message: "Second",
+          metadata: {},
+        },
+        {
+          id: "1",
+          timestamp: "2025-01-01T00:00:00Z",
+          level: "info",
+          message: "First",
+          metadata: {},
+        },
       ];
 
       mockClient.from = vi.fn().mockReturnValue({
@@ -229,9 +248,7 @@ describe("supabase-client", () => {
       const unsubscribe = subscribeToLogs(onNewLog);
 
       expect(typeof unsubscribe).toBe("function");
-      expect(consoleWarnSpy).toHaveBeenCalledWith(
-        expect.stringContaining("not available")
-      );
+      expect(consoleWarnSpy).toHaveBeenCalledWith(expect.stringContaining("not available"));
 
       // Should not throw when calling unsubscribe
       expect(() => unsubscribe()).not.toThrow();

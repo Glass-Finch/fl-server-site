@@ -68,7 +68,9 @@ describe("POST /api/domains/[domain]/refresh", () => {
     mockSupabase.getDomainByName.mockResolvedValue(null);
 
     const request = createRequest({ Authorization: "Bearer test-secret" });
-    const response = await POST(request, { params: Promise.resolve({ domain: "notfound.online" }) });
+    const response = await POST(request, {
+      params: Promise.resolve({ domain: "notfound.online" }),
+    });
     const json = await response.json();
 
     expect(response.status).toBe(200);
@@ -240,11 +242,9 @@ describe("POST /api/domains/[domain]/refresh", () => {
     const request = createRequest({ Authorization: "Bearer test-secret" });
     await POST(request, { params: Promise.resolve({ domain: "music.online" }) });
 
-    expect(mockSupabase.insertLog).toHaveBeenCalledWith(
-      "info",
-      "Refresh requested: music.online",
-      { domain: "music.online" }
-    );
+    expect(mockSupabase.insertLog).toHaveBeenCalledWith("info", "Refresh requested: music.online", {
+      domain: "music.online",
+    });
     expect(mockSupabase.insertLog).toHaveBeenCalledWith(
       "success",
       expect.stringContaining("Refresh complete: music.online"),
