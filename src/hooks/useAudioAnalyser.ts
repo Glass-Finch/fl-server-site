@@ -14,13 +14,13 @@ import { useEffect, useState, useRef } from "react";
 import { BREATHING_CYCLE_MS } from "@/lib/constants";
 
 export interface FrequencyBands {
-  bass: number[];      // Low frequencies (0-8 bins)
-  mid: number[];       // Mid frequencies (9-32 bins)
-  treble: number[];    // High frequencies (33-64 bins)
-  all: number[];       // All frequency bins
-  average: number;     // Overall average (0-1)
+  bass: number[]; // Low frequencies (0-8 bins)
+  mid: number[]; // Mid frequencies (9-32 bins)
+  treble: number[]; // High frequencies (33-64 bins)
+  all: number[]; // All frequency bins
+  average: number; // Overall average (0-1)
   bassAverage: number; // Bass average (0-1)
-  midAverage: number;  // Mid average (0-1)
+  midAverage: number; // Mid average (0-1)
   trebleAverage: number; // Treble average (0-1)
 }
 
@@ -37,8 +37,8 @@ const DEFAULT_BANDS: FrequencyBands = {
 
 /** Split frequency data into bass/mid/treble bands */
 function splitFrequencyBands(data: number[], binCount: number) {
-  const bassEnd = Math.floor(binCount * 0.125);  // 0-12.5%
-  const midEnd = Math.floor(binCount * 0.5);     // 12.5-50%
+  const bassEnd = Math.floor(binCount * 0.125); // 0-12.5%
+  const midEnd = Math.floor(binCount * 0.5); // 12.5-50%
   return {
     bass: data.slice(0, bassEnd),
     mid: data.slice(bassEnd, midEnd),
@@ -187,7 +187,7 @@ export function useSimulatedAudio(
     const update = () => {
       const now = Date.now();
       // Use external position if provided, otherwise use internal timing
-      const elapsed = position !== undefined ? position : (now - startTimeRef.current);
+      const elapsed = position !== undefined ? position : now - startTimeRef.current;
 
       // Beat phase (0-1 for each beat)
       const beatPhase = (elapsed % beatDuration) / beatDuration;
@@ -249,9 +249,9 @@ export function useSimulatedAudio(
         cancelAnimationFrame(animationRef.current);
       }
     };
-  // Note: position intentionally excluded from deps - it changes every frame
-  // and would cause infinite re-renders. The RAF loop reads current value.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    // Note: position intentionally excluded from deps - it changes every frame
+    // and would cause infinite re-renders. The RAF loop reads current value.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tempo, energy, isPlaying, binCount]);
 
   return frequencyBands;

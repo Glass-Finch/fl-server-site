@@ -13,7 +13,12 @@ import { useRef, useEffect, useState, useCallback, KeyboardEvent } from "react";
 import { useSyncLogs, LogEntry, LogLevel } from "@/hooks/useSyncLogs";
 import { useCommandParser, CommandResult } from "@/hooks/useCommandParser";
 import { getAutocompleteSuggestion } from "@/lib/domain-validation";
-import { UI_COMMAND_DELAY_MS, MAX_LOG_ENTRIES, INITIAL_LOG_FETCH, CONFIRMATION_TIMEOUT_MS } from "@/lib/constants";
+import {
+  UI_COMMAND_DELAY_MS,
+  MAX_LOG_ENTRIES,
+  INITIAL_LOG_FETCH,
+  CONFIRMATION_TIMEOUT_MS,
+} from "@/lib/constants";
 import { levelColors, levelPrefixes } from "@/lib/log-styles";
 
 interface CommandLogPanelProps {
@@ -21,10 +26,7 @@ interface CommandLogPanelProps {
   maxHeight?: string;
 }
 
-export default function CommandLogPanel({
-  authToken,
-  maxHeight = "200px",
-}: CommandLogPanelProps) {
+export default function CommandLogPanel({ authToken, maxHeight = "200px" }: CommandLogPanelProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const [inputValue, setInputValue] = useState("");
@@ -37,7 +39,10 @@ export default function CommandLogPanel({
   } | null>(null);
 
   // Use the sync logs hook
-  const { logs, isConnected, isLoading, addLocalLog } = useSyncLogs(MAX_LOG_ENTRIES, INITIAL_LOG_FETCH);
+  const { logs, isConnected, isLoading, addLocalLog } = useSyncLogs(
+    MAX_LOG_ENTRIES,
+    INITIAL_LOG_FETCH
+  );
 
   // Command parser
   const { parseCommand, executeCommand, executePurchase, executeRemoval, isExecuting } =
@@ -149,7 +154,15 @@ export default function CommandLogPanel({
 
       return result;
     },
-    [parseCommand, executeCommand, executePurchase, executeRemoval, addLocalLog, pendingPurchase, pendingRemoval]
+    [
+      parseCommand,
+      executeCommand,
+      executePurchase,
+      executeRemoval,
+      addLocalLog,
+      pendingPurchase,
+      pendingRemoval,
+    ]
   );
 
   // Handle key press
@@ -188,7 +201,10 @@ export default function CommandLogPanel({
   );
 
   // Action button handlers
-  const handleCheckClick = createCommandHandler("check", "Enter a domain name to check availability");
+  const handleCheckClick = createCommandHandler(
+    "check",
+    "Enter a domain name to check availability"
+  );
   const handleAddClick = createCommandHandler("add", "Enter a domain name to add from NameSilo");
   const handleRemoveClick = createCommandHandler("remove", "Enter a domain name to remove");
 
@@ -221,19 +237,13 @@ export default function CommandLogPanel({
             <span
               className="w-1.5 h-1.5 rounded-full"
               style={{
-                backgroundColor: isConnected
-                  ? "var(--status-live)"
-                  : "var(--status-failed)",
-                animation: isConnected
-                  ? "status-pulse 2s ease-in-out infinite"
-                  : "none",
+                backgroundColor: isConnected ? "var(--status-live)" : "var(--status-failed)",
+                animation: isConnected ? "status-pulse 2s ease-in-out infinite" : "none",
               }}
               title={isConnected ? "Connected to realtime" : "Disconnected"}
             />
           </div>
-          <span className="text-xs font-mono text-[var(--copper)]">
-            {logs.length} entries
-          </span>
+          <span className="text-xs font-mono text-[var(--copper)]">{logs.length} entries</span>
         </div>
 
         {/* Log content */}
@@ -251,9 +261,7 @@ export default function CommandLogPanel({
               The silence before the first event...
             </div>
           ) : (
-            logs.map((log, i) => (
-              <LogLine key={log.id || i} log={log} />
-            ))
+            logs.map((log, i) => <LogLine key={log.id || i} log={log} />)
           )}
         </div>
 
@@ -273,8 +281,8 @@ export default function CommandLogPanel({
                   pendingPurchase
                     ? `Purchase ${pendingPurchase.domain}? (y/n)`
                     : pendingRemoval
-                    ? `Remove ${pendingRemoval.domain}? (y/n)`
-                    : "domain.online or /help"
+                      ? `Remove ${pendingRemoval.domain}? (y/n)`
+                      : "domain.online or /help"
                 }
                 className="w-full bg-transparent border-none outline-none text-[var(--text-primary)] placeholder:text-[var(--text-muted)]/50"
                 autoComplete="off"
@@ -290,9 +298,7 @@ export default function CommandLogPanel({
                 </span>
               )}
             </div>
-            {isExecuting && (
-              <span className="text-[var(--copper)] animate-pulse">...</span>
-            )}
+            {isExecuting && <span className="text-[var(--copper)] animate-pulse">...</span>}
           </div>
         </div>
       </div>
@@ -361,9 +367,7 @@ function LogLine({ log }: { log: LogEntry }) {
         log.isCommand ? "text-[var(--copper)]" : ""
       }`}
     >
-      <span className="text-[var(--copper-dark)] flex-shrink-0 select-none">
-        [{log.timestamp}]
-      </span>
+      <span className="text-[var(--copper-dark)] flex-shrink-0 select-none">[{log.timestamp}]</span>
       <span
         style={{
           color: log.isCommand ? "var(--copper)" : levelColors[log.level],
@@ -400,7 +404,8 @@ function ActionButton({
     plus: "M12 4v16m8-8H4",
     help: "M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z",
     cart: "M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z",
-    trash: "M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16",
+    trash:
+      "M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16",
     x: "M6 18L18 6M6 6l12 12",
   };
 
@@ -413,26 +418,14 @@ function ActionButton({
         danger
           ? "text-[var(--status-failed)] hover:bg-[var(--status-failed)]/20"
           : highlight
-          ? "text-[var(--status-live)] hover:bg-[var(--status-live)]/20"
-          : "text-[var(--text-muted)] hover:text-[var(--copper)] hover:bg-[var(--copper)]/10"
+            ? "text-[var(--status-live)] hover:bg-[var(--status-live)]/20"
+            : "text-[var(--text-muted)] hover:text-[var(--copper)] hover:bg-[var(--copper)]/10"
       } disabled:opacity-50 disabled:cursor-not-allowed`}
     >
-      <svg
-        className="w-4 h-4"
-        fill="none"
-        stroke="currentColor"
-        viewBox="0 0 24 24"
-      >
-        <path
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          strokeWidth={1.5}
-          d={icons[icon]}
-        />
+      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d={icons[icon]} />
       </svg>
-      <span className="text-[8px] uppercase tracking-wider font-mono">
-        {label}
-      </span>
+      <span className="text-[8px] uppercase tracking-wider font-mono">{label}</span>
     </button>
   );
 }

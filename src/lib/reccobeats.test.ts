@@ -140,12 +140,10 @@ describe("reccobeats", () => {
     });
 
     it("handles response with missing tempo field", async () => {
-      mockFetch
-        .mockResolvedValueOnce(mockTrackLookup("uuid-789"))
-        .mockResolvedValueOnce({
-          ok: true,
-          json: () => Promise.resolve({ energy: 0.8 }), // tempo is missing
-        });
+      mockFetch.mockResolvedValueOnce(mockTrackLookup("uuid-789")).mockResolvedValueOnce({
+        ok: true,
+        json: () => Promise.resolve({ energy: 0.8 }), // tempo is missing
+      });
 
       const result = await getAudioFeatures("test-track-id");
 
@@ -153,12 +151,10 @@ describe("reccobeats", () => {
     });
 
     it("handles response with missing energy field", async () => {
-      mockFetch
-        .mockResolvedValueOnce(mockTrackLookup("uuid-101"))
-        .mockResolvedValueOnce({
-          ok: true,
-          json: () => Promise.resolve({ tempo: 140 }), // energy is missing
-        });
+      mockFetch.mockResolvedValueOnce(mockTrackLookup("uuid-101")).mockResolvedValueOnce({
+        ok: true,
+        json: () => Promise.resolve({ tempo: 140 }), // energy is missing
+      });
 
       const result = await getAudioFeatures("test-track-id");
 

@@ -27,10 +27,7 @@ const TRACKS = {
 
 describe("LRCLIB API Integration", () => {
   it("fetches lyrics for Bohemian Rhapsody", async () => {
-    const result = await getLyrics(
-      TRACKS.bohemianRhapsody.track,
-      TRACKS.bohemianRhapsody.artist
-    );
+    const result = await getLyrics(TRACKS.bohemianRhapsody.track, TRACKS.bohemianRhapsody.artist);
 
     // Should return lyrics with correct metadata
     expect(result).not.toBeNull();
@@ -53,10 +50,7 @@ describe("LRCLIB API Integration", () => {
   });
 
   it("fetches synced lyrics and parses correctly", async () => {
-    const result = await getLyrics(
-      TRACKS.bohemianRhapsody.track,
-      TRACKS.bohemianRhapsody.artist
-    );
+    const result = await getLyrics(TRACKS.bohemianRhapsody.track, TRACKS.bohemianRhapsody.artist);
 
     // Should have synced lyrics (LRC format)
     if (result?.syncedLyrics) {
@@ -80,10 +74,7 @@ describe("LRCLIB API Integration", () => {
   });
 
   it("searches for lyrics by track name", async () => {
-    const result = await searchLyrics(
-      TRACKS.rickRoll.track,
-      TRACKS.rickRoll.artist
-    );
+    const result = await searchLyrics(TRACKS.rickRoll.track, TRACKS.rickRoll.artist);
 
     // Should find the song
     expect(result).not.toBeNull();
@@ -94,10 +85,7 @@ describe("LRCLIB API Integration", () => {
   });
 
   it("returns null for nonexistent tracks", async () => {
-    const result = await getLyrics(
-      TRACKS.nonexistent.track,
-      TRACKS.nonexistent.artist
-    );
+    const result = await getLyrics(TRACKS.nonexistent.track, TRACKS.nonexistent.artist);
 
     // Should gracefully return null
     expect(result).toBeNull();

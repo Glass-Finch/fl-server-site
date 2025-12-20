@@ -11,11 +11,7 @@ export * from "./fixtures";
  * Create a mock fetch Response object for testing
  * Used to mock global.fetch in tests
  */
-export function createMockResponse(
-  data: unknown,
-  ok = true,
-  status = 200
-): Response {
+export function createMockResponse(data: unknown, ok = true, status = 200): Response {
   return {
     ok,
     status,

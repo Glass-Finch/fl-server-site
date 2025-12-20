@@ -77,9 +77,7 @@ async function refreshAccessToken(): Promise<string> {
   const clientSecret = process.env.SPOTIFY_CLIENT_SECRET?.trim();
 
   if (!clientId || !clientSecret) {
-    throw new Error(
-      "Missing Spotify credentials: SPOTIFY_CLIENT_ID or SPOTIFY_CLIENT_SECRET"
-    );
+    throw new Error("Missing Spotify credentials: SPOTIFY_CLIENT_ID or SPOTIFY_CLIENT_SECRET");
   }
 
   const refreshToken = await getRefreshToken();
@@ -188,7 +186,9 @@ export async function getPlaylist(playlistId?: string): Promise<PlaylistResponse
   }
 
   // spotifyFetch returns T | null, but without allow204, null is never returned
-  const result = await spotifyFetch<PlaylistResponse>(`/playlists/${id}?fields=snapshot_id,tracks(items(added_at,track(id,name,artists(name),album(name),external_urls)),total,next)`);
+  const result = await spotifyFetch<PlaylistResponse>(
+    `/playlists/${id}?fields=snapshot_id,tracks(items(added_at,track(id,name,artists(name),album(name),external_urls)),total,next)`
+  );
   if (!result) {
     throw new Error("Unexpected null response from Spotify API");
   }

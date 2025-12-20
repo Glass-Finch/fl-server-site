@@ -8,16 +8,13 @@
  */
 
 import { NextRequest, NextResponse } from "next/server";
-import {
-  getDomainByName,
-  updateDomain,
-  insertLog,
-} from "@/lib/supabase";
+import { getDomainByName, updateDomain, insertLog } from "@/lib/supabase";
 import { getDnsRecords } from "@/lib/namesilo";
 import { getDomainStatus, verifyDomain } from "@/lib/vercel";
 import { isAuthorized } from "@/lib/auth";
 import { normalizeDomainParam } from "@/lib/route-utils";
 import { VERCEL_IP } from "@/lib/constants";
+import { logError } from "@/lib/logger";
 
 // Force dynamic rendering - this route reads headers for auth
 export const dynamic = "force-dynamic";
@@ -49,10 +46,7 @@ export async function POST(
 
     /* v8 ignore if -- @preserve Tested in route-utils.test.ts */
     if (!domain) {
-      return NextResponse.json(
-        { error: "Missing domain parameter" },
-        { status: 400 }
-      );
+      return NextResponse.json({ error: "Missing domain parameter" }, { status: 400 });
     }
 
     await insertLog("info", `Refresh requested: ${domain}`, { domain });
@@ -85,7 +79,6 @@ export async function POST(
         }
       }
     } catch (err) {
-      console.error(`Failed to check Vercel status for ${domain}:`, err);
       // Continue with database values
     }
 
@@ -95,15 +88,12 @@ export async function POST(
 
     try {
       const records = await getDnsRecords(domain);
-      const aRecord = records.find(
-        (r) => r.type === "A" && (r.host === domain || r.host === "")
-      );
+      const aRecord = records.find((r) => r.type === "A" && (r.host === domain || r.host === ""));
       if (aRecord) {
         currentARecord = aRecord.value;
         aRecordCorrect = aRecord.value === VERCEL_IP;
       }
     } catch (err) {
-      console.error(`Failed to check DNS for ${domain}:`, err);
       // Continue without DNS info
     }
 
@@ -140,12 +130,8 @@ export async function POST(
       },
     });
   } catch (error) {
-    console.error("Refresh error:", error);
     const message = error instanceof Error ? error.message : "Unknown error";
-    await insertLog("error", `Refresh failed: ${message}`, { error: message });
-    return NextResponse.json<RefreshResponse>(
-      { success: false, error: message },
-      { status: 500 }
-    );
+    await logError("POST /api/domains/[domain]/refresh", error, { message });
+    return NextResponse.json<RefreshResponse>({ success: false, error: message }, { status: 500 });
   }
 }

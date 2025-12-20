@@ -167,9 +167,7 @@ export async function getLyrics(
  * @param syncedLyrics - LRC format string
  * @returns Array of { time: number (ms), text: string }
  */
-export function parseSyncedLyrics(
-  syncedLyrics: string
-): Array<{ time: number; text: string }> {
+export function parseSyncedLyrics(syncedLyrics: string): Array<{ time: number; text: string }> {
   const lines: Array<{ time: number; text: string }> = [];
   const regex = /\[(\d{2}):(\d{2})\.(\d{2})\]\s*(.*)/g;
 

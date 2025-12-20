@@ -15,6 +15,7 @@ import { getDnsRecords, getDomainInfo, DnsRecord } from "@/lib/namesilo";
 import { isAuthorized } from "@/lib/auth";
 import { normalizeDomainParam } from "@/lib/route-utils";
 import { VERCEL_IP } from "@/lib/constants";
+import { logError } from "@/lib/logger";
 
 // Force dynamic rendering - this route reads headers for auth
 export const dynamic = "force-dynamic";
@@ -60,10 +61,7 @@ export async function GET(
 
     /* v8 ignore if -- @preserve Tested in route-utils.test.ts */
     if (!domain) {
-      return NextResponse.json(
-        { error: "Missing domain parameter" },
-        { status: 400 }
-      );
+      return NextResponse.json({ error: "Missing domain parameter" }, { status: 400 });
     }
 
     await insertLog("info", `Fetching DNS details: ${domain}`, { domain });
@@ -83,7 +81,6 @@ export async function GET(
     try {
       records = await getDnsRecords(domain);
     } catch (err) {
-      console.error(`Failed to fetch DNS records for ${domain}:`, err);
       // Continue - DNS records are optional info
     }
 
@@ -101,14 +98,11 @@ export async function GET(
         };
       }
     } catch (err) {
-      console.error(`Failed to fetch domain info for ${domain}:`, err);
       // Continue - domain info is optional
     }
 
     // Check if A record points to Vercel
-    const aRecord = records.find(
-      (r) => r.type === "A" && (r.host === domain || r.host === "")
-    );
+    const aRecord = records.find((r) => r.type === "A" && (r.host === domain || r.host === ""));
     const hasCorrectARecord = aRecord?.value === VERCEL_IP;
 
     await insertLog("success", `DNS details fetched: ${domain}`, {
@@ -136,9 +130,8 @@ export async function GET(
       expectedARecord: VERCEL_IP,
     });
   } catch (error) {
-    console.error("DNS details error:", error);
     const message = error instanceof Error ? error.message : "Unknown error";
-    await insertLog("error", `DNS details failed: ${message}`, { error: message });
+    await logError("GET /api/domains/[domain]/dns", error, { message });
     return NextResponse.json<DnsDetailsResponse>(
       { success: false, error: message },
       { status: 500 }

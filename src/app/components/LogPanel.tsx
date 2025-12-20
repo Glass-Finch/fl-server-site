@@ -1,12 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import {
-  getRecentLogsClient,
-  subscribeToLogs,
-  SyncLog,
-  LogLevel,
-} from "@/lib/supabase-client";
+import { getRecentLogsClient, subscribeToLogs, SyncLog, LogLevel } from "@/lib/supabase-client";
 import { levelColors, levelPrefixes } from "@/lib/log-styles";
 
 export interface LogEntry {
@@ -82,7 +77,7 @@ export default function LogPanel({ logs: legacyLogs, maxHeight = "180px" }: LogP
   }, []);
 
   // Use legacy logs if provided and no realtime logs yet
-  const displayLogs = logs.length > 0 ? logs : (legacyLogs || []);
+  const displayLogs = logs.length > 0 ? logs : legacyLogs || [];
 
   // Auto-scroll to bottom when new logs arrive
   useEffect(() => {
@@ -114,9 +109,7 @@ export default function LogPanel({ logs: legacyLogs, maxHeight = "180px" }: LogP
             title={isConnected ? "Connected to realtime" : "Disconnected"}
           />
         </div>
-        <span className="text-xs font-mono text-[var(--copper)]">
-          {displayLogs.length} entries
-        </span>
+        <span className="text-xs font-mono text-[var(--copper)]">{displayLogs.length} entries</span>
       </div>
 
       {/* Log content */}
@@ -155,19 +148,21 @@ export default function LogPanel({ logs: legacyLogs, maxHeight = "180px" }: LogP
 }
 
 // Helper function to generate logs from domain data (for initial/fallback display)
-export function generateLogsFromDomains(domains: Array<{
-  domain: string;
-  trackName: string;
-  createdAt: string;
-  registered: boolean;
-  vercelAdded: boolean;
-  verified: boolean;
-  dnsConfigured: boolean;
-  error: string | null;
-}>): LogEntry[] {
+export function generateLogsFromDomains(
+  domains: Array<{
+    domain: string;
+    trackName: string;
+    createdAt: string;
+    registered: boolean;
+    vercelAdded: boolean;
+    verified: boolean;
+    dnsConfigured: boolean;
+    error: string | null;
+  }>
+): LogEntry[] {
   const logs: LogEntry[] = [];
 
-  domains.forEach(domain => {
+  domains.forEach((domain) => {
     const time = new Date(domain.createdAt);
     const timeStr = time.toLocaleTimeString("en-US", {
       hour: "2-digit",

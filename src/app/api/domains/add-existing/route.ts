@@ -14,6 +14,7 @@ import { getDomainByName, insertDomain, insertLog } from "@/lib/supabase";
 import { validateDomain, parseDomainInput } from "@/lib/domain-validation";
 import { addDomainToProject } from "@/lib/vercel";
 import { isAuthorized } from "@/lib/auth";
+import { logError } from "@/lib/logger";
 
 // Force dynamic rendering - this route reads headers for auth
 export const dynamic = "force-dynamic";
@@ -40,27 +41,18 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     try {
       body = await request.json();
     } catch {
-      return NextResponse.json(
-        { error: "Invalid JSON in request body" },
-        { status: 400 }
-      );
+      return NextResponse.json({ error: "Invalid JSON in request body" }, { status: 400 });
     }
     const { domain: domainInput } = body;
 
     if (!domainInput) {
-      return NextResponse.json(
-        { error: "Missing domain parameter" },
-        { status: 400 }
-      );
+      return NextResponse.json({ error: "Missing domain parameter" }, { status: 400 });
     }
 
     // Validate domain format
     const validation = validateDomain(domainInput);
     if (!validation.valid) {
-      return NextResponse.json(
-        { error: validation.error },
-        { status: 400 }
-      );
+      return NextResponse.json({ error: validation.error }, { status: 400 });
     }
 
     const domain = validation.normalized!;
@@ -72,10 +64,10 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     const existing = await getDomainByName(domain);
     if (existing) {
       await insertLog("warn", `Domain already managed: ${domain}`, { domain });
-      return NextResponse.json<AddExistingResponse>({
-        success: false,
-        error: "Domain is already managed in this system",
-      });
+      return NextResponse.json<AddExistingResponse>(
+        { success: false, error: "Domain is already managed in this system" },
+        { status: 409 }
+      );
     }
 
     // Verify ownership via NameSilo
@@ -84,10 +76,10 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 
     if (!isOwned) {
       await insertLog("error", `Domain not found in NameSilo account: ${domain}`, { domain });
-      return NextResponse.json<AddExistingResponse>({
-        success: false,
-        error: "Domain not found in your NameSilo account",
-      });
+      return NextResponse.json<AddExistingResponse>(
+        { success: false, error: "Domain not found in your NameSilo account" },
+        { status: 404 }
+      );
     }
 
     await insertLog("success", `Ownership verified: ${domain}`, { domain });
@@ -119,8 +111,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 
     // Start Vercel setup (async, don't wait)
     addDomainToProject(domain).catch((err) => {
-      console.error(`Vercel setup failed for ${domain}:`, err);
-      insertLog("error", `Vercel setup failed: ${err.message}`, { domain });
+      logError("addDomainToProject", err, { domain });
     });
 
     return NextResponse.json<AddExistingResponse>({
@@ -128,9 +119,8 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       domain,
     });
   } catch (error) {
-    console.error("Add existing domain error:", error);
     const message = error instanceof Error ? error.message : "Unknown error";
-    await insertLog("error", `Add existing failed: ${message}`, { error: message });
+    await logError("POST /api/domains/add-existing", error, { message });
     return NextResponse.json<AddExistingResponse>(
       { success: false, error: message },
       { status: 500 }

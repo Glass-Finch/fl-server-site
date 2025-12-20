@@ -21,15 +21,12 @@ import {
   getTodaySpend,
 } from "./supabase";
 
-const hasCredentials =
-  !!process.env.SUPABASE_URL && !!process.env.SUPABASE_SERVICE_ROLE_KEY;
+const hasCredentials = !!process.env.SUPABASE_URL && !!process.env.SUPABASE_SERVICE_ROLE_KEY;
 
 describe.skipIf(!hasCredentials)("Supabase API Integration", () => {
   beforeAll(() => {
     if (!hasCredentials) {
-      console.log(
-        "Skipping Supabase integration tests: credentials not set"
-      );
+      console.log("Skipping Supabase integration tests: credentials not set");
     }
   });
 

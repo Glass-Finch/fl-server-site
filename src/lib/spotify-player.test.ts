@@ -58,10 +58,12 @@ function createMockPlayerInstance(options: MockPlayerInstanceOptions = {}) {
     seek: options.seek ?? vi.fn(),
     getCurrentState: options.getCurrentState ?? vi.fn(),
     setVolume: options.setVolume ?? vi.fn(),
-    addListener: options.addListener ?? vi.fn((event: string, callback: (state: unknown) => void) => {
-      if (!listeners[event]) listeners[event] = [];
-      listeners[event].push(callback);
-    }),
+    addListener:
+      options.addListener ??
+      vi.fn((event: string, callback: (state: unknown) => void) => {
+        if (!listeners[event]) listeners[event] = [];
+        listeners[event].push(callback);
+      }),
     removeListener: options.removeListener ?? vi.fn(),
   };
 }
@@ -275,12 +277,8 @@ describe("spotify-player", () => {
 
       listeners["initialization_error"][0]({ message: "Init failed" });
 
-      expect(onError).toHaveBeenCalledWith(
-        expect.objectContaining({ message: "Init failed" })
-      );
-      expect(onStateChange).toHaveBeenCalledWith(
-        expect.objectContaining({ error: "Init failed" })
-      );
+      expect(onError).toHaveBeenCalledWith(expect.objectContaining({ message: "Init failed" }));
+      expect(onStateChange).toHaveBeenCalledWith(expect.objectContaining({ error: "Init failed" }));
     });
 
     it("handles 'authentication_error' event", async () => {
@@ -291,12 +289,8 @@ describe("spotify-player", () => {
 
       listeners["authentication_error"][0]({ message: "Auth failed" });
 
-      expect(onError).toHaveBeenCalledWith(
-        expect.objectContaining({ message: "Auth failed" })
-      );
-      expect(onStateChange).toHaveBeenCalledWith(
-        expect.objectContaining({ error: "Auth failed" })
-      );
+      expect(onError).toHaveBeenCalledWith(expect.objectContaining({ message: "Auth failed" }));
+      expect(onStateChange).toHaveBeenCalledWith(expect.objectContaining({ error: "Auth failed" }));
     });
 
     it("handles 'account_error' event - requires premium", async () => {
@@ -324,9 +318,7 @@ describe("spotify-player", () => {
 
       listeners["playback_error"][0]({ message: "Playback failed" });
 
-      expect(onError).toHaveBeenCalledWith(
-        expect.objectContaining({ message: "Playback failed" })
-      );
+      expect(onError).toHaveBeenCalledWith(expect.objectContaining({ message: "Playback failed" }));
       expect(onStateChange).toHaveBeenCalledWith(
         expect.objectContaining({ error: "Playback failed" })
       );
@@ -438,9 +430,7 @@ describe("spotify-player", () => {
       await capturedGetOAuthToken!(callback);
 
       expect(callback).not.toHaveBeenCalled();
-      expect(onError).toHaveBeenCalledWith(
-        expect.objectContaining({ message: "Network error" })
-      );
+      expect(onError).toHaveBeenCalledWith(expect.objectContaining({ message: "Network error" }));
       expect(onStateChange).toHaveBeenCalledWith(
         expect.objectContaining({ error: "Token refresh failed" })
       );

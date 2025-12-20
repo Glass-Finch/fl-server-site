@@ -26,9 +26,8 @@ describe("useSyncLogs", () => {
   beforeEach(async () => {
     vi.clearAllMocks();
     unsubscribeMock = vi.fn();
-    mockSupabaseClient = await import(
-      "@/lib/supabase-client"
-    ) as unknown as typeof mockSupabaseClient;
+    mockSupabaseClient =
+      (await import("@/lib/supabase-client")) as unknown as typeof mockSupabaseClient;
 
     // Default happy path setup
     mockSupabaseClient.getRecentLogsClient.mockResolvedValue([
@@ -100,9 +99,7 @@ describe("useSyncLogs", () => {
 
   describe("error handling", () => {
     it("sets isConnected to false on fetch error", async () => {
-      mockSupabaseClient.getRecentLogsClient.mockRejectedValue(
-        new Error("Network error")
-      );
+      mockSupabaseClient.getRecentLogsClient.mockRejectedValue(new Error("Network error"));
 
       const { result } = renderHook(() => useSyncLogs());
 
@@ -115,9 +112,7 @@ describe("useSyncLogs", () => {
     });
 
     it("exposes error state when fetch fails", async () => {
-      mockSupabaseClient.getRecentLogsClient.mockRejectedValue(
-        new Error("Connection failed")
-      );
+      mockSupabaseClient.getRecentLogsClient.mockRejectedValue(new Error("Connection failed"));
 
       const { result } = renderHook(() => useSyncLogs());
 
@@ -130,9 +125,7 @@ describe("useSyncLogs", () => {
     });
 
     it("sets isLoading to false even on error", async () => {
-      mockSupabaseClient.getRecentLogsClient.mockRejectedValue(
-        new Error("Database error")
-      );
+      mockSupabaseClient.getRecentLogsClient.mockRejectedValue(new Error("Database error"));
 
       const { result } = renderHook(() => useSyncLogs());
 
@@ -306,9 +299,7 @@ describe("useSyncLogs", () => {
       });
 
       expect(result.current.logs).toHaveLength(initialLength + 1);
-      expect(result.current.logs[result.current.logs.length - 1].message).toBe(
-        "New realtime log"
-      );
+      expect(result.current.logs[result.current.logs.length - 1].message).toBe("New realtime log");
     });
   });
 });

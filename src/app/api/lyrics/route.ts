@@ -8,6 +8,7 @@
 export const dynamic = "force-dynamic";
 
 import { NextRequest, NextResponse } from "next/server";
+import { logError } from "@/lib/logger";
 
 const LRCLIB_API = "https://lrclib.net/api/get";
 
@@ -27,10 +28,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   const artist = request.nextUrl.searchParams.get("artist");
 
   if (!title) {
-    return NextResponse.json(
-      { error: "Missing title parameter" },
-      { status: 400 }
-    );
+    return NextResponse.json({ error: "Missing title parameter" }, { status: 400 });
   }
 
   try {
@@ -53,10 +51,15 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     }
 
     if (!response.ok) {
-      return NextResponse.json(
-        { error: "Failed to fetch lyrics" },
-        { status: response.status }
-      );
+      // Pass through rate limit with Retry-After header
+      if (response.status === 429) {
+        const retryAfter = response.headers.get("Retry-After") || "60";
+        return NextResponse.json(
+          { error: "Rate limited by lyrics service" },
+          { status: 429, headers: { "Retry-After": retryAfter } }
+        );
+      }
+      return NextResponse.json({ error: "Failed to fetch lyrics" }, { status: response.status });
     }
 
     const data: LrclibResponse = await response.json();
@@ -81,10 +84,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       instrumental: false,
     });
   } catch (error) {
-    console.error("Lyrics fetch error:", error);
-    return NextResponse.json(
-      { error: "Internal server error" },
-      { status: 500 }
-    );
+    await logError("GET /api/lyrics", error, { title, artist });
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }

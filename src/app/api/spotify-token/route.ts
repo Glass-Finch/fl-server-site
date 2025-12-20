@@ -13,6 +13,7 @@ export const dynamic = "force-dynamic";
 
 import { NextResponse } from "next/server";
 import { getSpotifyTokens, saveSpotifyTokens } from "@/lib/supabase";
+import { logError } from "@/lib/logger";
 
 const SPOTIFY_TOKEN_URL = "https://accounts.spotify.com/api/token";
 const SPOTIFY_API_BASE = "https://api.spotify.com/v1";
@@ -98,20 +99,14 @@ export async function GET(): Promise<NextResponse> {
   const clientSecret = process.env.SPOTIFY_CLIENT_SECRET?.trim();
 
   if (!clientId || !clientSecret) {
-    return NextResponse.json(
-      { error: "Spotify credentials not configured" },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: "Spotify credentials not configured" }, { status: 500 });
   }
 
   let refreshToken: string;
   try {
     refreshToken = await getRefreshToken();
   } catch {
-    return NextResponse.json(
-      { error: "No refresh token available" },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: "No refresh token available" }, { status: 500 });
   }
 
   try {
@@ -130,7 +125,7 @@ export async function GET(): Promise<NextResponse> {
 
     if (!response.ok) {
       const error = await response.text();
-      console.error("Failed to refresh Spotify token:", error);
+      await logError("GET /api/spotify-token", new Error(error), { status: response.status });
       return NextResponse.json(
         { error: "Failed to get access token" },
         { status: response.status }
@@ -172,10 +167,7 @@ export async function GET(): Promise<NextResponse> {
       }
     );
   } catch (error) {
-    console.error("Spotify token error:", error);
-    return NextResponse.json(
-      { error: "Internal server error" },
-      { status: 500 }
-    );
+    await logError("GET /api/spotify-token", error);
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }

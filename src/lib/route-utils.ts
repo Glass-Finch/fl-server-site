@@ -11,9 +11,7 @@
  * @param rawDomain - The raw domain string from route params
  * @returns Normalized domain string or null if invalid
  */
-export function normalizeDomainParam(
-  rawDomain: string | undefined
-): string | null {
+export function normalizeDomainParam(rawDomain: string | undefined): string | null {
   const domain = rawDomain?.toLowerCase().trim();
   return domain || null;
 }

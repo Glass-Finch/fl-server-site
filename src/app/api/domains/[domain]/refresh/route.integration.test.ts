@@ -81,10 +81,10 @@ describe.skipIf(!hasCredentials)("Refresh Route Integration", () => {
     }
 
     const testDomain = domains[0].domain;
-    const request = new NextRequest(
-      new URL(`http://localhost/api/domains/${testDomain}/refresh`),
-      { method: "POST", headers: { Authorization: "Bearer test-secret" } }
-    );
+    const request = new NextRequest(new URL(`http://localhost/api/domains/${testDomain}/refresh`), {
+      method: "POST",
+      headers: { Authorization: "Bearer test-secret" },
+    });
 
     const response = await POST(request, {
       params: Promise.resolve({ domain: testDomain }),

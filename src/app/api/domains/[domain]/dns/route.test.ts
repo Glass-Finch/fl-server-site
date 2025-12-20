@@ -48,7 +48,13 @@ describe("GET /api/domains/[domain]/dns", () => {
   // Sample DNS records
   const mockDnsRecords = [
     { record_id: "rec-1", type: "A", host: "music.online", value: "76.76.21.21", ttl: 3600 },
-    { record_id: "rec-2", type: "TXT", host: "_vercel.music.online", value: "vc-domain-verify=abc123", ttl: 3600 },
+    {
+      record_id: "rec-2",
+      type: "TXT",
+      host: "_vercel.music.online",
+      value: "vc-domain-verify=abc123",
+      ttl: 3600,
+    },
   ];
 
   // Sample NameSilo domain info

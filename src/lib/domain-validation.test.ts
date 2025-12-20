@@ -69,17 +69,13 @@ describe("validateDomainLabel", () => {
     it("rejects labels with special characters", () => {
       const result = validateDomainLabel("cool_domain");
       expect(result.valid).toBe(false);
-      expect(result.error).toBe(
-        "Domain can only contain letters, numbers, and hyphens"
-      );
+      expect(result.error).toBe("Domain can only contain letters, numbers, and hyphens");
     });
 
     it("rejects labels with spaces", () => {
       const result = validateDomainLabel("cool domain");
       expect(result.valid).toBe(false);
-      expect(result.error).toBe(
-        "Domain can only contain letters, numbers, and hyphens"
-      );
+      expect(result.error).toBe("Domain can only contain letters, numbers, and hyphens");
     });
 
     it("rejects labels starting with hyphen", () => {

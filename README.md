@@ -59,6 +59,9 @@ npm install
 npm run dev           # Local development
 npm run build         # Production build
 npm run test:ci       # Run tests with coverage
+npm run lint          # Run ESLint
+npm run format        # Format code with Prettier
+npm run format:check  # Check formatting (CI)
 ```
 
 ## CLI Scripts
@@ -106,6 +109,19 @@ Click the ⋮ menu on any domain row for:
 | `/api/domains/[domain]/remove` | DELETE | Remove from system |
 
 All endpoints require `Authorization: Bearer <SYNC_SECRET>` header.
+
+### API Error Responses
+
+| Status | Meaning |
+|--------|---------|
+| 400 | Invalid request (missing params, bad format) |
+| 401 | Unauthorized (missing or invalid auth header) |
+| 404 | Resource not found |
+| 409 | Conflict (domain already managed) |
+| 429 | Rate limited (check `Retry-After` header) |
+| 500 | Internal server error |
+| 502 | Upstream API failure |
+| 503 | Service unavailable (sync in progress) |
 
 ## Configuration
 

@@ -70,10 +70,7 @@ function findCurrentLineIndex(lines: ParsedLine[], position: number): number {
  * @param position - Current playback position in milliseconds
  * @returns LyricSyncState with current, previous, and next lines
  */
-export function useLyricSync(
-  syncedLyrics: string | null,
-  position: number
-): LyricSyncState {
+export function useLyricSync(syncedLyrics: string | null, position: number): LyricSyncState {
   // Parse lyrics once when they change
   const lines = useMemo(() => {
     if (!syncedLyrics) return [];
@@ -86,17 +83,13 @@ export function useLyricSync(
   }, [lines, position]);
 
   // Get surrounding lines
-  const currentLine = currentIndex >= 0 && currentIndex < lines.length
-    ? lines[currentIndex].text
-    : null;
+  const currentLine =
+    currentIndex >= 0 && currentIndex < lines.length ? lines[currentIndex].text : null;
 
-  const prevLine = currentIndex > 0
-    ? lines[currentIndex - 1].text
-    : null;
+  const prevLine = currentIndex > 0 ? lines[currentIndex - 1].text : null;
 
-  const nextLine = currentIndex >= 0 && currentIndex + 1 < lines.length
-    ? lines[currentIndex + 1].text
-    : null;
+  const nextLine =
+    currentIndex >= 0 && currentIndex + 1 < lines.length ? lines[currentIndex + 1].text : null;
 
   return {
     lines,

@@ -67,13 +67,10 @@ async function getReccoBeatsId(
     return idCache.get(spotifyTrackId)!;
   }
 
-  const response = await fetch(
-    `${RECCOBEATS_API}/v1/track?ids=${spotifyTrackId}`,
-    {
-      headers: { Accept: "application/json" },
-      signal,
-    }
-  );
+  const response = await fetch(`${RECCOBEATS_API}/v1/track?ids=${spotifyTrackId}`, {
+    headers: { Accept: "application/json" },
+    signal,
+  });
 
   if (!response.ok) {
     return null;
@@ -121,13 +118,10 @@ export async function getAudioFeatures(
     }
 
     // Step 2: Fetch audio features using ReccoBeats internal ID
-    const response = await fetch(
-      `${RECCOBEATS_API}/v1/track/${reccoId}/audio-features`,
-      {
-        headers: { Accept: "application/json" },
-        signal,
-      }
-    );
+    const response = await fetch(`${RECCOBEATS_API}/v1/track/${reccoId}/audio-features`, {
+      headers: { Accept: "application/json" },
+      signal,
+    });
 
     if (!response.ok) {
       console.warn(`ReccoBeats API error: ${response.status}`);

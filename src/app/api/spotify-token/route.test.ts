@@ -12,6 +12,7 @@ import { getSpotifyTokens, saveSpotifyTokens } from "@/lib/supabase";
 vi.mock("@/lib/supabase", () => ({
   getSpotifyTokens: vi.fn(),
   saveSpotifyTokens: vi.fn(),
+  insertLog: vi.fn(),
 }));
 
 // Mock fetch
@@ -91,9 +92,7 @@ describe("GET /api/spotify-token", () => {
       expect(response.status).toBe(200);
       expect(json.access_token).toBe("new-access-token");
       expect(json.expires_in).toBe(3600);
-      expect(response.headers.get("Cache-Control")).toBe(
-        "no-store, no-cache, must-revalidate"
-      );
+      expect(response.headers.get("Cache-Control")).toBe("no-store, no-cache, must-revalidate");
     });
 
     it("uses refresh token from Supabase if available", async () => {

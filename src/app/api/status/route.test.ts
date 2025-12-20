@@ -9,6 +9,7 @@ import { NextRequest } from "next/server";
 vi.mock("@/lib/supabase", () => ({
   getPlaylistFromCache: vi.fn(),
   getAllDomains: vi.fn(),
+  insertLog: vi.fn(),
 }));
 
 vi.mock("@/lib/spotify", () => ({

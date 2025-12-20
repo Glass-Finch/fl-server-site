@@ -123,7 +123,13 @@ describe("Dashboard", () => {
 
   it("renders dashboard with initial data", () => {
     render(
-      <Dashboard initialTracks={mockTracks} initialDomains={mockDomains} authToken="test" playlistCover={null} playlistName={null} />
+      <Dashboard
+        initialTracks={mockTracks}
+        initialDomains={mockDomains}
+        authToken="test"
+        playlistCover={null}
+        playlistName={null}
+      />
     );
 
     // Check header renders
@@ -142,7 +148,13 @@ describe("Dashboard", () => {
     // To test isReady: false, we'd need to restructure the mocks
     // For now, we verify the component renders without errors
     render(
-      <Dashboard initialTracks={mockTracks} initialDomains={mockDomains} authToken="test" playlistCover={null} playlistName={null} />
+      <Dashboard
+        initialTracks={mockTracks}
+        initialDomains={mockDomains}
+        authToken="test"
+        playlistCover={null}
+        playlistName={null}
+      />
     );
 
     // Component should render the header
@@ -181,13 +193,31 @@ describe("Dashboard", () => {
     });
 
     const tracksWithIds = [
-      { name: "Track 1", artists: "Artist 1", addedAt: "2024-01-01T00:00:00Z", spotifyUrl: null, trackId: "id-1" },
-      { name: "Track 2", artists: "Artist 2", addedAt: "2024-01-02T00:00:00Z", spotifyUrl: null, trackId: "id-2" },
+      {
+        name: "Track 1",
+        artists: "Artist 1",
+        addedAt: "2024-01-01T00:00:00Z",
+        spotifyUrl: null,
+        trackId: "id-1",
+      },
+      {
+        name: "Track 2",
+        artists: "Artist 2",
+        addedAt: "2024-01-02T00:00:00Z",
+        spotifyUrl: null,
+        trackId: "id-2",
+      },
       { name: "Track 3", artists: "Artist 3", addedAt: "2024-01-03T00:00:00Z", spotifyUrl: null }, // No trackId
     ];
 
     render(
-      <Dashboard initialTracks={tracksWithIds} initialDomains={mockDomains} authToken="test" playlistCover={null} playlistName={null} />
+      <Dashboard
+        initialTracks={tracksWithIds}
+        initialDomains={mockDomains}
+        authToken="test"
+        playlistCover={null}
+        playlistName={null}
+      />
     );
 
     // Effect runs synchronously in test environment after initial render
@@ -197,7 +227,13 @@ describe("Dashboard", () => {
 
   it("renders shuffle and repeat buttons in player controls", () => {
     render(
-      <Dashboard initialTracks={mockTracks} initialDomains={mockDomains} authToken="test" playlistCover={null} playlistName={null} />
+      <Dashboard
+        initialTracks={mockTracks}
+        initialDomains={mockDomains}
+        authToken="test"
+        playlistCover={null}
+        playlistName={null}
+      />
     );
 
     // SpotifyPlayer should render shuffle and repeat buttons

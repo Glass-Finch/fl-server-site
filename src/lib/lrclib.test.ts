@@ -227,12 +227,10 @@ describe("lrclib", () => {
     it("falls back to search on 404", async () => {
       const searchResult = { ...mockResult, trackName: "Found via search" };
 
-      mockFetch
-        .mockResolvedValueOnce({ ok: false, status: 404 })
-        .mockResolvedValueOnce({
-          ok: true,
-          json: () => Promise.resolve([searchResult]),
-        });
+      mockFetch.mockResolvedValueOnce({ ok: false, status: 404 }).mockResolvedValueOnce({
+        ok: true,
+        json: () => Promise.resolve([searchResult]),
+      });
 
       const result = await getLyrics("Test Song", "Test Artist");
 

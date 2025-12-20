@@ -133,7 +133,10 @@ describe("spotify", () => {
 
       // First page of 50 tracks
       const page1Tracks = Array.from({ length: 50 }, (_, i) =>
-        createTrackFixture(`track${i + 1}`, `2025-12-${String(10 - Math.floor(i / 10)).padStart(2, "0")}T10:00:00Z`)
+        createTrackFixture(
+          `track${i + 1}`,
+          `2025-12-${String(10 - Math.floor(i / 10)).padStart(2, "0")}T10:00:00Z`
+        )
       );
 
       mockFetch.mockResolvedValueOnce({
@@ -513,9 +516,7 @@ describe("spotify", () => {
 
       // Token refresh should only be called once
       const tokenCalls = mockFetch.mock.calls.filter(
-        (call) =>
-          typeof call[0] === "string" &&
-          call[0].includes("accounts.spotify.com/api/token")
+        (call) => typeof call[0] === "string" && call[0].includes("accounts.spotify.com/api/token")
       );
       expect(tokenCalls).toHaveLength(1);
     });
@@ -548,9 +549,7 @@ describe("spotify", () => {
       await getAllPlaylistTracksWithSnapshot();
 
       const tokenCall = mockFetch.mock.calls.find(
-        (call) =>
-          typeof call[0] === "string" &&
-          call[0].includes("accounts.spotify.com/api/token")
+        (call) => typeof call[0] === "string" && call[0].includes("accounts.spotify.com/api/token")
       );
       const body = tokenCall![1].body as URLSearchParams;
       expect(body.get("refresh_token")).toBe("test-refresh-token");
@@ -583,9 +582,7 @@ describe("spotify", () => {
       await getAllPlaylistTracksWithSnapshot();
 
       const tokenCall = mockFetch.mock.calls.find(
-        (call) =>
-          typeof call[0] === "string" &&
-          call[0].includes("accounts.spotify.com/api/token")
+        (call) => typeof call[0] === "string" && call[0].includes("accounts.spotify.com/api/token")
       );
       const headers = tokenCall![1].headers as Record<string, string>;
       // Base64 of "test-client-id:test-client-secret" (trimmed values)
@@ -953,9 +950,7 @@ describe("spotify", () => {
 
       // Verify the correct endpoint was called
       const playerCalls = mockFetch.mock.calls.filter(
-        (call) =>
-          typeof call[0] === "string" &&
-          call[0].includes("me/player/currently-playing")
+        (call) => typeof call[0] === "string" && call[0].includes("me/player/currently-playing")
       );
       expect(playerCalls).toHaveLength(1);
     });
@@ -997,9 +992,7 @@ describe("spotify", () => {
       mockFetch.mockResolvedValueOnce({
         ok: true,
         json: () =>
-          Promise.resolve([
-            { url: "https://example.com/large.jpg", height: 640, width: 640 },
-          ]),
+          Promise.resolve([{ url: "https://example.com/large.jpg", height: 640, width: 640 }]),
       });
 
       const result = await getPlaylistInfo();
@@ -1100,9 +1093,7 @@ describe("spotify", () => {
 
       // Verify custom ID was used in API calls (info + images = 2 calls)
       const playlistCalls = mockFetch.mock.calls.filter(
-        (call) =>
-          typeof call[0] === "string" &&
-          call[0].includes("custom-playlist-id")
+        (call) => typeof call[0] === "string" && call[0].includes("custom-playlist-id")
       );
       expect(playlistCalls.length).toBe(2);
     });

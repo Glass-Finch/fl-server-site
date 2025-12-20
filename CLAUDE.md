@@ -111,6 +111,35 @@ Before any PR:
 - Define interfaces for all data shapes
 - Use union types for finite options
 
+### API Error Handling
+
+All API routes use consistent error handling via `src/lib/logger.ts`:
+
+```typescript
+import { logError } from "@/lib/logger";
+
+// In catch blocks:
+catch (error) {
+  await logError("POST /api/route-name", error, { contextData });
+  return NextResponse.json({ error: message }, { status: 500 });
+}
+```
+
+**HTTP Status Codes:**
+
+| Code | Usage |
+|------|-------|
+| 400 | Validation errors (missing params, invalid input) |
+| 401 | Authentication failures |
+| 404 | Resource not found |
+| 409 | Conflict (e.g., domain already managed) |
+| 429 | Rate limited (include `Retry-After` header) |
+| 500 | Internal server error |
+| 502 | Upstream API failure (e.g., NameSilo registration failed) |
+| 503 | Service unavailable (e.g., sync in progress) |
+
+**Debug Mode:** Set `DEBUG_MODE=true` to include stack traces in logs.
+
 ---
 
 ## Testing Standards
@@ -236,6 +265,7 @@ GitHub Actions (5 min cron)
 | `src/lib/supabase.ts` | Database operations |
 | `src/lib/budget.ts` | Spending limits |
 | `src/lib/auth.ts` | Shared API authentication |
+| `src/lib/logger.ts` | Centralized error logging |
 
 ### Database Tables (Supabase)
 
@@ -471,60 +501,6 @@ The waveform uses HTML5 Canvas with multi-layer sine waves:
 
 ---
 
-## Active Plan: Test Suite Cleanup (dev-6 Branch)
-
-**Status:** 704 tests, +3,428 lines added, ~1,000 lines to reduce
-
-### Critical Issues Found (Code Review Dec 2025)
-
-#### 1. Dead Code in Test Utilities (259 lines - DELETE)
-
-| File | Lines | Usage |
-|------|-------|-------|
-| `src/test/utils/mock-setup.ts` | 162 | **0%** - Never integrated |
-| `src/test/utils/test-helpers.ts` | 97 | **0%** - Never integrated |
-
-**Lesson:** Created utilities but didn't migrate tests to use them. Scope creep.
-
-#### 2. Weak Assertions Still Present
-
-| File | Lines | Issue |
-|------|-------|-------|
-| `spotify-player.test.ts` | 486, 658 | `.not.toHaveBeenCalled()` - no positive assertion |
-| `spotify-player.test.ts` | 145-150 | `.toHaveProperty()` - doesn't verify callable |
-| `status/route.test.ts` | 205, 223, 263 | `.toBeUndefined()` - ambiguous |
-| `spotify-token/route.test.ts` | 119-127 | Missing fetch parameter verification |
-
-#### 3. Duplicate Test Patterns (500+ lines)
-
-- `spotify.test.ts`: SPOTIFY_PLAYLIST_ID tested 4x (lines 236, 403, 431, 450)
-- Lock tests: 7 tests for same mechanism (supabase.test.ts 144-291)
-- "Returns null/empty" pattern: 15+ instances across files
-
-### Reduction Targets
-
-| Category | Lines | Method |
-|----------|-------|--------|
-| Delete dead utilities | 259 | DELETE mock-setup.ts, test-helpers.ts |
-| Consolidate env var tests | 100 | 30 tests → `it.each()` |
-| Consolidate error handling | 150 | Shared helper |
-| Consolidate lock tests | 80 | 7 tests → 3 |
-| spotify-player.test.ts DRY | 300 | Setup helper |
-| **TOTAL** | **~1,000** | |
-
-### Execution Order
-
-1. ~~Create GitHub issues~~ ✅ (#152, #153, #154, #155)
-2. ~~Create test utilities~~ ✅ (but not adopted - see dead code above)
-3. ~~Fix weak assertions~~ ✅ (#154 closed)
-4. ~~Add integration tests~~ ✅ (#155 closed)
-5. **Delete dead utilities** (P0)
-6. **Fix remaining weak assertions** (P1)
-7. **Consolidate duplicate patterns** (P2)
-8. Update Issue #153 with actual reduction
-
----
-
 ## Past Incidents (Learn From These)
 
 ### Unauthorized Deployments
@@ -551,6 +527,9 @@ AI wrote tests with assertions like `not.toBe(401)` that passed even when code w
 npm run build                         # Build and check for errors
 npm run test:ci                       # Run tests with coverage
 npm run dev                           # Local development
+npm run lint                          # Run ESLint
+npm run format                        # Format code with Prettier
+npm run format:check                  # Check formatting (for CI)
 npm run list-domains                  # List all registered domains
 npm run disable-domain <domain>       # Block a domain (404)
 npm run enable-domain <domain>        # Re-enable a domain

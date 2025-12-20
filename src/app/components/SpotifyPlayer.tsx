@@ -45,7 +45,19 @@ export default function SpotifyPlayer({
   playlistCover,
   playlistName,
 }: SpotifyPlayerProps) {
-  const { currentTrack, isPlaying, isConnecting, isReady, position, duration, volume, shuffle, repeatMode, error, deviceId } = state;
+  const {
+    currentTrack,
+    isPlaying,
+    isConnecting,
+    isReady,
+    position,
+    duration,
+    volume,
+    shuffle,
+    repeatMode,
+    error,
+    deviceId,
+  } = state;
   const [showVolumePopup, setShowVolumePopup] = useState(false);
   const volumeRef = useRef<HTMLDivElement>(null);
 
@@ -88,9 +100,7 @@ export default function SpotifyPlayer({
             className="w-3 h-3 rounded-full bg-[var(--copper)]"
             style={{ animation: "status-pulse 2s ease-in-out infinite" }}
           />
-          <span className="text-sm text-[var(--text-muted)]">
-            Connecting to Spotify...
-          </span>
+          <span className="text-sm text-[var(--text-muted)]">Connecting to Spotify...</span>
         </div>
       </div>
     );
@@ -101,9 +111,7 @@ export default function SpotifyPlayer({
     return (
       <div className="rounded-sm bg-[var(--bg-panel)]">
         <div className="px-4 py-8 flex flex-col items-center justify-center gap-3">
-          <span className="text-sm text-[var(--status-failed)]">
-            {error}
-          </span>
+          <span className="text-sm text-[var(--status-failed)]">{error}</span>
           {error.includes("Premium") && (
             <span className="text-xs text-[var(--text-muted)]">
               Spotify Premium is required for playback
@@ -119,9 +127,7 @@ export default function SpotifyPlayer({
     return (
       <div className="rounded-sm bg-[var(--bg-panel)]">
         <div className="px-4 py-8 flex flex-col items-center justify-center gap-3">
-          <span className="text-sm text-[var(--text-muted)]">
-            No track playing
-          </span>
+          <span className="text-sm text-[var(--text-muted)]">No track playing</span>
           {deviceId && (
             <button
               onClick={controls.transferPlayback}
@@ -339,9 +345,7 @@ export default function SpotifyPlayer({
               PLAYLIST
             </span>
             {playlistName && (
-              <span className="text-xs text-[var(--copper)] truncate">
-                {playlistName}
-              </span>
+              <span className="text-xs text-[var(--copper)] truncate">{playlistName}</span>
             )}
           </div>
           <div className="max-h-[144px] overflow-y-auto">
@@ -362,9 +366,10 @@ export default function SpotifyPlayer({
                   disabled={!track.trackId}
                   className={`
                     w-full px-3 py-1.5 flex items-center gap-3 text-left transition-colors
-                    ${isCurrentTrack
-                      ? "bg-[var(--bg-elevated)]"
-                      : "hover:bg-[var(--bg-elevated)] hover:bg-opacity-50"
+                    ${
+                      isCurrentTrack
+                        ? "bg-[var(--bg-elevated)]"
+                        : "hover:bg-[var(--bg-elevated)] hover:bg-opacity-50"
                     }
                     disabled:cursor-default
                   `}
@@ -380,12 +385,12 @@ export default function SpotifyPlayer({
 
                   {/* Track info */}
                   <div className="flex-1 min-w-0">
-                    <p className={`text-xs truncate ${isCurrentTrack ? "text-[var(--copper)]" : "text-[var(--text-primary)]"}`}>
+                    <p
+                      className={`text-xs truncate ${isCurrentTrack ? "text-[var(--copper)]" : "text-[var(--text-primary)]"}`}
+                    >
                       {track.name}
                     </p>
-                    <p className="text-xs text-[var(--text-muted)] truncate">
-                      {track.artists}
-                    </p>
+                    <p className="text-xs text-[var(--text-muted)] truncate">{track.artists}</p>
                   </div>
 
                   {/* Added timestamp */}

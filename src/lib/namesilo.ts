@@ -96,9 +96,7 @@ interface NameSiloResponse {
  * Check availability of multiple domains
  * Batches up to 200 domains per request (API limit)
  */
-export async function checkAvailability(
-  domains: string[]
-): Promise<AvailabilityResult> {
+export async function checkAvailability(domains: string[]): Promise<AvailabilityResult> {
   const apiKey = getApiKey();
 
   // NameSilo accepts comma-separated domains
@@ -176,9 +174,7 @@ export async function checkAvailability(
 /**
  * Register a domain for 1 year
  */
-export async function registerDomain(
-  domain: string
-): Promise<RegistrationResult> {
+export async function registerDomain(domain: string): Promise<RegistrationResult> {
   const apiKey = getApiKey();
 
   const url = `${NAMESILO_API_BASE}/registerDomain?version=1&type=json&key=${apiKey}&domain=${encodeURIComponent(domain)}&years=1&private=0&auto_renew=0`;
@@ -235,9 +231,7 @@ export async function addDnsRecord(
   const data: NameSiloResponse = await response.json();
 
   if (data.reply.code !== "300") {
-    throw new Error(
-      `NameSilo DNS error ${data.reply.code}: ${data.reply.detail}`
-    );
+    throw new Error(`NameSilo DNS error ${data.reply.code}: ${data.reply.detail}`);
   }
 }
 
@@ -275,19 +269,13 @@ export async function setVercelARecord(domain: string): Promise<void> {
   const listData: DnsListResponse = await listResponse.json();
 
   if (String(listData.reply.code) !== "300") {
-    throw new Error(
-      `NameSilo DNS list error ${listData.reply.code}: ${listData.reply.detail}`
-    );
+    throw new Error(`NameSilo DNS list error ${listData.reply.code}: ${listData.reply.detail}`);
   }
 
   // Find and delete any existing root A records (not pointing to Vercel)
   const records = listData.reply.resource_record || [];
   for (const record of records) {
-    if (
-      record.type === "A" &&
-      record.host === domain &&
-      record.value !== VERCEL_IP
-    ) {
+    if (record.type === "A" && record.host === domain && record.value !== VERCEL_IP) {
       console.log(`Deleting old A record: ${record.value}`);
       const deleteUrl = `${NAMESILO_API_BASE}/dnsDeleteRecord?version=1&type=json&key=${apiKey}&domain=${encodeURIComponent(domain)}&rrid=${record.record_id}`;
       await rateLimitedFetch(deleteUrl);
@@ -318,9 +306,7 @@ export async function setVercelARecord(domain: string): Promise<void> {
     const addData: NameSiloResponse = await addResponse.json();
 
     if (String(addData.reply.code) !== "300") {
-      throw new Error(
-        `NameSilo DNS add error ${addData.reply.code}: ${addData.reply.detail}`
-      );
+      throw new Error(`NameSilo DNS add error ${addData.reply.code}: ${addData.reply.detail}`);
     }
 
     console.log(`Added A record: ${domain} -> ${VERCEL_IP}`);

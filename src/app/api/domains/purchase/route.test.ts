@@ -126,7 +126,7 @@ describe("POST /api/domains/purchase", () => {
     const response = await POST(request);
     const json = await response.json();
 
-    expect(response.status).toBe(200);
+    expect(response.status).toBe(409);
     expect(json.success).toBe(false);
     expect(json.error).toBe("Domain is already managed in this system");
     // Should NOT proceed to registration
@@ -145,7 +145,7 @@ describe("POST /api/domains/purchase", () => {
     const response = await POST(request);
     const json = await response.json();
 
-    expect(response.status).toBe(200);
+    expect(response.status).toBe(503);
     expect(json.success).toBe(false);
     expect(json.error).toBe("Another sync is in progress. Try again in a moment.");
   });
@@ -165,7 +165,7 @@ describe("POST /api/domains/purchase", () => {
     const response = await POST(request);
     const json = await response.json();
 
-    expect(response.status).toBe(200);
+    expect(response.status).toBe(400);
     expect(json.success).toBe(false);
     expect(json.error).toBe("Domain is not available for purchase");
     // Should release lock even on failure - verify lock ID pattern
@@ -338,7 +338,7 @@ describe("POST /api/domains/purchase", () => {
     const response = await POST(request);
     const json = await response.json();
 
-    expect(response.status).toBe(200);
+    expect(response.status).toBe(502);
     expect(json.success).toBe(false);
     expect(json.error).toBe("Registration failed: Domain already registered");
     // Should NOT insert domain or record cost on failure
@@ -412,10 +412,7 @@ describe("POST /api/domains/purchase", () => {
     // Empty domain param is tested in route-utils.test.ts
 
     it("returns 400 for whitespace-only domain", async () => {
-      const request = createRequest(
-        { domain: "   " },
-        { Authorization: "Bearer test-secret" }
-      );
+      const request = createRequest({ domain: "   " }, { Authorization: "Bearer test-secret" });
 
       const response = await POST(request);
       const json = await response.json();
@@ -491,11 +488,11 @@ describe("POST /api/domains/purchase", () => {
       // Wait for async catch callback to execute
       await new Promise((resolve) => setTimeout(resolve, 10));
 
-      // Verify the error was logged (catch callback executed)
+      // Verify the error was logged via logError (catch callback executed)
       expect(mockSupabase.insertLog).toHaveBeenCalledWith(
         "error",
-        "Vercel setup failed: Vercel API error",
-        { domain: "music.online" }
+        "addDomainToProject: Vercel API error",
+        { fn: "addDomainToProject", domain: "music.online" }
       );
     });
 
@@ -571,7 +568,7 @@ describe("POST /api/domains/purchase", () => {
     it("allows non-premium domain at exactly $50 boundary", async () => {
       mockSupabase.getDomainByName.mockResolvedValue(null);
       mockNamesilo.checkAvailability.mockResolvedValue({
-        available: [{ domain: "boundary.online", price: 50.00, premium: 0, renew: 8.99 }],
+        available: [{ domain: "boundary.online", price: 50.0, premium: 0, renew: 8.99 }],
         unavailable: [],
       });
       mockBudget.canAffordDomain.mockResolvedValue(true);
@@ -589,14 +586,14 @@ describe("POST /api/domains/purchase", () => {
       // $50 exactly with premium: 0 should NOT require override (only premium > $50 does)
       expect(response.status).toBe(200);
       expect(json.success).toBe(true);
-      expect(json.price).toBe(50.00);
+      expect(json.price).toBe(50.0);
     });
 
     it("requires override for premium domain at exactly $50 boundary", async () => {
       mockSupabase.getDomainByName.mockResolvedValue(null);
       mockNamesilo.checkAvailability.mockResolvedValue({
         // Premium domain at exactly $50 should NOT require override (code says > $50)
-        available: [{ domain: "premium50.online", price: 50.00, premium: 1, renew: 19.99 }],
+        available: [{ domain: "premium50.online", price: 50.0, premium: 1, renew: 19.99 }],
         unavailable: [],
       });
       mockBudget.canAffordDomain.mockResolvedValue(true);
@@ -657,7 +654,7 @@ describe("POST /api/domains/purchase", () => {
       const response = await POST(request);
       const json = await response.json();
 
-      expect(response.status).toBe(200);
+      expect(response.status).toBe(400);
       expect(json.success).toBe(false);
       expect(json.error).toBe("Domain is not available for purchase");
       expect(mockNamesilo.registerDomain).not.toHaveBeenCalled();
@@ -705,7 +702,7 @@ describe("POST /api/domains/purchase", () => {
       const response = await POST(request);
       const json = await response.json();
 
-      expect(response.status).toBe(200);
+      expect(response.status).toBe(502);
       expect(json.success).toBe(false);
       expect(json.error).toBe("Registration failed: Insufficient account balance");
       // Should NOT record cost or insert domain

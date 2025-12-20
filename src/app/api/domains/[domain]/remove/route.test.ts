@@ -50,7 +50,9 @@ describe("DELETE /api/domains/[domain]/remove", () => {
 
   it("returns 401 when not authorized", async () => {
     const request = createRequest();
-    const response = await DELETE(request, { params: Promise.resolve({ domain: "mydomain.online" }) });
+    const response = await DELETE(request, {
+      params: Promise.resolve({ domain: "mydomain.online" }),
+    });
     const json = await response.json();
 
     expect(response.status).toBe(401);
@@ -64,7 +66,9 @@ describe("DELETE /api/domains/[domain]/remove", () => {
     });
 
     const request = createRequest({ Authorization: "Bearer test-secret" });
-    const response = await DELETE(request, { params: Promise.resolve({ domain: "mydomain.online" }) });
+    const response = await DELETE(request, {
+      params: Promise.resolve({ domain: "mydomain.online" }),
+    });
     const json = await response.json();
 
     expect(response.status).toBe(200);
@@ -80,7 +84,9 @@ describe("DELETE /api/domains/[domain]/remove", () => {
     });
 
     const request = createRequest({ Authorization: "Bearer test-secret" });
-    const response = await DELETE(request, { params: Promise.resolve({ domain: "notfound.online" }) });
+    const response = await DELETE(request, {
+      params: Promise.resolve({ domain: "notfound.online" }),
+    });
     const json = await response.json();
 
     expect(response.status).toBe(200);
@@ -92,7 +98,9 @@ describe("DELETE /api/domains/[domain]/remove", () => {
     mockSupabase.removeDomain.mockRejectedValue(new Error("Database error"));
 
     const request = createRequest({ Authorization: "Bearer test-secret" });
-    const response = await DELETE(request, { params: Promise.resolve({ domain: "mydomain.online" }) });
+    const response = await DELETE(request, {
+      params: Promise.resolve({ domain: "mydomain.online" }),
+    });
     const json = await response.json();
 
     expect(response.status).toBe(500);
@@ -143,7 +151,9 @@ describe("DELETE /api/domains/[domain]/remove", () => {
     });
 
     const request = createRequest({ Authorization: "Bearer test-secret" });
-    const response = await DELETE(request, { params: Promise.resolve({ domain: "mydomain.online" }) });
+    const response = await DELETE(request, {
+      params: Promise.resolve({ domain: "mydomain.online" }),
+    });
     const json = await response.json();
 
     // Should still succeed overall
@@ -187,7 +197,9 @@ describe("DELETE /api/domains/[domain]/remove", () => {
       });
 
       const request = createRequest({ Authorization: "Bearer test-secret" });
-      const response = await DELETE(request, { params: Promise.resolve({ domain: "mydomain.online" }) });
+      const response = await DELETE(request, {
+        params: Promise.resolve({ domain: "mydomain.online" }),
+      });
       const json = await response.json();
 
       expect(response.status).toBe(200);
@@ -204,7 +216,9 @@ describe("DELETE /api/domains/[domain]/remove", () => {
       });
 
       const request = createRequest({ Authorization: "Bearer test-secret" });
-      const response = await DELETE(request, { params: Promise.resolve({ domain: "MYDOMAIN.ONLINE" }) });
+      const response = await DELETE(request, {
+        params: Promise.resolve({ domain: "MYDOMAIN.ONLINE" }),
+      });
       const json = await response.json();
 
       expect(response.status).toBe(200);
@@ -220,7 +234,9 @@ describe("DELETE /api/domains/[domain]/remove", () => {
       });
 
       const request = createRequest({ Authorization: "Bearer test-secret" });
-      const response = await DELETE(request, { params: Promise.resolve({ domain: "  mydomain.online  " }) });
+      const response = await DELETE(request, {
+        params: Promise.resolve({ domain: "  mydomain.online  " }),
+      });
       const json = await response.json();
 
       expect(response.status).toBe(200);
@@ -238,7 +254,9 @@ describe("DELETE /api/domains/[domain]/remove", () => {
       mockSupabase.removeDomain.mockRejectedValue(new Error("Connection timeout"));
 
       const request = createRequest({ Authorization: "Bearer test-secret" });
-      const response = await DELETE(request, { params: Promise.resolve({ domain: "mydomain.online" }) });
+      const response = await DELETE(request, {
+        params: Promise.resolve({ domain: "mydomain.online" }),
+      });
       const json = await response.json();
 
       expect(response.status).toBe(500);
@@ -253,7 +271,9 @@ describe("DELETE /api/domains/[domain]/remove", () => {
       });
 
       const request = createRequest({ Authorization: "Bearer test-secret" });
-      const response = await DELETE(request, { params: Promise.resolve({ domain: "mydomain.online" }) });
+      const response = await DELETE(request, {
+        params: Promise.resolve({ domain: "mydomain.online" }),
+      });
       const json = await response.json();
 
       // Should still succeed - Vercel errors are logged but don't block
@@ -271,7 +291,9 @@ describe("DELETE /api/domains/[domain]/remove", () => {
       mockSupabase.removeDomain.mockRejectedValue("string error from db");
 
       const request = createRequest({ Authorization: "Bearer test-secret" });
-      const response = await DELETE(request, { params: Promise.resolve({ domain: "mydomain.online" }) });
+      const response = await DELETE(request, {
+        params: Promise.resolve({ domain: "mydomain.online" }),
+      });
       const json = await response.json();
 
       expect(response.status).toBe(500);

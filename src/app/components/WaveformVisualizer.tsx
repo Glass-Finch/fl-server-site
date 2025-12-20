@@ -52,7 +52,8 @@ export default function WaveformVisualizer({
     } else {
       // Idle: gentle breathing animation
       const breathPhase = (Date.now() % BREATHING_CYCLE_MS) / BREATHING_CYCLE_MS;
-      const breathValue = WAVEFORM_BREATH_MIN + WAVEFORM_BREATH_RANGE * Math.sin(breathPhase * Math.PI * 2);
+      const breathValue =
+        WAVEFORM_BREATH_MIN + WAVEFORM_BREATH_RANGE * Math.sin(breathPhase * Math.PI * 2);
       siriWaveRef.current.setAmplitude(breathValue);
       siriWaveRef.current.setSpeed(0.02);
     }

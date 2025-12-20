@@ -1,6 +1,7 @@
 import { getAllDomains, getPlaylistFromCache } from "@/lib/supabase";
 import type { PlaylistTrack } from "@/lib/spotify";
 import { getPlaylistInfo } from "@/lib/spotify";
+import { logError } from "@/lib/logger";
 import Dashboard from "./Dashboard";
 
 // ISR: Revalidate every 5 minutes (#70)
@@ -21,7 +22,7 @@ export default async function Home() {
       getPlaylistInfo(),
     ]);
   } catch (error) {
-    console.error("Failed to fetch initial data:", error);
+    await logError("Home/fetchInitialData", error);
     // Page loads with empty data instead of crashing
   }
 

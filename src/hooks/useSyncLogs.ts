@@ -10,12 +10,7 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
-import {
-  getRecentLogsClient,
-  subscribeToLogs,
-  SyncLog,
-  LogLevel,
-} from "@/lib/supabase-client";
+import { getRecentLogsClient, subscribeToLogs, SyncLog, LogLevel } from "@/lib/supabase-client";
 
 export interface LogEntry {
   id?: string;
