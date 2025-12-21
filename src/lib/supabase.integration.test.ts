@@ -21,12 +21,21 @@ import {
   getTodaySpend,
 } from "./supabase";
 
-const hasCredentials = !!process.env.SUPABASE_URL && !!process.env.SUPABASE_SERVICE_ROLE_KEY;
+// Skip in CI (uses dummy credentials) or if no real credentials
+const isCI = !!process.env.CI;
+const hasRealCredentials =
+  !!process.env.SUPABASE_URL &&
+  !process.env.SUPABASE_URL.includes("test.supabase.co") &&
+  !!process.env.SUPABASE_SERVICE_ROLE_KEY &&
+  !process.env.SUPABASE_SERVICE_ROLE_KEY.startsWith("test-");
+const shouldRun = hasRealCredentials && !isCI;
 
-describe.skipIf(!hasCredentials)("Supabase API Integration", () => {
+describe.skipIf(!shouldRun)("Supabase API Integration", () => {
   beforeAll(() => {
-    if (!hasCredentials) {
-      console.log("Skipping Supabase integration tests: credentials not set");
+    if (!shouldRun) {
+      console.log(
+        "Skipping Supabase integration tests: requires real credentials and non-CI environment"
+      );
     }
   });
 

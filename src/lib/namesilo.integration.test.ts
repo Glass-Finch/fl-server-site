@@ -15,12 +15,18 @@
 import { describe, it, expect, beforeAll } from "vitest";
 import { checkAvailability, listOwnedDomains } from "./namesilo";
 
-const hasApiKey = !!process.env.NAMESILO_API_KEY;
+// Skip in CI (uses dummy credentials) or if no real API key
+const isCI = !!process.env.CI;
+const hasRealApiKey =
+  !!process.env.NAMESILO_API_KEY && !process.env.NAMESILO_API_KEY.startsWith("test-");
+const shouldRun = hasRealApiKey && !isCI;
 
-describe.skipIf(!hasApiKey)("NameSilo API Integration", () => {
+describe.skipIf(!shouldRun)("NameSilo API Integration", () => {
   beforeAll(() => {
-    if (!hasApiKey) {
-      console.log("Skipping NameSilo integration tests: NAMESILO_API_KEY not set");
+    if (!shouldRun) {
+      console.log(
+        "Skipping NameSilo integration tests: requires real API key and non-CI environment"
+      );
     }
   });
 
