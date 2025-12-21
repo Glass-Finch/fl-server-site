@@ -119,7 +119,7 @@ export function useFetchLyrics(
       }
     }
 
-    fetchLyrics();
+    void fetchLyrics();
 
     // Cleanup: abort request on unmount or when deps change
     return () => controller.abort();

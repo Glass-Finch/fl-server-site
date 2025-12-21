@@ -51,10 +51,7 @@ function saveRecentSearch(query: string): void {
     const normalized = query.trim().toLowerCase();
     const recent = getRecentSearches().filter((s) => s.toLowerCase() !== normalized);
     recent.unshift(normalized);
-    localStorage.setItem(
-      RECENT_SEARCHES_KEY,
-      JSON.stringify(recent.slice(0, MAX_RECENT_SEARCHES))
-    );
+    localStorage.setItem(RECENT_SEARCHES_KEY, JSON.stringify(recent.slice(0, MAX_RECENT_SEARCHES)));
   } catch {
     // Ignore localStorage errors (quota exceeded, private browsing, etc.)
   }
@@ -135,9 +132,8 @@ export default function CommandAutocomplete({
 
   // Get inline ghost text suggestion for TLD completion
   const ghostText = getAutocompleteSuggestion(inputValue);
-  const ghostSuffix = ghostText && !inputValue.startsWith("/")
-    ? ghostText.slice(inputValue.length)
-    : null;
+  const ghostSuffix =
+    ghostText && !inputValue.startsWith("/") ? ghostText.slice(inputValue.length) : null;
 
   // Build suggestions based on input
   const getSuggestions = useCallback((): Suggestion[] => {
@@ -361,7 +357,9 @@ export default function CommandAutocomplete({
                   {suggestion.label}
                 </div>
                 {suggestion.description && (
-                  <div className="text-[var(--text-muted)] text-[10px]">{suggestion.description}</div>
+                  <div className="text-[var(--text-muted)] text-[10px]">
+                    {suggestion.description}
+                  </div>
                 )}
               </div>
             </div>

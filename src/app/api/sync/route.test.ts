@@ -1116,7 +1116,7 @@ describe("sync route", () => {
       mockSupabase.updateDomain.mockResolvedValue({});
 
       const request = createRequest("POST");
-      const response = await POST(request);
+      await POST(request);
 
       expect(mockSupabase.updateDomain).toHaveBeenCalledWith("error.online", {
         verification_attempts: 4,
@@ -1465,8 +1465,7 @@ describe("sync route", () => {
       mockSupabase.updateDomain.mockResolvedValue({});
 
       const request = createRequest("POST");
-      const response = await POST(request);
-      const json = await response.json();
+      await POST(request);
 
       // Should still attempt verification (no upper limit enforced)
       expect(mockVercel.verifyDomain).toHaveBeenCalledWith("maxretry.online");
@@ -1576,8 +1575,20 @@ describe("sync route", () => {
 
       // Return actual changes (not empty)
       mockSupabase.detectPlaylistChanges.mockReturnValue([
-        { trackId: "track-new", trackName: "New Song", artist: "New Artist", action: "added", position: 0 },
-        { trackId: "track-old", trackName: "Old Song", artist: "Old Artist", action: "removed", position: 0 },
+        {
+          trackId: "track-new",
+          trackName: "New Song",
+          artist: "New Artist",
+          action: "added",
+          position: 0,
+        },
+        {
+          trackId: "track-old",
+          trackName: "Old Song",
+          artist: "Old Artist",
+          action: "removed",
+          position: 0,
+        },
       ]);
 
       mockSupabase.getAllProcessedTrackIds.mockResolvedValue(new Set(["track-new"]));
@@ -1593,8 +1604,20 @@ describe("sync route", () => {
       expect(mockSupabase.recordPlaylistHistory).toHaveBeenCalledTimes(1);
       expect(mockSupabase.recordPlaylistHistory).toHaveBeenCalledWith(
         [
-          { trackId: "track-new", trackName: "New Song", artist: "New Artist", action: "added", position: 0 },
-          { trackId: "track-old", trackName: "Old Song", artist: "Old Artist", action: "removed", position: 0 },
+          {
+            trackId: "track-new",
+            trackName: "New Song",
+            artist: "New Artist",
+            action: "added",
+            position: 0,
+          },
+          {
+            trackId: "track-old",
+            trackName: "Old Song",
+            artist: "Old Artist",
+            action: "removed",
+            position: 0,
+          },
         ],
         "snap-new"
       );
@@ -1658,10 +1681,7 @@ describe("sync route", () => {
       await POST(request);
 
       // Should use "unknown" as fallback when snapshotId is null
-      expect(mockSupabase.recordPlaylistHistory).toHaveBeenCalledWith(
-        expect.any(Array),
-        "unknown"
-      );
+      expect(mockSupabase.recordPlaylistHistory).toHaveBeenCalledWith(expect.any(Array), "unknown");
     });
   });
 });

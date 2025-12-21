@@ -157,7 +157,6 @@ export async function initSpotifyPlayer(
   let player: Spotify.Player | null = null;
   let audioContext: AudioContext | null = null;
   let analyserNode: AnalyserNode | null = null;
-  let mediaElementSource: MediaElementAudioSourceNode | null = null;
 
   const updateState = (updates: Partial<SpotifyPlayerState>) => {
     state = { ...state, ...updates };
@@ -168,22 +167,21 @@ export async function initSpotifyPlayer(
     // Load the SDK
     await loadSpotifySDK();
 
-    // Get initial access token
-    const accessToken = await fetchAccessToken();
-
     // Create the player
     player = new window.Spotify.Player({
       name: "AUDIO_QUEENDOM",
-      getOAuthToken: async (callback) => {
-        try {
-          const token = await fetchAccessToken();
-          callback(token);
-        } catch (err) {
-          console.error("Failed to refresh token:", err);
-          updateState({ error: "Token refresh failed" });
-          /* v8 ignore next -- @preserve Defensive: non-Error exceptions rare in practice */
-          onError?.(err instanceof Error ? err : new Error(String(err)));
-        }
+      getOAuthToken: (callback) => {
+        void (async () => {
+          try {
+            const token = await fetchAccessToken();
+            callback(token);
+          } catch (err) {
+            console.error("Failed to refresh token:", err);
+            updateState({ error: "Token refresh failed" });
+            /* v8 ignore next -- @preserve Defensive: non-Error exceptions rare in practice */
+            onError?.(err instanceof Error ? err : new Error(String(err)));
+          }
+        })();
       },
       volume: 0.5,
     });
@@ -291,11 +289,10 @@ export async function initSpotifyPlayer(
 
       disconnect: () => {
         player?.disconnect();
-        audioContext?.close();
+        void audioContext?.close();
         player = null;
         audioContext = null;
         analyserNode = null;
-        mediaElementSource = null;
         updateState({
           isReady: false,
           isPlaying: false,

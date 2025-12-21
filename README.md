@@ -26,7 +26,7 @@ Monitors a Spotify playlist and registers `.online` domains for new tracks:
 3. If new → generates domain (first 5 chars + `.online`)
 4. Registers via NameSilo API
 5. Attaches to Vercel project
-6. Sets DNS A record to Vercel (76.76.21.21)
+6. Sets DNS A record to Vercel IP
 
 **Example**: "Fatha Fig Ya" → `fatha.online`
 
@@ -63,6 +63,27 @@ npm run lint          # Run ESLint
 npm run format        # Format code with Prettier
 npm run format:check  # Check formatting (CI)
 ```
+
+## Code Quality
+
+### Pre-commit Hooks
+
+This project uses Husky to run linting and formatting checks before each commit:
+
+```bash
+# Runs automatically on commit:
+npm run lint && npm run format:check
+```
+
+Commits will be blocked if linting fails. Use `git commit --no-verify` to bypass (emergencies only).
+
+### ESLint Rules
+
+Key rules enforced:
+- **No floating promises** - All async calls must be awaited or explicitly voided
+- **No misused promises** - Async functions can't be passed to void-returning callbacks
+- **Max 150 lines per function** - Keep functions focused (warning)
+- **Max complexity of 20** - Reduce cyclomatic complexity (warning)
 
 ## CLI Scripts
 

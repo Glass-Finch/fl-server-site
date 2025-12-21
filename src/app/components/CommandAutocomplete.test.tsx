@@ -8,7 +8,7 @@
  * @vitest-environment jsdom
  */
 
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import CommandAutocomplete from "./CommandAutocomplete";
@@ -54,12 +54,7 @@ describe("CommandAutocomplete", () => {
     });
 
     it("renders custom placeholder", () => {
-      render(
-        <CommandAutocomplete
-          onSubmit={mockOnSubmit}
-          placeholder="Custom placeholder"
-        />
-      );
+      render(<CommandAutocomplete onSubmit={mockOnSubmit} placeholder="Custom placeholder" />);
       const input = screen.getByTestId("command-input");
       expect(input).toBeInTheDocument();
       expect(input).toHaveAttribute("placeholder", "Custom placeholder");
@@ -180,9 +175,7 @@ describe("CommandAutocomplete", () => {
 
   describe("Domain suggestions", () => {
     it("shows matching domains from registry", async () => {
-      render(
-        <CommandAutocomplete onSubmit={mockOnSubmit} domains={mockDomains} />
-      );
+      render(<CommandAutocomplete onSubmit={mockOnSubmit} domains={mockDomains} />);
       const input = screen.getByTestId("command-input");
 
       await userEvent.type(input, "test");
@@ -193,9 +186,7 @@ describe("CommandAutocomplete", () => {
     });
 
     it("filters domains by partial match", async () => {
-      render(
-        <CommandAutocomplete onSubmit={mockOnSubmit} domains={mockDomains} />
-      );
+      render(<CommandAutocomplete onSubmit={mockOnSubmit} domains={mockDomains} />);
       const input = screen.getByTestId("command-input");
 
       await userEvent.type(input, "moret");
@@ -207,9 +198,7 @@ describe("CommandAutocomplete", () => {
     });
 
     it("does not show domains when typing commands", async () => {
-      render(
-        <CommandAutocomplete onSubmit={mockOnSubmit} domains={mockDomains} />
-      );
+      render(<CommandAutocomplete onSubmit={mockOnSubmit} domains={mockDomains} />);
       const input = screen.getByTestId("command-input");
 
       await userEvent.type(input, "/check");
@@ -370,9 +359,7 @@ describe("CommandAutocomplete", () => {
       fireEvent.keyDown(input, { key: "Escape" });
       fireEvent.keyDown(input, { key: "Enter" });
 
-      const stored = JSON.parse(
-        localStorageMock.getItem("audio-queendom-recent-commands") || "[]"
-      );
+      const stored = JSON.parse(localStorageMock.getItem("audio-queendom-recent-commands") || "[]");
       expect(stored).toContain("mydomain.online");
     });
 
@@ -411,9 +398,7 @@ describe("CommandAutocomplete", () => {
         fireEvent.keyDown(input, { key: "Enter" });
       }
 
-      const stored = JSON.parse(
-        localStorageMock.getItem("audio-queendom-recent-commands") || "[]"
-      );
+      const stored = JSON.parse(localStorageMock.getItem("audio-queendom-recent-commands") || "[]");
       expect(stored).toHaveLength(10);
       // Most recent should be first
       expect(stored[0]).toBe("search11.online");
@@ -432,9 +417,7 @@ describe("CommandAutocomplete", () => {
       fireEvent.keyDown(input, { key: "Escape" });
       fireEvent.keyDown(input, { key: "Enter" });
 
-      const stored = JSON.parse(
-        localStorageMock.getItem("audio-queendom-recent-commands") || "[]"
-      );
+      const stored = JSON.parse(localStorageMock.getItem("audio-queendom-recent-commands") || "[]");
       const count = stored.filter((s: string) => s === "same.online").length;
       expect(count).toBe(1);
     });
@@ -452,9 +435,7 @@ describe("CommandAutocomplete", () => {
       fireEvent.keyDown(input, { key: "Escape" });
       fireEvent.keyDown(input, { key: "Enter" });
 
-      const stored = JSON.parse(
-        localStorageMock.getItem("audio-queendom-recent-commands") || "[]"
-      );
+      const stored = JSON.parse(localStorageMock.getItem("audio-queendom-recent-commands") || "[]");
       // Should only have one entry (lowercase)
       expect(stored).toHaveLength(1);
       expect(stored[0]).toBe("test.online");
@@ -463,9 +444,7 @@ describe("CommandAutocomplete", () => {
 
   describe("Click behavior", () => {
     it("selects suggestion on click", async () => {
-      render(
-        <CommandAutocomplete onSubmit={mockOnSubmit} domains={mockDomains} />
-      );
+      render(<CommandAutocomplete onSubmit={mockOnSubmit} domains={mockDomains} />);
       const input = screen.getByTestId("command-input");
 
       await userEvent.type(input, "test");
@@ -529,12 +508,7 @@ describe("CommandAutocomplete", () => {
         { domain: "my-domain-123.online" },
         { domain: "test-1.online" },
       ];
-      render(
-        <CommandAutocomplete
-          onSubmit={mockOnSubmit}
-          domains={domainsWithSpecialChars}
-        />
-      );
+      render(<CommandAutocomplete onSubmit={mockOnSubmit} domains={domainsWithSpecialChars} />);
       const input = screen.getByTestId("command-input");
 
       await userEvent.type(input, "my-domain");
@@ -545,9 +519,7 @@ describe("CommandAutocomplete", () => {
     });
 
     it("case-insensitive domain filtering", async () => {
-      render(
-        <CommandAutocomplete onSubmit={mockOnSubmit} domains={mockDomains} />
-      );
+      render(<CommandAutocomplete onSubmit={mockOnSubmit} domains={mockDomains} />);
       const input = screen.getByTestId("command-input");
 
       await userEvent.type(input, "TEST");
@@ -648,12 +620,8 @@ describe("CommandAutocomplete", () => {
     });
 
     it("shows tooltip for long domain names", async () => {
-      const longDomains = [
-        { domain: "very-long-domain-name-that-would-be-truncated.online" },
-      ];
-      render(
-        <CommandAutocomplete onSubmit={mockOnSubmit} domains={longDomains} />
-      );
+      const longDomains = [{ domain: "very-long-domain-name-that-would-be-truncated.online" }];
+      render(<CommandAutocomplete onSubmit={mockOnSubmit} domains={longDomains} />);
       const input = screen.getByTestId("command-input");
 
       await userEvent.type(input, "very-long");

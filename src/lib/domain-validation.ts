@@ -38,10 +38,8 @@ const RESERVED_LABELS = new Set([
  * - Cannot be reserved
  */
 export function validateDomainLabel(label: string): DomainValidationResult {
-  // Normalize
   const normalized = label.toLowerCase().trim();
 
-  // Length check
   if (normalized.length < 3) {
     return { valid: false, error: "Domain must be at least 3 characters" };
   }
@@ -49,7 +47,6 @@ export function validateDomainLabel(label: string): DomainValidationResult {
     return { valid: false, error: "Domain must be at most 63 characters" };
   }
 
-  // Character check (alphanumeric and hyphens only)
   if (!/^[a-z0-9-]+$/.test(normalized)) {
     return {
       valid: false,
@@ -57,7 +54,6 @@ export function validateDomainLabel(label: string): DomainValidationResult {
     };
   }
 
-  // Hyphen position check
   if (normalized.startsWith("-") || normalized.endsWith("-")) {
     return {
       valid: false,
@@ -65,7 +61,6 @@ export function validateDomainLabel(label: string): DomainValidationResult {
     };
   }
 
-  // Reserved name check
   if (RESERVED_LABELS.has(normalized)) {
     return { valid: false, error: `"${normalized}" is a reserved name` };
   }
@@ -86,7 +81,6 @@ export function validateDomain(input: string, allowedTlds?: string[]): DomainVal
   /* v8 ignore next -- @preserve Defensive: getTlds() always returns at least one TLD */
   const defaultTld = tlds[0] || "online";
 
-  // Check if input includes a TLD
   const parts = trimmed.split(".");
   let label: string;
   let tld: string;
@@ -100,7 +94,6 @@ export function validateDomain(input: string, allowedTlds?: string[]): DomainVal
     label = parts[0];
     tld = parts[1];
 
-    // Validate TLD is in allowed list
     if (!tlds.includes(tld)) {
       return {
         valid: false,
@@ -112,7 +105,6 @@ export function validateDomain(input: string, allowedTlds?: string[]): DomainVal
     return { valid: false, error: "Invalid domain format" };
   }
 
-  // Validate the label
   const labelResult = validateDomainLabel(label);
   if (!labelResult.valid) {
     return labelResult;
@@ -165,7 +157,6 @@ export function getAutocompleteSuggestion(input: string, tlds?: string[]): strin
     const parts = trimmed.split(".");
     const partialTld = parts[parts.length - 1];
 
-    // Find matching TLD
     const matchingTld = tldList.find((tld) => tld.startsWith(partialTld));
     if (matchingTld && matchingTld !== partialTld) {
       // Suggest completing the TLD

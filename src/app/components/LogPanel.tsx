@@ -67,7 +67,7 @@ export default function LogPanel({ logs: legacyLogs, maxHeight = "180px" }: LogP
       }
     }
 
-    initLogs();
+    void initLogs();
 
     return () => {
       if (unsubscribe) {

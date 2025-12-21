@@ -7,13 +7,8 @@
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { renderHook, act, waitFor } from "@testing-library/react";
-import {
-  useAudioAnalyser,
-  useSimulatedAudio,
-  useAudioVisualization,
-  FrequencyBands,
-} from "./useAudioAnalyser";
+import { renderHook, act } from "@testing-library/react";
+import { useAudioAnalyser, useSimulatedAudio, useAudioVisualization } from "./useAudioAnalyser";
 
 // Mock requestAnimationFrame for controlled testing
 const mockRAF = vi.fn();
@@ -340,10 +335,9 @@ describe("helper functions", () => {
   // useEffect dependency array or it would cause infinite re-renders
   it("does not cause infinite re-renders when position changes rapidly (Issue #141)", async () => {
     let effectRunCount = 0;
-    const originalRAF = mockRAF;
 
     // Track how many times the animation frame is requested
-    mockRAF.mockImplementation((cb) => {
+    mockRAF.mockImplementation(() => {
       effectRunCount++;
       return effectRunCount;
     });

@@ -21,12 +21,7 @@ interface SyncedLyricsProps {
   isPlaying: boolean;
 }
 
-export default function SyncedLyrics({
-  trackName,
-  artistName,
-  position,
-  isPlaying,
-}: SyncedLyricsProps) {
+export default function SyncedLyrics({ trackName, artistName, position }: SyncedLyricsProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const currentLineRef = useRef<HTMLDivElement>(null);
 
@@ -34,10 +29,7 @@ export default function SyncedLyrics({
   const { lyricsData, isLoading, error } = useFetchLyrics(trackName, artistName);
 
   // Use lyric sync hook
-  const { lines, currentIndex, currentLine } = useLyricSync(
-    lyricsData?.syncedLyrics || null,
-    position
-  );
+  const { lines, currentIndex } = useLyricSync(lyricsData?.syncedLyrics || null, position);
 
   // Auto-scroll to current line
   useEffect(() => {

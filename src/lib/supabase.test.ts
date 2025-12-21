@@ -1831,8 +1831,20 @@ describe("supabase", () => {
       mockClient.setNextResponse(null, null);
 
       const changes = [
-        { trackId: "t1", trackName: "Song 1", artist: "Artist 1", action: "added" as const, position: 0 },
-        { trackId: "t2", trackName: "Song 2", artist: "Artist 2", action: "removed" as const, position: 1 },
+        {
+          trackId: "t1",
+          trackName: "Song 1",
+          artist: "Artist 1",
+          action: "added" as const,
+          position: 0,
+        },
+        {
+          trackId: "t2",
+          trackName: "Song 2",
+          artist: "Artist 2",
+          action: "removed" as const,
+          position: 1,
+        },
       ];
 
       await recordPlaylistHistory(changes, "snap123");
@@ -1842,8 +1854,22 @@ describe("supabase", () => {
       const insertCall = calls.find((c) => c.method === "insert");
       expect(insertCall).toBeDefined();
       expect(insertCall?.args[0]).toEqual([
-        { track_id: "t1", track_name: "Song 1", artist: "Artist 1", action: "added", snapshot_id: "snap123", position: 0 },
-        { track_id: "t2", track_name: "Song 2", artist: "Artist 2", action: "removed", snapshot_id: "snap123", position: 1 },
+        {
+          track_id: "t1",
+          track_name: "Song 1",
+          artist: "Artist 1",
+          action: "added",
+          snapshot_id: "snap123",
+          position: 0,
+        },
+        {
+          track_id: "t2",
+          track_name: "Song 2",
+          artist: "Artist 2",
+          action: "removed",
+          snapshot_id: "snap123",
+          position: 1,
+        },
       ]);
     });
 
@@ -1862,7 +1888,13 @@ describe("supabase", () => {
       mockClient.setNextResponse(null, { message: "Insert failed" });
 
       const changes = [
-        { trackId: "t1", trackName: "Song 1", artist: "Artist 1", action: "added" as const, position: 0 },
+        {
+          trackId: "t1",
+          trackName: "Song 1",
+          artist: "Artist 1",
+          action: "added" as const,
+          position: 0,
+        },
       ];
 
       await expect(recordPlaylistHistory(changes, "snap123")).rejects.toThrow(
@@ -1877,8 +1909,20 @@ describe("supabase", () => {
 
       mockClient.setNextResponse(
         [
-          { track_id: "t1", track_name: "Song 1", artist: "Artist 1", action: "added", occurred_at: "2025-12-10T00:00:00Z" },
-          { track_id: "t2", track_name: "Song 2", artist: "Artist 2", action: "removed", occurred_at: "2025-12-09T00:00:00Z" },
+          {
+            track_id: "t1",
+            track_name: "Song 1",
+            artist: "Artist 1",
+            action: "added",
+            occurred_at: "2025-12-10T00:00:00Z",
+          },
+          {
+            track_id: "t2",
+            track_name: "Song 2",
+            artist: "Artist 2",
+            action: "removed",
+            occurred_at: "2025-12-09T00:00:00Z",
+          },
         ],
         null
       );
@@ -1886,8 +1930,20 @@ describe("supabase", () => {
       const result = await getPlaylistHistory();
 
       expect(result).toEqual([
-        { trackId: "t1", trackName: "Song 1", artist: "Artist 1", action: "added", occurredAt: "2025-12-10T00:00:00Z" },
-        { trackId: "t2", trackName: "Song 2", artist: "Artist 2", action: "removed", occurredAt: "2025-12-09T00:00:00Z" },
+        {
+          trackId: "t1",
+          trackName: "Song 1",
+          artist: "Artist 1",
+          action: "added",
+          occurredAt: "2025-12-10T00:00:00Z",
+        },
+        {
+          trackId: "t2",
+          trackName: "Song 2",
+          artist: "Artist 2",
+          action: "removed",
+          occurredAt: "2025-12-09T00:00:00Z",
+        },
       ]);
     });
 
@@ -1933,7 +1989,9 @@ describe("supabase", () => {
 
       mockClient.setNextResponse(null, { message: "Query failed" });
 
-      await expect(getPlaylistHistory()).rejects.toThrow("Failed to get playlist history: Query failed");
+      await expect(getPlaylistHistory()).rejects.toThrow(
+        "Failed to get playlist history: Query failed"
+      );
     });
 
     it("returns empty array when data is null", async () => {

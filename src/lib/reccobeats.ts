@@ -62,7 +62,6 @@ async function getReccoBeatsId(
   spotifyTrackId: string,
   signal?: AbortSignal
 ): Promise<string | null> {
-  // Check ID cache first
   if (idCache.has(spotifyTrackId)) {
     return idCache.get(spotifyTrackId)!;
   }
@@ -103,7 +102,6 @@ export async function getAudioFeatures(
     return DEFAULT_FEATURES;
   }
 
-  // Check cache first
   if (cache.has(spotifyTrackId)) {
     return cache.get(spotifyTrackId)!;
   }
@@ -135,7 +133,6 @@ export async function getAudioFeatures(
       energy: data.energy ?? DEFAULT_FEATURES.energy,
     };
 
-    // Cache successful results
     cache.set(spotifyTrackId, features);
 
     return features;

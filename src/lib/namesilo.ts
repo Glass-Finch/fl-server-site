@@ -7,6 +7,8 @@
  * Documentation: https://www.namesilo.com/api-reference
  */
 
+import { VERCEL_IP } from "./constants";
+
 const NAMESILO_API_BASE = "https://www.namesilo.com/api";
 
 // Rate limiting: 1 request per second
@@ -240,7 +242,6 @@ export async function addDnsRecord(
  * This is the preferred method (instead of changing nameservers)
  */
 export async function setVercelARecord(domain: string): Promise<void> {
-  const VERCEL_IP = "76.76.21.21";
   const apiKey = getApiKey();
 
   // First, get existing DNS records

@@ -14,7 +14,7 @@ import { getAudioFeatures, type AudioFeatures } from "../lib/reccobeats";
 // Fade duration for waveform transition on track change
 const FADE_DURATION_MS = 150;
 
-interface Track {
+export interface Track {
   name: string;
   artists: string;
   addedAt: string;
@@ -22,7 +22,7 @@ interface Track {
   trackId?: string;
 }
 
-interface Domain {
+export interface Domain {
   domain: string;
   trackName: string;
   costUsd: number;
@@ -113,14 +113,13 @@ export default function Dashboard({
         .filter((id): id is string => Boolean(id));
 
       const currentTrackId = playerState.currentTrack?.id;
-      const isCurrentTrackInPlaylist =
-        currentTrackId && playlistTrackIds.includes(currentTrackId);
+      const isCurrentTrackInPlaylist = currentTrackId && playlistTrackIds.includes(currentTrackId);
 
       // Auto-play if no track playing OR current track is not in the playlist
       if (!currentTrackId || !isCurrentTrackInPlaylist) {
         const firstTrack = initialTracks[0];
         if (firstTrack?.trackId) {
-          playerControls.playTrack(firstTrack.trackId);
+          void playerControls.playTrack(firstTrack.trackId);
         }
       }
     }
@@ -150,12 +149,14 @@ export default function Dashboard({
     setIsTransitioning(true);
 
     // Wait for fade-out, then fetch and fade back in
-    const fadeOutTimer = setTimeout(async () => {
-      const features = await getAudioFeatures(trackId, controller.signal);
-      if (!controller.signal.aborted) {
-        setAudioFeatures(features);
-        setIsTransitioning(false);
-      }
+    const fadeOutTimer = setTimeout(() => {
+      void (async () => {
+        const features = await getAudioFeatures(trackId, controller.signal);
+        if (!controller.signal.aborted) {
+          setAudioFeatures(features);
+          setIsTransitioning(false);
+        }
+      })();
     }, FADE_DURATION_MS);
 
     return () => {
@@ -187,8 +188,8 @@ export default function Dashboard({
       }
     };
 
-    pollDomains();
-    const pollInterval = setInterval(pollDomains, 300000); // 5 minutes
+    void pollDomains();
+    const pollInterval = setInterval(() => void pollDomains(), 300000); // 5 minutes
     return () => clearInterval(pollInterval);
   }, []);
 
@@ -248,7 +249,7 @@ export default function Dashboard({
                 trackId: t.trackId,
                 addedAt: t.addedAt,
               }))}
-              onPlayTrack={playerControls.playTrack}
+              onPlayTrack={(trackId) => void playerControls.playTrack(trackId)}
               playlistCover={playlistCover}
               playlistName={playlistName}
             />
@@ -319,7 +320,7 @@ export default function Dashboard({
               MACHINERY <span className="text-[var(--copper)]">{"//"}</span> DOMAIN REGISTRY
             </span>
             <button
-              onClick={checkStatus}
+              onClick={() => void checkStatus()}
               disabled={checking}
               className="px-2 py-0.5 text-xs uppercase tracking-wider bg-[var(--bg-panel)] border border-[var(--copper-border)] rounded text-[var(--copper)] hover:text-[var(--copper-light)] hover:border-[var(--copper)] disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200"
             >
@@ -329,7 +330,11 @@ export default function Dashboard({
 
           {/* Domain table */}
           <div className="flex-1 overflow-hidden flex flex-col">
-            <DomainTable domains={domains} authToken={authToken} onActionComplete={checkStatus} />
+            <DomainTable
+              domains={domains}
+              authToken={authToken}
+              onActionComplete={() => void checkStatus()}
+            />
           </div>
 
           {/* Command Log */}

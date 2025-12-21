@@ -8,6 +8,7 @@
 "use client";
 
 import { useState, useRef, useEffect, useCallback } from "react";
+import { VERCEL_IP } from "@/lib/constants";
 
 export interface DomainActionsMenuProps {
   domain: string;
@@ -77,7 +78,14 @@ export default function DomainActionsMenu({
 
       try {
         let response: Response;
-        let result: { success: boolean; error?: string };
+        let result: {
+          success: boolean;
+          error?: string;
+          records?: DnsDetails["records"];
+          verification?: DnsDetails["verification"];
+          vercel?: DnsDetails["vercel"];
+          expectedARecord?: string;
+        };
 
         switch (action) {
           case "disable":
@@ -110,8 +118,13 @@ export default function DomainActionsMenu({
               headers: { Authorization: `Bearer ${authToken}` },
             });
             result = await response.json();
-            if (result.success) {
-              setDnsDetails(result as unknown as DnsDetails);
+            if (result.success && result.records && result.verification && result.vercel) {
+              setDnsDetails({
+                records: result.records,
+                verification: result.verification,
+                vercel: result.vercel,
+                expectedARecord: result.expectedARecord ?? VERCEL_IP,
+              });
               setShowDnsDetails(true);
             }
             break;
@@ -221,7 +234,7 @@ export default function DomainActionsMenu({
               />
               <div className="flex gap-1 mt-2">
                 <button
-                  onClick={() => handleAction("redirect", redirectInput || null)}
+                  onClick={() => void handleAction("redirect", redirectInput || null)}
                   disabled={isLoading}
                   className="flex-1 px-2 py-1 text-xs bg-[var(--copper)]/20 text-[var(--copper)] rounded hover:bg-[var(--copper)]/30 disabled:opacity-50"
                 >
@@ -291,7 +304,7 @@ export default function DomainActionsMenu({
               </p>
               <div className="flex gap-1">
                 <button
-                  onClick={() => handleAction("remove")}
+                  onClick={() => void handleAction("remove")}
                   disabled={isLoading}
                   className="flex-1 px-2 py-1 text-xs bg-[var(--status-failed)]/20 text-[var(--status-failed)] rounded hover:bg-[var(--status-failed)]/30 disabled:opacity-50"
                 >
@@ -313,7 +326,7 @@ export default function DomainActionsMenu({
               <MenuItem
                 label={disabled ? "Enable" : "Disable"}
                 icon={disabled ? "check" : "x"}
-                onClick={() => handleAction(disabled ? "enable" : "disable")}
+                onClick={() => void handleAction(disabled ? "enable" : "disable")}
                 disabled={isLoading}
               />
               <MenuItem
@@ -329,13 +342,13 @@ export default function DomainActionsMenu({
               <MenuItem
                 label="View DNS"
                 icon="dns"
-                onClick={() => handleAction("dns")}
+                onClick={() => void handleAction("dns")}
                 disabled={isLoading}
               />
               <MenuItem
                 label="Refresh Status"
                 icon="refresh"
-                onClick={() => handleAction("refresh")}
+                onClick={() => void handleAction("refresh")}
                 disabled={isLoading}
               />
               <div className="border-t border-[var(--copper-border)]" />
@@ -361,6 +374,21 @@ export default function DomainActionsMenu({
   );
 }
 
+// Icon paths for menu items
+type IconName = "check" | "x" | "redirect" | "dns" | "refresh" | "trash";
+
+const ICON_PATHS: Record<IconName, string> = {
+  check: "M5 13l4 4L19 7",
+  x: "M6 18L18 6M6 6l12 12",
+  redirect:
+    "M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1",
+  dns: "M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z",
+  refresh:
+    "M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15",
+  trash:
+    "M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16",
+};
+
 // Menu item component
 function MenuItem({
   label,
@@ -371,24 +399,12 @@ function MenuItem({
   hint,
 }: {
   label: string;
-  icon: string;
+  icon: IconName;
   onClick: () => void;
   disabled?: boolean;
   danger?: boolean;
   hint?: string;
 }) {
-  const icons: Record<string, string> = {
-    check: "M5 13l4 4L19 7",
-    x: "M6 18L18 6M6 6l12 12",
-    redirect:
-      "M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1",
-    dns: "M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z",
-    refresh:
-      "M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15",
-    trash:
-      "M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16",
-  };
-
   return (
     <button
       role="menuitem"
@@ -406,7 +422,7 @@ function MenuItem({
         stroke="currentColor"
         viewBox="0 0 24 24"
       >
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d={icons[icon]} />
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d={ICON_PATHS[icon]} />
       </svg>
       <span className="flex-1">{label}</span>
       {hint && <span className="text-[var(--text-muted)] text-[10px]">{hint}</span>}

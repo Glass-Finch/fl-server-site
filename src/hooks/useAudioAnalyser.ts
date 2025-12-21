@@ -24,6 +24,11 @@ export interface FrequencyBands {
   trebleAverage: number; // Treble average (0-1)
 }
 
+export interface AudioVisualizationResult {
+  data: FrequencyBands;
+  isRealAudio: boolean;
+}
+
 const DEFAULT_BANDS: FrequencyBands = {
   bass: [],
   mid: [],
@@ -272,7 +277,7 @@ export function useAudioVisualization(
   energy: number = 0.5,
   isPlaying: boolean = true,
   binCount: number = 48
-): { data: FrequencyBands; isRealAudio: boolean } {
+): AudioVisualizationResult {
   const realAudio = useAudioAnalyser(analyserNode, binCount);
   const simulatedAudio = useSimulatedAudio(tempo, energy, isPlaying, binCount);
 

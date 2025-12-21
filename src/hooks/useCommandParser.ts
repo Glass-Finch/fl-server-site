@@ -92,7 +92,7 @@ export function parseCommandString(input: string): ParsedCommand {
   // Parse slash command
   const parts = raw.slice(1).split(/\s+/);
   const command = parts[0]?.toLowerCase();
-  const arg = parts[1];
+  const arg: string | undefined = parts[1];
 
   switch (command) {
     case "check":

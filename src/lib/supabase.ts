@@ -770,9 +770,7 @@ export async function recordPlaylistHistory(
 /**
  * Get recent playlist history entries
  */
-export async function getPlaylistHistory(
-  limit = 50
-): Promise<
+export async function getPlaylistHistory(limit = 50): Promise<
   Array<{
     trackId: string;
     trackName: string;
