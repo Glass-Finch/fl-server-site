@@ -189,7 +189,7 @@ export default function CommandLogPanel({ authToken, maxHeight = "200px", domain
       {/* Main content area */}
       <div className="flex-1 flex flex-col min-w-0">
         {/* Header */}
-        <div className="flex-shrink-0 flex items-center justify-between px-4 py-2 border-b border-[var(--copper-border)] bg-[var(--bg-elevated)]">
+        <div className="flex-shrink-0 flex items-center justify-between px-4 h-8 border-b border-[var(--copper-border)] bg-[var(--bg-elevated)]">
           <div className="flex items-center gap-2">
             <span className="text-xs font-mono uppercase tracking-wider text-[var(--text-muted)]">
               LOG
@@ -209,6 +209,9 @@ export default function CommandLogPanel({ authToken, maxHeight = "200px", domain
         {/* Log content */}
         <div
           ref={scrollRef}
+          role="log"
+          aria-live="polite"
+          aria-label="Command log"
           className="overflow-y-auto p-3 font-mono text-xs leading-relaxed flex-1"
           style={{ maxHeight }}
         >
@@ -357,6 +360,7 @@ function ActionButton({
       onClick={onClick}
       disabled={disabled}
       title={title}
+      aria-label={title}
       className={`flex flex-col items-center gap-0.5 p-1.5 rounded transition-colors ${
         danger
           ? "text-[var(--status-failed)] hover:bg-[var(--status-failed)]/20"

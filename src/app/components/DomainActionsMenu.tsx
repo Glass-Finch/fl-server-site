@@ -162,6 +162,15 @@ export default function DomainActionsMenu({
       {/* Three-dot trigger button */}
       <button
         onClick={() => setIsOpen(!isOpen)}
+        onKeyDown={(e) => {
+          if (e.key === "Escape" && isOpen) {
+            setIsOpen(false);
+            e.preventDefault();
+          }
+        }}
+        aria-haspopup="menu"
+        aria-expanded={isOpen}
+        aria-label={`Actions for ${domain}`}
         className="p-1 text-[var(--text-muted)] hover:text-[var(--copper)] transition-colors"
         title="Actions"
       >
@@ -175,12 +184,26 @@ export default function DomainActionsMenu({
       {/* Dropdown menu */}
       {isOpen && (
         <div
+          role="menu"
+          aria-label="Domain actions menu"
+          onKeyDown={(e) => {
+            if (e.key === "Escape") {
+              setIsOpen(false);
+              setShowRedirectInput(false);
+              setShowDnsDetails(false);
+              setShowConfirmRemove(false);
+              e.preventDefault();
+            }
+          }}
           className="absolute right-0 top-full mt-1 w-48 bg-[var(--bg-elevated)] border border-[var(--copper-border)] rounded shadow-lg z-50 overflow-hidden"
           style={{ boxShadow: "0 4px 12px rgba(0, 0, 0, 0.4)" }}
         >
           {/* Error message */}
           {error && (
-            <div className="px-3 py-2 text-xs text-[var(--status-failed)] bg-[var(--status-failed)]/10 border-b border-[var(--copper-border)]">
+            <div
+              role="alert"
+              className="px-3 py-2 text-xs text-[var(--status-failed)] bg-[var(--status-failed)]/10 border-b border-[var(--copper-border)]"
+            >
               {error}
             </div>
           )}
@@ -368,6 +391,7 @@ function MenuItem({
 
   return (
     <button
+      role="menuitem"
       onClick={onClick}
       disabled={disabled}
       className={`w-full flex items-center gap-2 px-3 py-2 text-xs font-mono text-left transition-colors disabled:opacity-50 ${

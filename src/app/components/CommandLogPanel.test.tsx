@@ -281,3 +281,34 @@ describe("CommandLogPanel - Confirmation Timeout (Issue #114)", () => {
     });
   });
 });
+
+describe("CommandLogPanel - Accessibility (Issue #117)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("log container has role=log and aria-live=polite", () => {
+    render(<CommandLogPanel authToken="test-token" />);
+
+    const logContainer = document.querySelector('[role="log"]');
+    expect(logContainer).toBeTruthy();
+    expect(logContainer).toHaveAttribute("aria-live", "polite");
+    expect(logContainer).toHaveAttribute("aria-label", "Command log");
+  });
+
+  it("action buttons have aria-label matching title", () => {
+    render(<CommandLogPanel authToken="test-token" />);
+
+    const checkButton = screen.getByTitle("Check domain availability");
+    expect(checkButton).toHaveAttribute("aria-label", "Check domain availability");
+
+    const helpButton = screen.getByTitle("Show available commands");
+    expect(helpButton).toHaveAttribute("aria-label", "Show available commands");
+
+    const addButton = screen.getByTitle("Add existing NameSilo domain");
+    expect(addButton).toHaveAttribute("aria-label", "Add existing NameSilo domain");
+
+    const removeButton = screen.getByTitle("Remove domain from system");
+    expect(removeButton).toHaveAttribute("aria-label", "Remove domain from system");
+  });
+});

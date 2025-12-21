@@ -86,6 +86,33 @@ const tokenCache = {
   expiresAt: 0,
 };
 
+// localStorage persistence for player settings (Issue #177)
+export const PLAYER_SETTINGS_KEY = "audio-queendom-player-settings";
+
+export interface PlayerSettings {
+  shuffle: boolean;
+  repeatMode: RepeatMode;
+}
+
+export function getStoredSettings(): PlayerSettings | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const stored = localStorage.getItem(PLAYER_SETTINGS_KEY);
+    return stored ? JSON.parse(stored) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveSettings(settings: PlayerSettings): void {
+  if (typeof window === "undefined") return;
+  try {
+    localStorage.setItem(PLAYER_SETTINGS_KEY, JSON.stringify(settings));
+  } catch {
+    // Ignore localStorage errors (quota exceeded, private browsing, etc.)
+  }
+}
+
 /**
  * Clear the token cache. Call this when API calls fail with 401.
  */
@@ -334,6 +361,18 @@ export function useSpotifyPlayer(): {
     };
   }, [handleStateChange, handleError]);
 
+  // Load persisted settings from localStorage (Issue #177)
+  useEffect(() => {
+    const stored = getStoredSettings();
+    if (stored) {
+      setState((prev) => ({
+        ...prev,
+        shuffle: stored.shuffle,
+        repeatMode: stored.repeatMode,
+      }));
+    }
+  }, []); // Only run once on mount
+
   // Player controls
   const controls: PlayerControls = {
     togglePlay: async () => {
@@ -565,6 +604,8 @@ export function useSpotifyPlayer(): {
         await spotifyApiFetch(`https://api.spotify.com/v1/me/player/shuffle?state=${newState}`, {
           method: "PUT",
         });
+        // Persist to localStorage on success (Issue #177)
+        saveSettings({ shuffle: newState, repeatMode: state.repeatMode });
       } catch (err) {
         // Revert on failure
         setState((prev) => ({ ...prev, shuffle: !newState }));
@@ -586,6 +627,8 @@ export function useSpotifyPlayer(): {
         await spotifyApiFetch(`https://api.spotify.com/v1/me/player/repeat?state=${nextMode}`, {
           method: "PUT",
         });
+        // Persist to localStorage on success (Issue #177)
+        saveSettings({ shuffle: state.shuffle, repeatMode: nextMode });
       } catch (err) {
         // Revert on failure
         setState((prev) => ({ ...prev, repeatMode: modes[currentIdx] }));
