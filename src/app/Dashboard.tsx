@@ -231,7 +231,7 @@ export default function Dashboard({
         {/* Left Panel: SOURCE // AUDIO INPUT */}
         <div className="w-full md:w-[380px] md:min-w-[280px] flex flex-col bg-[var(--bg-panel)] md:border-r md:border-[var(--copper-border)]">
           {/* Section header */}
-          <div className="flex-shrink-0 flex items-center gap-2 px-4 py-2 border-b border-[var(--copper-border)] bg-[var(--bg-elevated)]">
+          <div className="flex-shrink-0 flex items-center gap-2 px-4 h-8 border-b border-[var(--copper-border)] bg-[var(--bg-elevated)]">
             <span className="text-xs font-mono uppercase tracking-wider text-[var(--text-muted)]">
               SOURCE <span className="text-[var(--copper)]">{"//"}</span> AUDIO INPUT
             </span>
@@ -265,7 +265,7 @@ export default function Dashboard({
               />
             ) : (
               <div className="h-full flex flex-col">
-                <div className="flex-shrink-0 flex items-center gap-2 px-4 py-2 border-b border-[var(--copper-border)] bg-[var(--bg-elevated)]">
+                <div className="flex-shrink-0 flex items-center gap-2 px-4 h-8 border-b border-[var(--copper-border)] bg-[var(--bg-elevated)]">
                   <span className="text-xs font-mono uppercase tracking-wider text-[var(--text-muted)]">
                     LYRICS
                   </span>
@@ -314,7 +314,7 @@ export default function Dashboard({
         {/* Right Panel: MACHINERY // DOMAIN REGISTRY */}
         <div className="flex-1 flex flex-col min-w-0 bg-[var(--bg-panel)] md:border-l md:border-[var(--copper-border)]">
           {/* Section header */}
-          <div className="flex-shrink-0 flex items-center justify-between px-4 py-2 border-b border-[var(--copper-border)] bg-[var(--bg-elevated)]">
+          <div className="flex-shrink-0 flex items-center justify-between px-4 h-8 border-b border-[var(--copper-border)] bg-[var(--bg-elevated)]">
             <span className="text-xs font-mono uppercase tracking-wider text-[var(--text-muted)]">
               MACHINERY <span className="text-[var(--copper)]">{"//"}</span> DOMAIN REGISTRY
             </span>
