@@ -12,6 +12,33 @@ import { render, screen, fireEvent, act } from "@testing-library/react";
 import CommandLogPanel from "./CommandLogPanel";
 import { CONFIRMATION_TIMEOUT_MS } from "@/lib/constants";
 
+// Track the onSubmit callback for testing
+let capturedOnSubmit: ((value: string) => void) | null = null;
+let capturedPlaceholder: string = "";
+
+// Mock CommandAutocomplete to capture onSubmit and render a simple input
+vi.mock("./CommandAutocomplete", () => ({
+  default: vi.fn(({ onSubmit, placeholder, disabled }) => {
+    capturedOnSubmit = onSubmit;
+    capturedPlaceholder = placeholder;
+    return (
+      <input
+        data-testid="mock-autocomplete"
+        placeholder={placeholder}
+        disabled={disabled}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") {
+            const input = e.target as HTMLInputElement;
+            onSubmit(input.value);
+            input.value = "";
+          }
+        }}
+        onChange={() => {}}
+      />
+    );
+  }),
+}));
+
 // Mock the hooks
 vi.mock("@/hooks/useSyncLogs", () => ({
   useSyncLogs: vi.fn(() => ({
@@ -30,10 +57,6 @@ vi.mock("@/hooks/useCommandParser", () => ({
     executeRemoval: vi.fn().mockResolvedValue({ success: true }),
     isExecuting: false,
   })),
-}));
-
-vi.mock("@/lib/domain-validation", () => ({
-  getAutocompleteSuggestion: vi.fn(() => null),
 }));
 
 describe("CommandLogPanel - Confirmation Timeout (Issue #114)", () => {
@@ -65,7 +88,7 @@ describe("CommandLogPanel - Confirmation Timeout (Issue #114)", () => {
   it("renders command input and action buttons", () => {
     render(<CommandLogPanel authToken="test-token" />);
 
-    expect(screen.getByPlaceholderText(/domain\.online or \/help/i)).toBeTruthy();
+    expect(screen.getByTestId("mock-autocomplete")).toBeTruthy();
     expect(screen.getByTitle("Check domain availability")).toBeTruthy();
     expect(screen.getByTitle("Show available commands")).toBeTruthy();
   });
@@ -84,7 +107,7 @@ describe("CommandLogPanel - Confirmation Timeout (Issue #114)", () => {
       });
 
       render(<CommandLogPanel authToken="test-token" />);
-      const input = screen.getByPlaceholderText(/domain\.online or \/help/i);
+      const input = screen.getByTestId("mock-autocomplete");
 
       // Type a command and press Enter to trigger purchase confirmation
       await act(async () => {
@@ -92,8 +115,8 @@ describe("CommandLogPanel - Confirmation Timeout (Issue #114)", () => {
         fireEvent.keyDown(input, { key: "Enter" });
       });
 
-      // Should show purchase confirmation in placeholder
-      expect(screen.getByPlaceholderText(/Purchase test\.online\? \(y\/n\)/i)).toBeTruthy();
+      // Should show purchase confirmation in placeholder (captured from mock)
+      expect(capturedPlaceholder).toMatch(/Purchase test\.online\? \(y\/n\)/i);
     });
 
     it("auto-cancels purchase after 60 seconds", async () => {
@@ -109,7 +132,7 @@ describe("CommandLogPanel - Confirmation Timeout (Issue #114)", () => {
       });
 
       render(<CommandLogPanel authToken="test-token" />);
-      const input = screen.getByPlaceholderText(/domain\.online or \/help/i);
+      const input = screen.getByTestId("mock-autocomplete");
 
       // Trigger purchase confirmation
       await act(async () => {
@@ -118,7 +141,7 @@ describe("CommandLogPanel - Confirmation Timeout (Issue #114)", () => {
       });
 
       // Verify purchase is pending
-      expect(screen.getByPlaceholderText(/Purchase test\.online/i)).toBeTruthy();
+      expect(capturedPlaceholder).toMatch(/Purchase test\.online/i);
 
       // Advance time by 60 seconds
       await act(async () => {
@@ -132,7 +155,7 @@ describe("CommandLogPanel - Confirmation Timeout (Issue #114)", () => {
       );
 
       // Should return to default placeholder
-      expect(screen.getByPlaceholderText(/domain\.online or \/help/i)).toBeTruthy();
+      expect(capturedPlaceholder).toMatch(/domain\.online or \/help/i);
     });
   });
 
@@ -150,7 +173,7 @@ describe("CommandLogPanel - Confirmation Timeout (Issue #114)", () => {
       });
 
       render(<CommandLogPanel authToken="test-token" />);
-      const input = screen.getByPlaceholderText(/domain\.online or \/help/i);
+      const input = screen.getByTestId("mock-autocomplete");
 
       // Trigger removal confirmation
       await act(async () => {
@@ -159,7 +182,7 @@ describe("CommandLogPanel - Confirmation Timeout (Issue #114)", () => {
       });
 
       // Verify removal is pending
-      expect(screen.getByPlaceholderText(/Remove remove\.online/i)).toBeTruthy();
+      expect(capturedPlaceholder).toMatch(/Remove remove\.online/i);
 
       // Advance time by 60 seconds
       await act(async () => {
@@ -186,7 +209,7 @@ describe("CommandLogPanel - Confirmation Timeout (Issue #114)", () => {
       });
 
       render(<CommandLogPanel authToken="test-token" />);
-      const input = screen.getByPlaceholderText(/domain\.online or \/help/i);
+      const input = screen.getByTestId("mock-autocomplete");
 
       // Trigger purchase confirmation
       await act(async () => {
@@ -215,7 +238,7 @@ describe("CommandLogPanel - Confirmation Timeout (Issue #114)", () => {
       expect(timeoutCalls).toHaveLength(0);
     });
 
-    it("clears timeout when Escape is pressed", async () => {
+    it("clears timeout when user types n", async () => {
       const useCommandParser = await import("@/hooks/useCommandParser");
       (useCommandParser.useCommandParser as ReturnType<typeof vi.fn>).mockReturnValue({
         parseCommand: vi.fn(),
@@ -228,7 +251,7 @@ describe("CommandLogPanel - Confirmation Timeout (Issue #114)", () => {
       });
 
       render(<CommandLogPanel authToken="test-token" />);
-      const input = screen.getByPlaceholderText(/domain\.online or \/help/i);
+      const input = screen.getByTestId("mock-autocomplete");
 
       // Trigger purchase confirmation
       await act(async () => {
@@ -236,9 +259,10 @@ describe("CommandLogPanel - Confirmation Timeout (Issue #114)", () => {
         fireEvent.keyDown(input, { key: "Enter" });
       });
 
-      // Press Escape to cancel
+      // Type n to cancel
       await act(async () => {
-        fireEvent.keyDown(input, { key: "Escape" });
+        fireEvent.change(input, { target: { value: "n" } });
+        fireEvent.keyDown(input, { key: "Enter" });
       });
 
       // Should have logged cancellation (not timeout)

@@ -9,27 +9,25 @@
 
 "use client";
 
-import { useRef, useEffect, useState, useCallback, KeyboardEvent } from "react";
-import { useSyncLogs, LogEntry, LogLevel } from "@/hooks/useSyncLogs";
-import { useCommandParser, CommandResult } from "@/hooks/useCommandParser";
-import { getAutocompleteSuggestion } from "@/lib/domain-validation";
+import { useRef, useEffect, useState, useCallback } from "react";
+import { useSyncLogs, LogEntry } from "@/hooks/useSyncLogs";
+import { useCommandParser } from "@/hooks/useCommandParser";
 import {
-  UI_COMMAND_DELAY_MS,
   MAX_LOG_ENTRIES,
   INITIAL_LOG_FETCH,
   CONFIRMATION_TIMEOUT_MS,
 } from "@/lib/constants";
 import { levelColors, levelPrefixes } from "@/lib/log-styles";
+import CommandAutocomplete from "./CommandAutocomplete";
 
 interface CommandLogPanelProps {
   authToken: string;
   maxHeight?: string;
+  domains?: Array<{ domain: string }>;
 }
 
-export default function CommandLogPanel({ authToken, maxHeight = "200px" }: CommandLogPanelProps) {
+export default function CommandLogPanel({ authToken, maxHeight = "200px", domains = [] }: CommandLogPanelProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
-  const [inputValue, setInputValue] = useState("");
   const [pendingPurchase, setPendingPurchase] = useState<{
     domain: string;
     price: number;
@@ -50,9 +48,6 @@ export default function CommandLogPanel({ authToken, maxHeight = "200px" }: Comm
       onLog: addLocalLog,
       authToken,
     });
-
-  // Get autocomplete suggestion
-  const autocompleteSuggestion = getAutocompleteSuggestion(inputValue);
 
   // Auto-scroll to bottom when new logs arrive
   useEffect(() => {
@@ -88,7 +83,6 @@ export default function CommandLogPanel({ authToken, maxHeight = "200px" }: Comm
       // Check for purchase confirmation
       if (pendingPurchase && (trimmed === "y" || trimmed === "yes")) {
         addLocalLog("info", `> ${trimmed}`, true);
-        setInputValue("");
         const domain = pendingPurchase.domain;
         setPendingPurchase(null); // Clear before async to prevent timeout race
         const result = await executePurchase(domain);
@@ -99,14 +93,12 @@ export default function CommandLogPanel({ authToken, maxHeight = "200px" }: Comm
         addLocalLog("info", `> ${trimmed}`, true);
         addLocalLog("info", "Purchase cancelled");
         setPendingPurchase(null);
-        setInputValue("");
         return;
       }
 
       // Check for removal confirmation
       if (pendingRemoval && (trimmed === "y" || trimmed === "yes")) {
         addLocalLog("info", `> ${trimmed}`, true);
-        setInputValue("");
         const domain = pendingRemoval.domain;
         setPendingRemoval(null); // Clear before async to prevent timeout race
         const result = await executeRemoval(domain);
@@ -117,7 +109,6 @@ export default function CommandLogPanel({ authToken, maxHeight = "200px" }: Comm
         addLocalLog("info", `> ${trimmed}`, true);
         addLocalLog("info", "Removal cancelled");
         setPendingRemoval(null);
-        setInputValue("");
         return;
       }
 
@@ -131,7 +122,6 @@ export default function CommandLogPanel({ authToken, maxHeight = "200px" }: Comm
 
       // Log the command
       addLocalLog("info", `> ${trimmed}`, true);
-      setInputValue("");
 
       // Parse and execute
       const parsed = parseCommand(trimmed);
@@ -165,48 +155,18 @@ export default function CommandLogPanel({ authToken, maxHeight = "200px" }: Comm
     ]
   );
 
-  // Handle key press
-  const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === "Enter" && !isExecuting) {
-      handleExecuteCommand(inputValue);
-    } else if (e.key === "Tab" && autocompleteSuggestion) {
-      e.preventDefault();
-      setInputValue(inputValue + autocompleteSuggestion);
-    } else if (e.key === "Escape") {
-      if (pendingPurchase) {
-        setPendingPurchase(null);
-        addLocalLog("info", "Purchase cancelled");
-      }
-      if (pendingRemoval) {
-        setPendingRemoval(null);
-        addLocalLog("info", "Removal cancelled");
-      }
-      setInputValue("");
-    }
-  };
+  // Action button handlers - show hint messages
+  const handleCheckClick = useCallback(() => {
+    addLocalLog("info", "Type a domain name and press Enter to check availability");
+  }, [addLocalLog]);
 
-  // DRY helper for command button handlers
-  const createCommandHandler = useCallback(
-    (command: string, emptyMessage: string) => () => {
-      if (inputValue.trim()) {
-        const domain = inputValue.trim();
-        setInputValue(`/${command} ${domain}`);
-        setTimeout(() => handleExecuteCommand(`/${command} ${domain}`), UI_COMMAND_DELAY_MS);
-      } else {
-        inputRef.current?.focus();
-        addLocalLog("info", emptyMessage);
-      }
-    },
-    [inputValue, handleExecuteCommand, addLocalLog]
-  );
+  const handleAddClick = useCallback(() => {
+    addLocalLog("info", "Type a domain name and press Enter to add from NameSilo");
+  }, [addLocalLog]);
 
-  // Action button handlers
-  const handleCheckClick = createCommandHandler(
-    "check",
-    "Enter a domain name to check availability"
-  );
-  const handleAddClick = createCommandHandler("add", "Enter a domain name to add from NameSilo");
-  const handleRemoveClick = createCommandHandler("remove", "Enter a domain name to remove");
+  const handleRemoveClick = useCallback(() => {
+    addLocalLog("info", "Type a domain name and press Enter to remove from system");
+  }, [addLocalLog]);
 
   const handleHelpClick = () => {
     handleExecuteCommand("/help");
@@ -225,7 +185,7 @@ export default function CommandLogPanel({ authToken, maxHeight = "200px" }: Comm
   };
 
   return (
-    <div className="bg-[var(--bg-panel)] overflow-hidden flex">
+    <div className="bg-[var(--bg-panel)] overflow-hidden flex" data-testid="command-log-panel">
       {/* Main content area */}
       <div className="flex-1 flex flex-col min-w-0">
         {/* Header */}
@@ -269,35 +229,18 @@ export default function CommandLogPanel({ authToken, maxHeight = "200px" }: Comm
         <div className="border-t border-[var(--copper-border)] bg-[var(--bg-elevated)] px-3 py-2">
           <div className="flex items-center gap-2 font-mono text-xs">
             <span className="text-[var(--copper)] select-none">&gt;</span>
-            <div className="relative flex-1">
-              <input
-                ref={inputRef}
-                type="text"
-                value={inputValue}
-                onChange={(e) => setInputValue(e.target.value)}
-                onKeyDown={handleKeyDown}
-                disabled={isExecuting}
-                placeholder={
-                  pendingPurchase
-                    ? `Purchase ${pendingPurchase.domain}? (y/n)`
-                    : pendingRemoval
-                      ? `Remove ${pendingRemoval.domain}? (y/n)`
-                      : "domain.online or /help"
-                }
-                className="w-full bg-transparent border-none outline-none text-[var(--text-primary)] placeholder:text-[var(--text-muted)]/50"
-                autoComplete="off"
-                spellCheck={false}
-              />
-              {/* Autocomplete suggestion */}
-              {autocompleteSuggestion && (
-                <span
-                  className="absolute left-0 top-0 pointer-events-none text-[var(--text-muted)]/30"
-                  style={{ paddingLeft: `${inputValue.length}ch` }}
-                >
-                  {autocompleteSuggestion}
-                </span>
-              )}
-            </div>
+            <CommandAutocomplete
+              onSubmit={handleExecuteCommand}
+              placeholder={
+                pendingPurchase
+                  ? `Purchase ${pendingPurchase.domain}? (y/n)`
+                  : pendingRemoval
+                    ? `Remove ${pendingRemoval.domain}? (y/n)`
+                    : "domain.online or /help"
+              }
+              disabled={isExecuting}
+              domains={domains}
+            />
             {isExecuting && <span className="text-[var(--copper)] animate-pulse">...</span>}
           </div>
         </div>

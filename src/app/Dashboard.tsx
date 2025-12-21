@@ -334,7 +334,7 @@ export default function Dashboard({
 
           {/* Command Log */}
           <div className="flex-shrink-0 border-t border-[var(--copper-border)]">
-            <CommandLogPanel authToken={authToken} maxHeight="160px" />
+            <CommandLogPanel authToken={authToken} maxHeight="160px" domains={domains} />
           </div>
         </div>
       </div>
