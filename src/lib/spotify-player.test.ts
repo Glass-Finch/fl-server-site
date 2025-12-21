@@ -402,8 +402,12 @@ describe("spotify-player", () => {
 
       // Test successful token refresh
       const callback = vi.fn();
-      await capturedGetOAuthToken!(callback);
-      expect(callback).toHaveBeenCalledWith("test-token");
+      capturedGetOAuthToken!(callback);
+
+      // Wait for async token fetch to complete
+      await vi.waitFor(() => {
+        expect(callback).toHaveBeenCalledWith("test-token");
+      });
     });
 
     it("handles token refresh failure", async () => {
@@ -427,10 +431,14 @@ describe("spotify-player", () => {
       mockFetch.mockRejectedValueOnce(new Error("Network error"));
 
       const callback = vi.fn();
-      await capturedGetOAuthToken!(callback);
+      capturedGetOAuthToken!(callback);
+
+      // Wait for async error handling to complete
+      await vi.waitFor(() => {
+        expect(onError).toHaveBeenCalledWith(expect.objectContaining({ message: "Network error" }));
+      });
 
       expect(callback).not.toHaveBeenCalled();
-      expect(onError).toHaveBeenCalledWith(expect.objectContaining({ message: "Network error" }));
       expect(onStateChange).toHaveBeenCalledWith(
         expect.objectContaining({ error: "Token refresh failed" })
       );
@@ -464,8 +472,8 @@ describe("spotify-player", () => {
       vi.useRealTimers();
     });
 
-    it("returns null on token fetch failure", async () => {
-      setupPlayerTest();
+    it("calls onError when token fetch fails", async () => {
+      const { MockSpotifyPlayer } = setupPlayerTest();
       mockFetch.mockResolvedValue({
         ok: false,
         status: 401,
@@ -474,10 +482,25 @@ describe("spotify-player", () => {
       const onError = vi.fn();
       const controller = await initSpotifyPlayer(undefined, onError);
 
-      expect(controller).toBeNull();
-      expect(onError).toHaveBeenCalledWith(
-        expect.objectContaining({ message: "Failed to fetch Spotify access token" })
-      );
+      // Controller is returned before token fetch (which happens on SDK callback)
+      expect(controller).not.toBeNull();
+
+      // Trigger the getOAuthToken callback (simulates Spotify SDK requesting token)
+      const getOAuthToken = MockSpotifyPlayer.lastOptions.getOAuthToken as (
+        cb: (token: string) => void
+      ) => void;
+      const tokenCallback = vi.fn();
+      getOAuthToken(tokenCallback);
+
+      // Wait for async error handling to complete
+      await vi.waitFor(() => {
+        expect(onError).toHaveBeenCalledWith(
+          expect.objectContaining({ message: "Failed to fetch Spotify access token" })
+        );
+      });
+
+      // Token callback should not be called on failure
+      expect(tokenCallback).not.toHaveBeenCalled();
     });
 
     it("handles track with no album art", async () => {

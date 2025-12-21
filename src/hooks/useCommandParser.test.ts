@@ -4,7 +4,8 @@
  * Tests for the parseCommandString utility function
  */
 
-import { parseCommandString, ParsedCommand } from "./useCommandParser";
+import { describe, it, expect } from "vitest";
+import { parseCommandString } from "./useCommandParser";
 
 describe("parseCommandString", () => {
   describe("help command", () => {

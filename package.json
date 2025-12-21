@@ -15,7 +15,8 @@
     "disable-domain": "tsx scripts/disable-domain.ts",
     "enable-domain": "tsx scripts/enable-domain.ts",
     "redirect-domain": "tsx scripts/redirect-domain.ts",
-    "list-domains": "tsx scripts/list-domains.ts"
+    "list-domains": "tsx scripts/list-domains.ts",
+    "prepare": "husky"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.45.0",
@@ -33,13 +34,16 @@
     "@types/node": "^20",
     "@types/react": "^18",
     "@types/react-dom": "^18",
+    "@typescript-eslint/eslint-plugin": "^7.18.0",
     "@vitejs/plugin-react": "^5.1.2",
     "@vitest/coverage-v8": "^4.0.15",
     "autoprefixer": "^10.4.22",
     "eslint": "^8",
     "eslint-config-next": "14.2.5",
     "eslint-config-prettier": "^10.1.8",
+    "husky": "^9.1.7",
     "jsdom": "^27.0.1",
+    "lint-staged": "^16.2.7",
     "msw": "^2.12.4",
     "postcss": "^8.5.6",
     "prettier": "^3.7.4",
@@ -47,5 +51,11 @@
     "tsx": "^4.16.0",
     "typescript": "^5",
     "vitest": "^4.0.15"
+  },
+  "lint-staged": {
+    "*.{ts,tsx}": [
+      "eslint --fix",
+      "prettier --write"
+    ]
   }
 }

@@ -110,8 +110,8 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     });
 
     // Start Vercel setup (async, don't wait)
-    addDomainToProject(domain).catch((err) => {
-      logError("addDomainToProject", err, { domain });
+    void addDomainToProject(domain).catch((err) => {
+      void logError("addDomainToProject", err, { domain });
     });
 
     return NextResponse.json<AddExistingResponse>({

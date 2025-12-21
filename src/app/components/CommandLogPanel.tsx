@@ -12,11 +12,7 @@
 import { useRef, useEffect, useState, useCallback } from "react";
 import { useSyncLogs, LogEntry } from "@/hooks/useSyncLogs";
 import { useCommandParser } from "@/hooks/useCommandParser";
-import {
-  MAX_LOG_ENTRIES,
-  INITIAL_LOG_FETCH,
-  CONFIRMATION_TIMEOUT_MS,
-} from "@/lib/constants";
+import { MAX_LOG_ENTRIES, INITIAL_LOG_FETCH, CONFIRMATION_TIMEOUT_MS } from "@/lib/constants";
 import { levelColors, levelPrefixes } from "@/lib/log-styles";
 import CommandAutocomplete from "./CommandAutocomplete";
 
@@ -26,7 +22,11 @@ interface CommandLogPanelProps {
   domains?: Array<{ domain: string }>;
 }
 
-export default function CommandLogPanel({ authToken, maxHeight = "200px", domains = [] }: CommandLogPanelProps) {
+export default function CommandLogPanel({
+  authToken,
+  maxHeight = "200px",
+  domains = [],
+}: CommandLogPanelProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const [pendingPurchase, setPendingPurchase] = useState<{
     domain: string;
@@ -169,18 +169,18 @@ export default function CommandLogPanel({ authToken, maxHeight = "200px", domain
   }, [addLocalLog]);
 
   const handleHelpClick = () => {
-    handleExecuteCommand("/help");
+    void handleExecuteCommand("/help");
   };
 
   const handlePurchaseClick = () => {
     if (pendingPurchase) {
-      handleExecuteCommand("y");
+      void handleExecuteCommand("y");
     }
   };
 
   const handleRemovalConfirmClick = () => {
     if (pendingRemoval) {
-      handleExecuteCommand("y");
+      void handleExecuteCommand("y");
     }
   };
 
@@ -233,7 +233,7 @@ export default function CommandLogPanel({ authToken, maxHeight = "200px", domain
           <div className="flex items-center gap-2 font-mono text-xs">
             <span className="text-[var(--copper)] select-none">&gt;</span>
             <CommandAutocomplete
-              onSubmit={handleExecuteCommand}
+              onSubmit={(input) => void handleExecuteCommand(input)}
               placeholder={
                 pendingPurchase
                   ? `Purchase ${pendingPurchase.domain}? (y/n)`

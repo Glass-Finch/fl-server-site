@@ -101,9 +101,7 @@ describe("useSpotifyPlayer - localStorage persistence (Issue #177)", () => {
       });
 
       // Should not throw
-      expect(() =>
-        saveSettings({ shuffle: false, repeatMode: "off" })
-      ).not.toThrow();
+      expect(() => saveSettings({ shuffle: false, repeatMode: "off" })).not.toThrow();
     });
   });
 

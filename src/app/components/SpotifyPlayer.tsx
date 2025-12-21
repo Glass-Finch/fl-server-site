@@ -78,7 +78,7 @@ export default function SpotifyPlayer({
   const handleSeek = useCallback(
     (e: React.ChangeEvent<HTMLInputElement>) => {
       const newPosition = parseInt(e.target.value, 10);
-      controls.seek(newPosition);
+      void controls.seek(newPosition);
     },
     [controls]
   );
@@ -86,7 +86,7 @@ export default function SpotifyPlayer({
   const handleVolume = useCallback(
     (e: React.ChangeEvent<HTMLInputElement>) => {
       const newVolume = parseFloat(e.target.value);
-      controls.setVolume(newVolume);
+      void controls.setVolume(newVolume);
     },
     [controls]
   );
@@ -130,7 +130,7 @@ export default function SpotifyPlayer({
           <span className="text-sm text-[var(--text-muted)]">No track playing</span>
           {deviceId && (
             <button
-              onClick={controls.transferPlayback}
+              onClick={() => void controls.transferPlayback()}
               className="px-4 py-2 text-xs uppercase tracking-wider bg-[var(--bg-elevated)] border border-[var(--copper-border)] rounded text-[var(--copper)] hover:text-[var(--copper-light)] hover:border-[var(--copper)] transition-all duration-200"
             >
               Listen Here
@@ -178,7 +178,7 @@ export default function SpotifyPlayer({
         <div className="flex items-center justify-center gap-4">
           {/* Skip previous */}
           <button
-            onClick={controls.skipPrevious}
+            onClick={() => void controls.skipPrevious()}
             className="p-2 text-[var(--text-muted)] hover:text-[var(--copper)] transition-colors"
             title="Previous"
             aria-label="Previous track"
@@ -190,7 +190,7 @@ export default function SpotifyPlayer({
 
           {/* Play/Pause */}
           <button
-            onClick={controls.togglePlay}
+            onClick={() => void controls.togglePlay()}
             className="p-3 bg-[var(--copper)] hover:bg-[var(--copper-light)] rounded-full text-[var(--bg-primary)] transition-colors"
             title={isPlaying ? "Pause" : "Play"}
             aria-label={isPlaying ? "Pause" : "Play"}
@@ -208,7 +208,7 @@ export default function SpotifyPlayer({
 
           {/* Skip next */}
           <button
-            onClick={controls.skipNext}
+            onClick={() => void controls.skipNext()}
             className="p-2 text-[var(--text-muted)] hover:text-[var(--copper)] transition-colors"
             title="Next"
             aria-label="Next track"
@@ -220,7 +220,7 @@ export default function SpotifyPlayer({
 
           {/* Shuffle button */}
           <button
-            onClick={controls.toggleShuffle}
+            onClick={() => void controls.toggleShuffle()}
             className={`p-2 transition-colors ${
               shuffle
                 ? "text-[var(--copper)]"
@@ -236,7 +236,7 @@ export default function SpotifyPlayer({
 
           {/* Repeat button */}
           <button
-            onClick={controls.cycleRepeat}
+            onClick={() => void controls.cycleRepeat()}
             className={`p-2 transition-colors relative ${
               repeatMode !== "off"
                 ? "text-[var(--copper)]"
@@ -358,7 +358,7 @@ export default function SpotifyPlayer({
                     if (!track.trackId) return;
                     // If clicking the current track, toggle play/pause instead of restarting
                     if (currentTrack?.id === track.trackId) {
-                      controls.togglePlay();
+                      void controls.togglePlay();
                     } else {
                       onPlayTrack?.(track.trackId);
                     }

@@ -1,6 +1,5 @@
 import { getAllDomains, getPlaylistFromCache } from "@/lib/supabase";
-import type { PlaylistTrack } from "@/lib/spotify";
-import { getPlaylistInfo } from "@/lib/spotify";
+import { getPlaylistInfo, type PlaylistTrack } from "@/lib/spotify";
 import { logError } from "@/lib/logger";
 import Dashboard from "./Dashboard";
 

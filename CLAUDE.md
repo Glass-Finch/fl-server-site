@@ -228,6 +228,42 @@ npm test           # Watch mode
 npm run test:ci    # Single run with coverage
 ```
 
+### Pre-commit Hooks (Husky)
+
+All commits are automatically linted and formatted via Husky pre-commit hooks:
+
+```bash
+npm run lint && npm run format:check
+```
+
+This runs on staged `.ts` and `.tsx` files via lint-staged. If linting fails, the commit is blocked.
+
+**To bypass in emergencies:** `git commit --no-verify` (use sparingly)
+
+### ESLint Async Safety
+
+Two critical rules enforce proper async handling:
+
+| Rule | What it catches |
+|------|-----------------|
+| `@typescript-eslint/no-floating-promises` | Promises without `await` or `.catch()` |
+| `@typescript-eslint/no-misused-promises` | Async functions passed to void-returning callbacks |
+
+**Fix patterns:**
+```typescript
+// BAD: Floating promise
+handleAction("refresh");
+
+// GOOD: Explicitly mark as fire-and-forget
+void handleAction("refresh");
+
+// BAD: Async in onClick (returns Promise, not void)
+onClick={async () => await doSomething()}
+
+// GOOD: Wrap in void or sync function
+onClick={() => void doSomething()}
+```
+
 ### CI Build Verification
 
 The CI workflow runs `npm run build` and fails if "Dynamic server usage" warnings are detected.
@@ -290,7 +326,7 @@ GitHub Actions (5 min cron)
 7. Add to Vercel → get TXT verification
 8. Add TXT record via NameSilo
 9. Verify with Vercel (retries on subsequent syncs)
-10. Set A record to 76.76.21.21 (Vercel)
+10. Set A record to Vercel IP (see `src/lib/constants.ts`)
 
 ---
 

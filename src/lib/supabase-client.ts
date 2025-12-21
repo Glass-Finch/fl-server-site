@@ -84,6 +84,6 @@ export function subscribeToLogs(onNewLog: (log: SyncLog) => void): () => void {
     .subscribe();
 
   return () => {
-    channel.unsubscribe();
+    void channel.unsubscribe();
   };
 }

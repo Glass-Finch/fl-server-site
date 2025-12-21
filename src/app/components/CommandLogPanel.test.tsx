@@ -12,14 +12,12 @@ import { render, screen, fireEvent, act } from "@testing-library/react";
 import CommandLogPanel from "./CommandLogPanel";
 import { CONFIRMATION_TIMEOUT_MS } from "@/lib/constants";
 
-// Track the onSubmit callback for testing
-let capturedOnSubmit: ((value: string) => void) | null = null;
+// Track placeholder for testing
 let capturedPlaceholder: string = "";
 
 // Mock CommandAutocomplete to capture onSubmit and render a simple input
 vi.mock("./CommandAutocomplete", () => ({
   default: vi.fn(({ onSubmit, placeholder, disabled }) => {
-    capturedOnSubmit = onSubmit;
     capturedPlaceholder = placeholder;
     return (
       <input

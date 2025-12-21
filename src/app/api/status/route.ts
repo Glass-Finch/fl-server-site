@@ -11,9 +11,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getAllDomains, getPlaylistFromCache } from "@/lib/supabase";
 import { getPlaylistId } from "@/lib/spotify";
 import { logError } from "@/lib/logger";
-
-// Vercel's IP address for DNS verification
-const VERCEL_IP = "76.76.21.21";
+import { VERCEL_IP } from "@/lib/constants";
 
 interface DnsResponse {
   Status: number;

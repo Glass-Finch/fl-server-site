@@ -35,7 +35,6 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       return NextResponse.json({ error: "Missing domain parameter" }, { status: 400 });
     }
 
-    // Validate domain format
     const validation = validateDomain(domainInput);
     if (!validation.valid) {
       return NextResponse.json({ error: validation.error }, { status: 400 });
@@ -43,10 +42,8 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
 
     const domain = validation.normalized!;
 
-    // Log the check
     await insertLog("info", `Checking availability: ${domain}`, { domain });
 
-    // Check if already managed in our system
     const existing = await getDomainByName(domain);
     if (existing) {
       await insertLog("info", `Domain already managed: ${domain}`, { domain });
@@ -58,10 +55,8 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       });
     }
 
-    // Check availability via NameSilo
     const result = await checkAvailability([domain]);
 
-    // Check if domain is in available list
     const availableInfo = result.available.find(
       (d) => d.domain.toLowerCase() === domain.toLowerCase()
     );
@@ -86,7 +81,6 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       return NextResponse.json(response);
     }
 
-    // Check if domain is in unavailable list
     const isUnavailable = result.unavailable.some((d) => d.toLowerCase() === domain.toLowerCase());
 
     if (isUnavailable) {

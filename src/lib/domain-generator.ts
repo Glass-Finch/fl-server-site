@@ -50,7 +50,6 @@ export function generateDomainCandidates(trackName: string, tlds?: string[]): st
     return [];
   }
 
-  // Take first 5 chars as base (or full normalized if shorter)
   const base = normalized.slice(0, 5);
   const tldList = tlds || getTlds();
 

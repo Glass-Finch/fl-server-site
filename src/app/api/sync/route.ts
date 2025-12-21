@@ -43,10 +43,6 @@ import {
 import { checkBudget, recordDomainCost, isDryRun, getBudgetLimits } from "@/lib/budget";
 import { logError } from "@/lib/logger";
 
-// -----------------------------------------------------------------------------
-// Types
-// -----------------------------------------------------------------------------
-
 interface SyncResult {
   success: boolean;
   timestamp: string;
@@ -66,10 +62,6 @@ interface SyncResult {
   };
 }
 
-// -----------------------------------------------------------------------------
-// Auth Helper
-// -----------------------------------------------------------------------------
-
 function verifyAuth(request: NextRequest): boolean {
   const syncSecret = process.env.SYNC_SECRET;
   if (!syncSecret) {
@@ -86,10 +78,6 @@ function verifyAuth(request: NextRequest): boolean {
   const token = authHeader.replace(/^Bearer\s+/i, "");
   return token === syncSecret;
 }
-
-// -----------------------------------------------------------------------------
-// Phase A: Process the SINGLE most recent track only
-// -----------------------------------------------------------------------------
 
 async function processMostRecentTrack(tracks: PlaylistTrack[], result: SyncResult): Promise<void> {
   const processedTrackIds = await getAllProcessedTrackIds();
@@ -265,10 +253,6 @@ async function processMostRecentTrack(tracks: PlaylistTrack[], result: SyncResul
   }
 }
 
-// -----------------------------------------------------------------------------
-// Phase B: Vercel integration
-// -----------------------------------------------------------------------------
-
 async function setupVercelDomains(result: SyncResult): Promise<void> {
   const dryRun = isDryRun();
 
@@ -425,10 +409,6 @@ async function setupVercelDomains(result: SyncResult): Promise<void> {
   }
 }
 
-// -----------------------------------------------------------------------------
-// Main handler
-// -----------------------------------------------------------------------------
-
 export async function POST(request: NextRequest): Promise<NextResponse> {
   // Verify authentication
   if (!verifyAuth(request)) {
@@ -540,7 +520,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 }
 
 // Also support GET for manual testing
-export async function GET(_request: NextRequest): Promise<NextResponse> {
+export async function GET(): Promise<NextResponse> {
   return NextResponse.json({
     message: "Use POST to trigger sync",
     dryRun: isDryRun(),

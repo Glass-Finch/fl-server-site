@@ -102,7 +102,7 @@ export function useSyncLogs(
       }
     }
 
-    initLogs();
+    void initLogs();
 
     return () => {
       if (unsubscribe) {

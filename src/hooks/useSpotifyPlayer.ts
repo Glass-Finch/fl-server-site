@@ -303,10 +303,10 @@ export function useSpotifyPlayer(): {
     };
 
     // Initial fetch
-    pollPlayerState();
+    void pollPlayerState();
 
     // Poll every 5 seconds
-    const interval = setInterval(pollPlayerState, 5000);
+    const interval = setInterval(() => void pollPlayerState(), 5000);
     return () => clearInterval(interval);
   }, [state.deviceId, state.isReady]);
 
@@ -353,7 +353,7 @@ export function useSpotifyPlayer(): {
       }
     }
 
-    init();
+    void init();
 
     return () => {
       mounted = false;
