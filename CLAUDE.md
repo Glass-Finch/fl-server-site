@@ -83,6 +83,7 @@ AI can produce solid code but lacks deep project context. Always:
 - **YAGNI** - Don't build for hypothetical futures
 - **Scope = Issue** - If it's not in the issue, it's not in the PR
 - **Early returns** - Reduce nesting, exit early for edge cases
+- **No tech debt** - Complete work fully before moving on; new code needs tests, docs, and cleanup
 
 ### Definition of Done
 
@@ -91,9 +92,13 @@ Before any PR:
 1. Issue requirements met (re-read acceptance criteria)
 2. No extra features added
 3. `npm run build` passes
-4. Manually tested in browser
-5. Console clean (no errors/warnings from changes)
-6. User approval obtained
+4. `npm run lint` passes
+5. `npm run test:ci` passes
+6. AI must verify changes work:
+   - Run `npm run dev` and test affected features
+   - Test API endpoints with `curl` if applicable
+   - Check console for errors/warnings
+7. User approval obtained
 
 ### Naming Conventions
 
