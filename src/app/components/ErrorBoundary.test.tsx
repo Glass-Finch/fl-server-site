@@ -147,7 +147,8 @@ describe("ErrorBoundary", () => {
 
       // Find the ErrorBoundary's console.error call (not React's internal ones)
       const errorBoundaryLogCall = consoleErrorSpy.mock.calls.find(
-        (call) => typeof call[0] === "string" && call[0].includes("[ErrorBoundary] Caught error:")
+        (call: unknown[]) =>
+          typeof call[0] === "string" && call[0].includes("[ErrorBoundary] Caught error:")
       );
 
       expect(errorBoundaryLogCall).toBeDefined();
@@ -170,11 +171,12 @@ describe("ErrorBoundary", () => {
       );
 
       const errorBoundaryLogCall = consoleErrorSpy.mock.calls.find(
-        (call) => typeof call[0] === "string" && call[0].includes("[ErrorBoundary] Caught error:")
+        (call: unknown[]) =>
+          typeof call[0] === "string" && call[0].includes("[ErrorBoundary] Caught error:")
       );
 
       expect(errorBoundaryLogCall).toBeDefined();
-      const loggedObject = errorBoundaryLogCall![1];
+      const loggedObject = errorBoundaryLogCall![1] as { componentStack: string };
       expect(loggedObject.componentStack).toBeDefined();
       expect(typeof loggedObject.componentStack).toBe("string");
       // Component stack should contain ThrowingComponent

@@ -4,6 +4,7 @@
 
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { NextRequest } from "next/server";
+import type { PlaylistTrack } from "@/lib/spotify";
 
 // Mock dependencies
 vi.mock("@/lib/supabase", () => ({
@@ -20,16 +21,17 @@ const mockFetch = vi.fn();
 global.fetch = mockFetch;
 
 import { GET } from "./route";
-import { getPlaylistFromCache, getAllDomains } from "@/lib/supabase";
+import { getPlaylistFromCache, getAllDomains, type Domain } from "@/lib/supabase";
 
 describe("GET /api/status", () => {
-  const mockTracks = [
+  const mockTracks: PlaylistTrack[] = [
     {
       track: {
         id: "track-1",
         name: "Test Song",
         artists: [{ name: "Artist 1" }, { name: "Artist 2" }],
         external_urls: { spotify: "https://open.spotify.com/track/track-1" },
+        album: { name: "Test Album" },
       },
       added_at: "2024-06-15T12:00:00Z",
     },
@@ -39,9 +41,13 @@ describe("GET /api/status", () => {
     },
   ];
 
-  const mockDomains = [
+  const mockDomains: Domain[] = [
     {
+      id: "1",
       domain: "test1.online",
+      label: "test1",
+      tld: "online",
+      track_id: "track-1",
       track_name: "Test Song 1",
       cost_usd: 2.99,
       created_at: "2024-06-15T10:00:00Z",
@@ -49,10 +55,18 @@ describe("GET /api/status", () => {
       vercel_verified: true,
       vercel_nameservers_set: true,
       disabled: false,
+      redirect_to: null,
       last_error: null,
+      verification_txt_host: null,
+      verification_txt_value: null,
+      verification_attempts: 0,
     },
     {
+      id: "2",
       domain: "test2.online",
+      label: "test2",
+      tld: "online",
+      track_id: "track-2",
       track_name: "Test Song 2",
       cost_usd: 2.99,
       created_at: "2024-06-14T10:00:00Z",
@@ -60,10 +74,18 @@ describe("GET /api/status", () => {
       vercel_verified: false,
       vercel_nameservers_set: false,
       disabled: false,
+      redirect_to: null,
       last_error: "Verification pending",
+      verification_txt_host: "_vercel.test2.online",
+      verification_txt_value: "vc-domain-verify=test2",
+      verification_attempts: 1,
     },
     {
+      id: "3",
       domain: "test3.online",
+      label: "test3",
+      tld: "online",
+      track_id: "track-3",
       track_name: "Test Song 3",
       cost_usd: 2.99,
       created_at: "2024-06-13T10:00:00Z",
@@ -71,7 +93,11 @@ describe("GET /api/status", () => {
       vercel_verified: true,
       vercel_nameservers_set: true,
       disabled: true,
+      redirect_to: null,
       last_error: null,
+      verification_txt_host: null,
+      verification_txt_value: null,
+      verification_attempts: 0,
     },
   ];
 

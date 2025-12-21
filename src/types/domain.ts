@@ -29,4 +29,5 @@ export interface ActionResult {
   verification?: DnsDetails["verification"];
   vercel?: DnsDetails["vercel"];
   expectedARecord?: string;
+  dnsDetails?: DnsDetails;
 }

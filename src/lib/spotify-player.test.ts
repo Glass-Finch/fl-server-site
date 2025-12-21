@@ -621,10 +621,10 @@ describe("spotify-player", () => {
       document.createElement = vi.fn().mockReturnValue({
         src: "",
         async: false,
-        set onerror(handler: () => void) {
+        set onerror(handler: (() => void) | null) {
           scriptOnerror = handler;
         },
-        get onerror() {
+        get onerror(): (() => void) | null {
           return scriptOnerror;
         },
       });
@@ -634,7 +634,7 @@ describe("spotify-player", () => {
       const controllerPromise = initSpotifyPlayer(undefined, onError);
 
       // Trigger script error
-      scriptOnerror?.();
+      scriptOnerror!();
 
       const controller = await controllerPromise;
 

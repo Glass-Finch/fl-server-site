@@ -8,7 +8,7 @@ import { renderHook } from "@testing-library/react";
 import { useClickOutside } from "./useClickOutside";
 
 describe("useClickOutside", () => {
-  let callback: ReturnType<typeof vi.fn>;
+  let callback: () => void;
   let ref: { current: HTMLElement | null };
 
   beforeEach(() => {
