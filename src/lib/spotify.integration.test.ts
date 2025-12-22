@@ -14,6 +14,14 @@
 
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
+// Skip if no real credentials (CI now has real credentials)
+const hasRealCredentials =
+  !!process.env.SPOTIFY_CLIENT_ID &&
+  !process.env.SPOTIFY_CLIENT_ID.startsWith("test-") &&
+  !!process.env.SPOTIFY_REFRESH_TOKEN &&
+  !process.env.SPOTIFY_REFRESH_TOKEN.startsWith("test-");
+const shouldRun = hasRealCredentials;
+
 const SPOTIFY_TOKEN_URL = "https://accounts.spotify.com/api/token";
 
 // Helper to refresh token - DRY
@@ -35,7 +43,7 @@ async function refreshSpotifyToken(
   });
 }
 
-describe("Spotify API Integration", () => {
+describe.skipIf(!shouldRun)("Spotify API Integration", () => {
   // Raw env vars - NOT trimmed, so we can test for whitespace issues
   const clientId = process.env.SPOTIFY_CLIENT_ID;
   const clientSecret = process.env.SPOTIFY_CLIENT_SECRET;

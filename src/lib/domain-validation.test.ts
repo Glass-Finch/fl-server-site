@@ -4,6 +4,7 @@
  * Tests for domain-validation.ts utilities
  */
 
+import { describe, it, expect } from "vitest";
 import {
   validateDomainLabel,
   validateDomain,

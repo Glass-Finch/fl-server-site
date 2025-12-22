@@ -15,8 +15,23 @@ const NAMESILO_API_BASE = "https://www.namesilo.com/api";
 let lastRequestTime = 0;
 const MIN_REQUEST_INTERVAL_MS = 1000;
 
+// Retry configuration for rate limit errors (code 210)
+// NOTE: Retry logic is only applied to READ operations (checkAvailability, listOwnedDomains,
+// getDomainInfo, getDnsRecords). Write operations (registerDomain, addDnsRecord, setVercelARecord)
+// intentionally do NOT retry because they cost money or mutate state.
+const MAX_RETRIES = 3;
+const INITIAL_RETRY_DELAY_MS = 2000;
+
 async function delay(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+interface NameSiloApiResponse {
+  reply: {
+    code: number | string;
+    detail: string;
+    [key: string]: unknown;
+  };
 }
 
 async function rateLimitedFetch(url: string): Promise<Response> {
@@ -29,6 +44,37 @@ async function rateLimitedFetch(url: string): Promise<Response> {
 
   lastRequestTime = Date.now();
   return fetch(url);
+}
+
+/**
+ * Fetch with retry logic for NameSilo rate limit errors (code 210)
+ * Uses exponential backoff: 2s, 4s, 8s
+ */
+async function fetchWithRetry(url: string): Promise<NameSiloApiResponse> {
+  for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
+    const response = await rateLimitedFetch(url);
+
+    if (!response.ok) {
+      throw new Error(`NameSilo API error: ${response.status}`);
+    }
+
+    const data: NameSiloApiResponse = await response.json();
+
+    // Code 210 = rate limit exceeded
+    if (String(data.reply.code) === "210" && attempt < MAX_RETRIES) {
+      const retryDelay = INITIAL_RETRY_DELAY_MS * Math.pow(2, attempt);
+      console.log(
+        `NameSilo rate limit (210), retrying in ${retryDelay}ms (attempt ${attempt + 1}/${MAX_RETRIES})`
+      );
+      await delay(retryDelay);
+      continue;
+    }
+
+    return data;
+  }
+
+  /* v8 ignore next -- @preserve TypeScript requires return path after loop */
+  throw new Error("NameSilo rate limit exceeded after max retries");
 }
 
 function getApiKey(): string {
@@ -105,13 +151,7 @@ export async function checkAvailability(domains: string[]): Promise<Availability
   const domainsParam = domains.slice(0, 200).join(",");
   const url = `${NAMESILO_API_BASE}/checkRegisterAvailability?version=1&type=json&key=${apiKey}&domains=${encodeURIComponent(domainsParam)}`;
 
-  const response = await rateLimitedFetch(url);
-
-  if (!response.ok) {
-    throw new Error(`NameSilo API error: ${response.status}`);
-  }
-
-  const data: NameSiloResponse = await response.json();
+  const data = (await fetchWithRetry(url)) as NameSiloResponse;
   const reply = data.reply;
 
   // Code 300 is success - can be number or string depending on API response
@@ -385,13 +425,7 @@ export async function listOwnedDomains(): Promise<OwnedDomain[]> {
   const apiKey = getApiKey();
   const url = `${NAMESILO_API_BASE}/listDomains?version=1&type=json&key=${apiKey}`;
 
-  const response = await rateLimitedFetch(url);
-
-  if (!response.ok) {
-    throw new Error(`NameSilo API error: ${response.status}`);
-  }
-
-  const data: ListDomainsResponse = await response.json();
+  const data = (await fetchWithRetry(url)) as ListDomainsResponse;
   const reply = data.reply;
 
   if (String(reply.code) !== "300") {
@@ -429,13 +463,7 @@ export async function getDomainInfo(domain: string): Promise<OwnedDomain | null>
   const apiKey = getApiKey();
   const url = `${NAMESILO_API_BASE}/getDomainInfo?version=1&type=json&key=${apiKey}&domain=${encodeURIComponent(domain)}`;
 
-  const response = await rateLimitedFetch(url);
-
-  if (!response.ok) {
-    throw new Error(`NameSilo API error: ${response.status}`);
-  }
-
-  const data: DomainInfoResponse = await response.json();
+  const data = (await fetchWithRetry(url)) as DomainInfoResponse;
   const reply = data.reply;
 
   // Code 300 = success, other codes may mean domain not found
@@ -485,12 +513,6 @@ export async function getDnsRecords(domain: string): Promise<DnsRecord[]> {
   const apiKey = getApiKey();
   const url = `${NAMESILO_API_BASE}/dnsListRecords?version=1&type=json&key=${apiKey}&domain=${encodeURIComponent(domain)}`;
 
-  const response = await rateLimitedFetch(url);
-
-  if (!response.ok) {
-    throw new Error(`NameSilo DNS API error: ${response.status}`);
-  }
-
   interface DnsListResponse {
     reply: {
       code: string | number;
@@ -506,7 +528,7 @@ export async function getDnsRecords(domain: string): Promise<DnsRecord[]> {
     };
   }
 
-  const data: DnsListResponse = await response.json();
+  const data = (await fetchWithRetry(url)) as DnsListResponse;
   const reply = data.reply;
 
   if (String(reply.code) !== "300") {

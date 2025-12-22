@@ -157,8 +157,7 @@ describe("sync route", () => {
     it("returns sync info", async () => {
       const { GET } = await import("./route");
 
-      const request = createRequest("GET");
-      const response = await GET(request);
+      const response = await GET();
       const json = await response.json();
 
       expect(response.status).toBe(200);
