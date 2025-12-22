@@ -30,8 +30,9 @@ Monitors a Spotify playlist and registers a domain for the **most recent track**
 
 | Action | Why |
 |--------|-----|
+| Commit directly to main | NEVER. All changes go through PRs |
 | Commit without asking | User must approve all commits |
-| Create/merge PR without asking | User reviews and merges |
+| Merge PR without asking | User must confirm before merge |
 | Deploy to production | No `vercel --prod` or deploy commands |
 | Push to main branch | Always use dev/feature branches |
 | Assume "continue" means "deploy" | Continue = continue task, not deploy |
@@ -43,8 +44,11 @@ Monitors a Spotify playlist and registers a domain for the **most recent track**
 2. Make changes
 3. Ask: "Should I commit?"  → Wait for yes
 4. Ask: "Should I create a PR?" → Wait for yes
-5. STOP. User reviews and merges.
+5. Ask: "Should I merge the PR?" → Wait for yes
+6. Merge via `gh pr merge` (NEVER `git merge` to main)
 ```
+
+**CRITICAL:** "Merge to main" ALWAYS means "create and merge a PR" - NEVER use `git merge` or `git push` directly to main. All merges happen via GitHub PRs with user confirmation.
 
 ### Behavioral Guidelines
 
@@ -455,6 +459,7 @@ Canvas-based rolling waveform using ReccoBeats for BPM/energy data (Spotify depr
 
 | Incident | Lesson |
 |----------|--------|
+| Direct merge to main | NEVER use `git merge` to main. Always use PRs via `gh pr merge` |
 | Unauthorized deployments | Always ask before commit/PR/deploy |
 | Defending broken code | Switch approaches immediately when asked |
 | Weak test assertions | Use specific expected values, not `.not.toBe()` |
