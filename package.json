@@ -12,6 +12,8 @@
     "test": "vitest",
     "test:ci": "vitest run --coverage",
     "test:watch": "vitest --watch",
+    "test:e2e": "playwright test",
+    "test:e2e:ui": "playwright test --ui",
     "disable-domain": "tsx scripts/disable-domain.ts",
     "enable-domain": "tsx scripts/enable-domain.ts",
     "redirect-domain": "tsx scripts/redirect-domain.ts",
@@ -27,6 +29,7 @@
     "siriwave": "^2.4.0"
   },
   "devDependencies": {
+    "@playwright/test": "^1.57.0",
     "@tailwindcss/postcss": "^4.1.17",
     "@testing-library/jest-dom": "^6.9.1",
     "@testing-library/react": "^16.3.0",

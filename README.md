@@ -58,7 +58,8 @@ GitHub Actions (5 min cron)
 npm install
 npm run dev           # Local development
 npm run build         # Production build
-npm run test:ci       # Run tests with coverage
+npm run test:ci       # Run unit tests with coverage
+npm run test:e2e      # Run E2E tests (Playwright)
 npm run lint          # Run ESLint
 npm run format        # Format code with Prettier
 npm run format:check  # Check formatting (CI)
@@ -76,6 +77,12 @@ npm run lint && npm run format:check
 ```
 
 Commits will be blocked if linting fails. Use `git commit --no-verify` to bypass (emergencies only).
+
+### E2E Tests
+
+E2E tests use Playwright to verify the dashboard loads correctly. They run automatically in CI with credentials from GitHub secrets.
+
+To run locally, ensure `.env.local` has all required credentials (see `.env.example`).
 
 ### ESLint Rules
 

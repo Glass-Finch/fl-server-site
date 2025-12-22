@@ -73,6 +73,8 @@ npm run dev                           # Local development
 npm run lint                          # Run ESLint
 npm run format                        # Format code with Prettier
 npm run format:check                  # Check formatting (for CI)
+npm run test:e2e                      # Run E2E tests (Playwright)
+npm run test:e2e:ui                   # Run E2E tests with UI
 npm run list-domains                  # List all registered domains
 npm run disable-domain <domain>       # Block a domain (404)
 npm run enable-domain <domain>        # Re-enable a domain
