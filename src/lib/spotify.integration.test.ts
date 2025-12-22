@@ -14,14 +14,13 @@
 
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
-// Skip in CI (uses dummy credentials) or if no real credentials
-const isCI = !!process.env.CI;
+// Skip if no real credentials (CI now has real credentials)
 const hasRealCredentials =
   !!process.env.SPOTIFY_CLIENT_ID &&
   !process.env.SPOTIFY_CLIENT_ID.startsWith("test-") &&
   !!process.env.SPOTIFY_REFRESH_TOKEN &&
   !process.env.SPOTIFY_REFRESH_TOKEN.startsWith("test-");
-const shouldRun = hasRealCredentials && !isCI;
+const shouldRun = hasRealCredentials;
 
 const SPOTIFY_TOKEN_URL = "https://accounts.spotify.com/api/token";
 

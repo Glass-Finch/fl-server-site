@@ -162,7 +162,7 @@ All endpoints require `Authorization: Bearer <SYNC_SECRET>` header.
 - **Supabase** - Database for domains, sync state, logs
 - **NameSilo** - Domain registration (requires account balance)
 - **Vercel** - Hosting + domain attachment
-- **ReccoBeats** - Audio features API for BPM (free, no key required)
+- **ReccoBeats** - Audio features API for BPM/energy (free, no key required). Falls back to `{ tempo: 120, energy: 0.5 }` on error. Used because Spotify deprecated their audio-features API in 2024.
 
 ## Setup
 
@@ -212,7 +212,7 @@ Add secrets to repo (Settings → Secrets → Actions):
 |-------|----------|
 | Domain not verifying | DNS propagation takes 1-60 min, sync retries automatically |
 | Budget exceeded | Check with `npm run list-domains` |
-| Spotify token issues | Tokens auto-rotate. Re-authorize only if unused 6+ months or adding scopes |
+| Spotify token issues | Tokens auto-rotate via Supabase `spotify_tokens` table. Re-authorize only if unused 6+ months or adding new scopes. See `CLAUDE.md` for manual OAuth flow. |
 | NameSilo rate limited | Code includes delays, wait and retry |
 
 ## License

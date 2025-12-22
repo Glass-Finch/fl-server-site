@@ -12,7 +12,7 @@
  * Skip if not available.
  */
 
-import { describe, it, expect, beforeAll } from "vitest";
+import { describe, it, expect } from "vitest";
 import {
   getAllDomains,
   getSyncState,
@@ -21,24 +21,15 @@ import {
   getTodaySpend,
 } from "./supabase";
 
-// Skip in CI (uses dummy credentials) or if no real credentials
-const isCI = !!process.env.CI;
+// Skip if no real credentials (CI now has real credentials)
 const hasRealCredentials =
   !!process.env.SUPABASE_URL &&
   !process.env.SUPABASE_URL.includes("test.supabase.co") &&
   !!process.env.SUPABASE_SERVICE_ROLE_KEY &&
   !process.env.SUPABASE_SERVICE_ROLE_KEY.startsWith("test-");
-const shouldRun = hasRealCredentials && !isCI;
+const shouldRun = hasRealCredentials;
 
 describe.skipIf(!shouldRun)("Supabase API Integration", () => {
-  beforeAll(() => {
-    if (!shouldRun) {
-      console.log(
-        "Skipping Supabase integration tests: requires real credentials and non-CI environment"
-      );
-    }
-  });
-
   it("fetches all domains", async () => {
     const domains = await getAllDomains();
 

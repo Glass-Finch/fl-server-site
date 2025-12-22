@@ -9,25 +9,20 @@
  * Per CLAUDE.md: Real APIs for read-only operations (catches API format changes)
  *
  * NOTE: These tests require NAMESILO_API_KEY env var.
- * Skip if not available (CI may not have credentials).
  */
 
-import { describe, it, expect, beforeAll } from "vitest";
+import { describe, it, expect, afterEach } from "vitest";
 import { checkAvailability, listOwnedDomains } from "./namesilo";
 
-// Skip in CI (uses dummy credentials) or if no real API key
-const isCI = !!process.env.CI;
+// Skip if no real API key (CI now has real credentials)
 const hasRealApiKey =
   !!process.env.NAMESILO_API_KEY && !process.env.NAMESILO_API_KEY.startsWith("test-");
-const shouldRun = hasRealApiKey && !isCI;
+const shouldRun = hasRealApiKey;
 
 describe.skipIf(!shouldRun)("NameSilo API Integration", () => {
-  beforeAll(() => {
-    if (!shouldRun) {
-      console.log(
-        "Skipping NameSilo integration tests: requires real API key and non-CI environment"
-      );
-    }
+  // Wait after tests to avoid NameSilo rate limiting (error 210)
+  afterEach(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 2000));
   });
 
   it("checks availability for known unavailable domain", async () => {

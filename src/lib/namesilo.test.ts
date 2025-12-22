@@ -293,6 +293,96 @@ describe("namesilo", () => {
     });
   });
 
+  describe("fetchWithRetry (rate limit handling)", () => {
+    it("retries on error 210 and succeeds on second attempt", async () => {
+      const { checkAvailability } = await import("./namesilo");
+
+      // First call: rate limit error 210
+      // Second call: success
+      mockFetch
+        .mockResolvedValueOnce(mockResponses.error("210", "Misuse of API"))
+        .mockResolvedValueOnce(mockResponses.available([{ domain: "test.online" }]));
+
+      // Run promise and timers together
+      const [result] = await Promise.all([
+        checkAvailability(["test.online"]),
+        vi.runAllTimersAsync(),
+      ]);
+
+      expect(mockFetch).toHaveBeenCalledTimes(2);
+      expect(result.available).toHaveLength(1);
+      expect(result.available[0].domain).toBe("test.online");
+    });
+
+    it("throws after 4 attempts (1 initial + 3 retries) on persistent 210", async () => {
+      const { checkAvailability } = await import("./namesilo");
+
+      // All 4 attempts return 210
+      mockFetch.mockResolvedValue(mockResponses.error("210", "Misuse of API"));
+
+      // Run promise and timers together, expect rejection
+      await expect(
+        Promise.all([checkAvailability(["test.online"]), vi.runAllTimersAsync()])
+      ).rejects.toThrow("NameSilo error 210: Misuse of API");
+
+      expect(mockFetch).toHaveBeenCalledTimes(4);
+    });
+
+    it("does not retry on non-210 errors", async () => {
+      const { checkAvailability } = await import("./namesilo");
+
+      mockFetch.mockResolvedValue(mockResponses.error("110", "Invalid API key"));
+
+      await expect(checkAvailability(["test.online"])).rejects.toThrow(
+        "NameSilo error 110: Invalid API key"
+      );
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+    });
+
+    it("uses exponential backoff delays (2s, 4s, 8s)", async () => {
+      const { checkAvailability } = await import("./namesilo");
+
+      // Track when each call happens
+      const callTimes: number[] = [];
+      const startTime = Date.now();
+
+      mockFetch.mockImplementation(() => {
+        callTimes.push(Date.now() - startTime);
+        return Promise.resolve(mockResponses.error("210", "Misuse of API"));
+      });
+
+      // Run promise and timers together, expect rejection
+      await expect(
+        Promise.all([checkAvailability(["test.online"]), vi.runAllTimersAsync()])
+      ).rejects.toThrow("NameSilo error 210");
+
+      // Verify 4 attempts with correct delays: 0, 2000, 6000 (2+4), 14000 (2+4+8)
+      expect(mockFetch).toHaveBeenCalledTimes(4);
+      expect(callTimes[0]).toBe(0); // First call immediate
+      expect(callTimes[1]).toBe(2000); // Second after 2s
+      expect(callTimes[2]).toBe(6000); // Third after 2s + 4s
+      expect(callTimes[3]).toBe(14000); // Fourth after 2s + 4s + 8s
+    });
+
+    it("succeeds on third retry after two 210 errors", async () => {
+      const { checkAvailability } = await import("./namesilo");
+
+      mockFetch
+        .mockResolvedValueOnce(mockResponses.error("210", "Misuse of API"))
+        .mockResolvedValueOnce(mockResponses.error("210", "Misuse of API"))
+        .mockResolvedValueOnce(mockResponses.available([{ domain: "test.online" }]));
+
+      // Run promise and timers together
+      const [result] = await Promise.all([
+        checkAvailability(["test.online"]),
+        vi.runAllTimersAsync(),
+      ]);
+
+      expect(mockFetch).toHaveBeenCalledTimes(3);
+      expect(result.available[0].domain).toBe("test.online");
+    });
+  });
+
   describe("findAvailableDomain", () => {
     it("returns first available non-premium domain under budget", async () => {
       const { findAvailableDomain } = await import("./namesilo");
@@ -1207,7 +1297,7 @@ describe("namesilo", () => {
       {
         desc: "HTTP error",
         response: { ok: false, status: 500 },
-        error: "NameSilo DNS API error: 500",
+        error: "NameSilo API error: 500",
       },
       {
         desc: "API error",

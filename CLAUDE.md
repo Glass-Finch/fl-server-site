@@ -1,5 +1,21 @@
 # Audio Queendom - AI Assistant Guidelines
 
+## Table of Contents
+- [Project Overview](#project-overview)
+- [CRITICAL RULES](#critical-rules)
+- [Quick Reference](#quick-reference) ← CLI commands, common tasks
+- [AI-Assisted Development Workflow](#ai-assisted-development-workflow)
+- [Code Standards](#code-standards)
+- [Testing Standards](#testing-standards)
+- [Architecture](#architecture)
+- [Configuration](#configuration)
+- [Design System](#design-system)
+- [Feature Reference](#feature-reference)
+- [Past Incidents](#past-incidents)
+- [Common Tasks (Extended)](#common-tasks-extended) ← OAuth flow, sync status
+
+---
+
 ## Project Overview
 
 Monitors a Spotify playlist and registers a domain for the **most recent track** (first 5 chars + .online), then attaches it to a Vercel project. Runs every 5 minutes via GitHub Actions.
@@ -37,6 +53,54 @@ Monitors a Spotify playlist and registers a domain for the **most recent track**
 - **Be honest about uncertainty** - Never say "definitely fixed" or "this will work"
 - **Search before saying "impossible"** - APIs exist for almost everything
 - **Respect token costs** - Don't waste tokens arguing or over-explaining
+
+---
+
+## Quick Reference
+
+**Target Project ID:** `prj_w1a2VNC6ucZ3Rsxp5chJsCA7gTGT`
+
+### CLI Commands
+
+```bash
+npm run build                         # Build and check for errors
+npm run test:ci                       # Run tests with coverage
+npm run dev                           # Local development
+npm run lint                          # Run ESLint
+npm run format                        # Format code with Prettier
+npm run format:check                  # Check formatting (for CI)
+npm run list-domains                  # List all registered domains
+npm run disable-domain <domain>       # Block a domain (404)
+npm run enable-domain <domain>        # Re-enable a domain
+npm run redirect-domain <domain> <url> # Set redirect
+```
+
+### Common Tasks
+
+**Manual Sync Trigger:**
+```bash
+gh workflow run sync.yml --repo Glass-Finch/fl-server-site
+```
+
+**Enable Real Domain Registration:**
+Set `DRY_RUN=false` in Vercel environment variables.
+
+**Spotify Token Management:**
+Tokens auto-rotate via Supabase (`spotify_tokens` table). Manual OAuth only needed for initial setup, adding scopes, or recovery after 6+ months. See full OAuth flow below in Common Tasks (Extended).
+
+**Add Funds to NameSilo:**
+Go to <https://www.namesilo.com> and add account balance.
+
+### Supabase Migrations
+
+```bash
+supabase migration list              # Check status
+supabase db push                     # Push new migrations
+supabase db push --dry-run           # Preview changes
+supabase migration new <name>        # Create new migration
+```
+
+**Docs:** [Supabase CLI Migrations](https://supabase.com/docs/reference/cli/supabase-db-push)
 
 ---
 
@@ -356,267 +420,48 @@ Dashboard uses industrial/technical aesthetic with copper accents.
 
 ---
 
-## Waveform BPM Integration (Complete)
+## Feature Reference
 
-### Background
+### Manual Domain Management
 
-Spotify deprecated their audio-features API in late 2024. The waveform visualizer now uses ReccoBeats for BPM/energy data.
+Dashboard supports manual domain operations via CLI-style commands or menu actions.
 
-### ReccoBeats API
+**Commands:** `/check`, `/add`, `/remove`, `/refresh`, `/help`
 
-ReccoBeats provides free audio features data using Spotify track IDs. No API key required.
+**Menu Actions (⋮):** Disable/Enable, Set Redirect, View DNS, Remove
 
-- **Base URL:** `https://api.reccobeats.com`
-- **Two-step flow:**
-  1. `GET /v1/track?ids=<spotify_id>` → returns ReccoBeats internal UUID
-  2. `GET /v1/track/<uuid>/audio-features` → returns audio features
-- **Response:** `{ tempo, energy, danceability, ... }`
+**Key Files:**
+- `src/hooks/useCommandParser.ts` - Command parsing
+- `src/app/components/CommandLogPanel.tsx` - CLI log panel
+- `src/app/components/DomainActionsMenu.tsx` - Domain actions
+- `src/app/api/domains/*/route.ts` - API endpoints
 
-### Key Files
-
-| File | Purpose |
-|------|---------|
-| `src/lib/reccobeats.ts` | API client with dual caching (ID + features) |
-| `src/lib/reccobeats.test.ts` | 17 unit tests, 100% coverage |
-| `src/lib/reccobeats.integration.test.ts` | 3 real API tests |
-| `src/app/Dashboard.tsx` | Fetches features on track change |
-| `src/app/components/WaveformVisualizer.tsx` | Canvas-based rolling waveform |
-| `src/hooks/useAudioAnalyser.ts` | `useSimulatedAudio()` for animation |
+For detailed requirements, see [GitHub Issue #25](https://github.com/Glass-Finch/fl-server-site/issues/25).
 
 ### Waveform Visualization
 
-The waveform uses HTML5 Canvas with multi-layer sine waves:
-- **3-layer sine waves** for organic rolling effect
-- **Lerp interpolation** for smooth play/pause transitions (~500ms)
-- **Copper glow effect** (4-16px blur based on intensity)
-- **Amplitude:** 5px idle → 25px on beat
-- **Roll speed:** Faster when more intense
+Canvas-based rolling waveform using ReccoBeats for BPM/energy data (Spotify deprecated audio-features in 2024).
 
-### Features
+**Key Files:**
+- `src/lib/reccobeats.ts` - API client with dual caching
+- `src/app/components/WaveformVisualizer.tsx` - Canvas renderer
+- `src/hooks/useAudioAnalyser.ts` - `useSimulatedAudio()` hook
 
-- **150ms fade transition** on track change for smooth visual handoff
-- **Dual-layer caching:** ID cache + features cache to minimize API calls
-- **AbortController:** Proper request cancellation on rapid track changes
-- **Graceful fallback:** Returns `{ tempo: 120, energy: 0.5 }` if API fails
-- **Idle breathing:** Gentle 4s breathing cycle when not playing
+**Features:** 3-layer sine waves, lerp transitions, copper glow effect, idle breathing animation.
 
 ---
 
-## Manual Domain Management (#25) ✅ IMPLEMENTED
+## Past Incidents
 
-### User Stories (All Complete)
-
-#### US-1: Check Domain Availability
-**As a** dashboard user, **I want to** check if a domain is available for purchase, **so that** I can see the price and decide whether to buy it.
-
-**Acceptance Criteria:**
-- Click "Check" button or type `/check <domain>`
-- Enter domain name (e.g., `cooldomain`)
-- See availability status, price, and premium indicator
-- If available: see Purchase/Cancel buttons inline
-- If unavailable: see clear message why (taken, already managed)
-- All checks logged with timestamps
-
-#### US-2: Purchase New Domain
-**As a** dashboard user, **I want to** purchase an available domain directly from the dashboard, **so that** I don't have to use CLI scripts or external tools.
-
-**Acceptance Criteria:**
-- After successful availability check, click "Purchase" button
-- Option to override budget limits via checkbox
-- Domain registered on NameSilo automatically
-- Domain added to Vercel project automatically
-- Domain appears in domain table with "pending" status
-- Success/failure logged in real-time
-- Manual domains do NOT require track association
-
-#### US-3: Add Existing NameSilo Domain
-**As a** dashboard user, **I want to** add a domain I already own on NameSilo, **so that** I can deploy it through the dashboard without re-purchasing.
-
-**Acceptance Criteria:**
-- Click "Add" button or type `/add <domain>`
-- Enter domain name I already own
-- System verifies ownership via NameSilo API
-- If owned: domain added to Vercel + database (cost = $0)
-- If not owned: clear error message
-- Domain appears in table and starts Vercel verification
-
-#### US-4: Disable/Enable Domain
-**As a** dashboard user, **I want to** disable a domain to block access, **so that** visitors get a 404 instead of the site content.
-
-**Acceptance Criteria:**
-- Click actions menu (⋮) on any domain row
-- Select "Disable" to block access (returns 404)
-- Select "Enable" to restore access
-- Status updates immediately in domain table
-- Action logged with timestamp
-
-#### US-5: Set Domain Redirect
-**As a** dashboard user, **I want to** redirect a domain to another URL, **so that** visitors are sent elsewhere instead of seeing site content.
-
-**Acceptance Criteria:**
-- Click actions menu (⋮) on any domain row
-- Select "Set Redirect"
-- Enter target URL (validated)
-- Domain returns 302 redirect to that URL
-- Can clear redirect to restore normal behavior
-- Redirect status shown in domain table
-
-#### US-6: View DNS Details
-**As a** dashboard user, **I want to** see DNS configuration for a domain, **so that** I can troubleshoot verification issues.
-
-**Acceptance Criteria:**
-- Click actions menu (⋮) on any domain row
-- Select "View DNS"
-- See: TXT verification record, A record, current IP, expected IP
-- See verification status (pending/verified)
-- See any error messages
-
-#### US-7: Help/Actions Reference
-**As a** dashboard user, **I want to** see what actions are available, **so that** I don't have to memorize commands.
-
-**Acceptance Criteria:**
-- Click "Help" button or type `/help`
-- See list of available commands with descriptions
-- Shows: `/check`, `/add`, `/remove`, `/refresh`, `/help`
-
-#### US-8: Remove Domain from System
-**As a** dashboard user, **I want to** remove a domain from the dashboard, **so that** it no longer appears in the registry (but stays in NameSilo).
-
-**Acceptance Criteria:**
-- Click actions menu (⋮) → "Remove from system"
-- Confirmation prompt before removal
-- Domain removed from Supabase (not from NameSilo account)
-- Domain no longer appears in domain table
-
-#### US-9: Refresh DNS Status
-**As a** dashboard user, **I want to** force a DNS/verification refresh, **so that** I can see updated status without waiting for auto-sync.
-
-**Acceptance Criteria:**
-- Click actions menu (⋮) → "Refresh status" or type `/refresh <domain>`
-- System re-checks Vercel verification status
-- System re-checks DNS A record
-- Updated status appears in domain table and log
-
-### UI Design: CLI-Style Log Panel
-
-```
-┌────────────────────────────────────────────────┬──────────┐
-│ LOG:                                           │ ACTIONS  │
-├────────────────────────────────────────────────┤──────────┤
-│ 12:34:01 [INFO] Sync complete. 2 domains live  │          │
-│ 12:34:15 > /check cooldomain                   │  [🔍]    │
-│ 12:34:15 [INFO] Checking cooldomain.online...  │  Check   │
-│ 12:34:16 [SUCCESS] Available! $2.99/yr         │          │
-│ 12:34:16 [PROMPT] Purchase? (y/n/override)     │  [➕]    │
-│ 12:34:18 > y                                   │  Add     │
-│ 12:34:19 [INFO] Registering cooldomain.online  │          │
-│ 12:35:00 [SUCCESS] Registered & deployed!      │  [❓]    │
-│                                                │  Help    │
-├────────────────────────────────────────────────┤          │
-│ > cooldomain.online                            │          │
-│   (grayed TLD auto-suggestion)                 │          │
-└────────────────────────────────────────────────┴──────────┘
-```
-
-### Key Behaviors
-- **Command Input**: Always visible at bottom with `>` prompt
-- **Icon Buttons**: Shortcuts that type command + hit Enter for user
-- **Auto-complete**: Inline grayed `.online` suggestion, Tab/Enter to accept
-- **Domain Table Actions**: Three-dot dropdown menu (⋮)
-
-### Implementation Details
-
-| Component | File |
-|-----------|------|
-| Command parser hook | `src/hooks/useCommandParser.ts` |
-| Log panel component | `src/app/components/CommandLogPanel.tsx` |
-| Domain actions menu | `src/app/components/DomainActionsMenu.tsx` |
-| Check API | `src/app/api/domains/check/route.ts` |
-| Purchase API | `src/app/api/domains/purchase/route.ts` |
-| Add existing API | `src/app/api/domains/add-existing/route.ts` |
-| Disable API | `src/app/api/domains/[domain]/disable/route.ts` |
-| Redirect API | `src/app/api/domains/[domain]/redirect/route.ts` |
-| DNS API | `src/app/api/domains/[domain]/dns/route.ts` |
-| Refresh API | `src/app/api/domains/[domain]/refresh/route.ts` |
-| Remove API | `src/app/api/domains/[domain]/remove/route.ts` |
+| Incident | Lesson |
+|----------|--------|
+| Unauthorized deployments | Always ask before commit/PR/deploy |
+| Defending broken code | Switch approaches immediately when asked |
+| Weak test assertions | Use specific expected values, not `.not.toBe()` |
 
 ---
 
-## Past Incidents (Learn From These)
-
-### Unauthorized Deployments
-
-AI deployed to production, merged PRs, and pushed to main without permission. **Lesson:** Always ask before commit/PR/deploy. Never assume.
-
-### Defending Broken Code
-
-AI spent 5+ hours trying to fix bugs instead of switching approaches when asked. **Lesson:** When user wants a different approach, do it immediately. Don't defend your code.
-
-### Weak Test Assertions
-
-AI wrote tests with assertions like `not.toBe(401)` that passed even when code was broken. **Lesson:** Every test must verify specific expected behavior with exact assertions.
-
----
-
-## Quick Reference
-
-**Target Project ID:** `prj_w1a2VNC6ucZ3Rsxp5chJsCA7gTGT`
-
-### CLI Commands
-
-```bash
-npm run build                         # Build and check for errors
-npm run test:ci                       # Run tests with coverage
-npm run dev                           # Local development
-npm run lint                          # Run ESLint
-npm run format                        # Format code with Prettier
-npm run format:check                  # Check formatting (for CI)
-npm run list-domains                  # List all registered domains
-npm run disable-domain <domain>       # Block a domain (404)
-npm run enable-domain <domain>        # Re-enable a domain
-npm run redirect-domain <domain> <url> # Set redirect
-```
-
-### Supabase Migrations
-
-Migrations are stored in `supabase/migrations/`. To apply them:
-
-```bash
-# Check migration status
-supabase migration list
-
-# Push new migrations to remote database
-supabase db push
-
-# If old migrations fail (tables already exist), mark them as applied first:
-supabase migration repair --status applied 20251210000000 20251210000001 ...
-
-# Then push only new migrations
-supabase db push
-
-# Dry run to preview changes
-supabase db push --dry-run
-
-# Force push all migrations (use with caution)
-supabase db push --include-all
-```
-
-**Creating new migrations:**
-```bash
-# Create timestamped migration file
-supabase migration new my_migration_name
-# Edit: supabase/migrations/YYYYMMDDHHMMSS_my_migration_name.sql
-```
-
-**Migration Workflow:**
-1. Create timestamped migration file in `supabase/migrations/`
-2. Also add the table definition to `supabase/schema.sql` for documentation
-3. Run `supabase db push` to apply to remote
-4. Schema.sql serves as the consolidated reference for all tables
-
-**Docs:** [Supabase CLI Migrations](https://supabase.com/docs/reference/cli/supabase-db-push)
-
-### Common Tasks
+## Common Tasks (Extended)
 
 **Check Sync Status:**
 
@@ -627,44 +472,25 @@ curl -s https://fl-server-site.vercel.app/api/sync \
   -H "Content-Type: application/json"
 ```
 
-**Manual Sync Trigger:**
-
-```bash
-gh workflow run sync.yml --repo Glass-Finch/fl-server-site
-```
-
-**Enable Real Domain Registration:**
-Set `DRY_RUN=false` in Vercel environment variables.
-
-**Spotify Token Management:**
-
-Tokens auto-rotate via Supabase (`spotify_tokens` table). Manual OAuth is only needed for:
-- Initial setup
-- Adding new scopes
-- Recovery after 6+ months of inactivity
-
 **Manual OAuth Flow (if needed):**
 
-1. **Generate auth URL** (replace CLIENT_ID):
-```
-https://accounts.spotify.com/authorize?client_id=CLIENT_ID&response_type=code&redirect_uri=https://httpbin.org/anything&scope=streaming%20user-read-playback-state%20user-modify-playback-state%20user-read-currently-playing%20playlist-read-private
-```
+1. Generate auth URL (replace CLIENT_ID):
 
-2. **Authorize and copy code** from the redirect URL (`?code=...`)
+   ```text
+   https://accounts.spotify.com/authorize?client_id=CLIENT_ID&response_type=code&redirect_uri=https://httpbin.org/anything&scope=streaming%20user-read-playback-state%20user-modify-playback-state%20user-read-currently-playing%20playlist-read-private
+   ```
 
-3. **Exchange for refresh token:**
-```bash
-curl -X POST https://accounts.spotify.com/api/token \
-  -d "grant_type=authorization_code&code=CODE&redirect_uri=https://httpbin.org/anything&client_id=CLIENT_ID&client_secret=CLIENT_SECRET"
-```
+2. Authorize and copy code from the redirect URL (`?code=...`)
 
-4. **Update `SPOTIFY_REFRESH_TOKEN`** in Vercel env vars (used as fallback)
+3. Exchange for refresh token:
 
-Required scopes: `streaming`, `user-read-playback-state`, `user-modify-playback-state`, `user-read-currently-playing`, `playlist-read-private`
+   ```bash
+   curl -X POST https://accounts.spotify.com/api/token \
+     -d "grant_type=authorization_code&code=CODE&redirect_uri=https://httpbin.org/anything&client_id=CLIENT_ID&client_secret=CLIENT_SECRET"
+   ```
 
-**Add Funds to NameSilo:**
-Go to <https://www.namesilo.com> and add account balance.
+4. Update `SPOTIFY_REFRESH_TOKEN` in Vercel env vars
 
-### Target Project Setup
+**Target Project Setup:**
 
-The target Vercel project (separate repo) must implement blocking middleware. See `templates/middleware-blocking.ts` for a template.
+The target Vercel project (separate repo) must implement blocking middleware. See `templates/middleware-blocking.ts`.

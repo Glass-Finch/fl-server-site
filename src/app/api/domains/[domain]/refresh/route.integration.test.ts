@@ -35,8 +35,7 @@ vi.mock("@/lib/vercel", async (importOriginal) => {
 // NameSilo: getDnsRecords is a read, keep it REAL
 // No mocking needed for namesilo
 
-// Skip in CI (uses dummy credentials) or if no real credentials
-const isCI = !!process.env.CI;
+// Skip if no real credentials (CI now has real credentials)
 const hasRealCredentials =
   !!process.env.SUPABASE_URL &&
   !process.env.SUPABASE_URL.includes("test.supabase.co") &&
@@ -44,7 +43,7 @@ const hasRealCredentials =
   !process.env.VERCEL_TOKEN.startsWith("test-") &&
   !!process.env.NAMESILO_API_KEY &&
   !process.env.NAMESILO_API_KEY.startsWith("test-");
-const shouldRun = hasRealCredentials && !isCI;
+const shouldRun = hasRealCredentials;
 
 describe.skipIf(!shouldRun)("Refresh Route Integration", () => {
   const originalEnv = process.env;
