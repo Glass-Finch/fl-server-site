@@ -168,6 +168,7 @@ All endpoints require `Authorization: Bearer <SYNC_SECRET>` header.
 - **Spotify** - App credentials + refresh token with streaming scopes
 - **Supabase** - Database for domains, sync state, logs
 - **NameSilo** - Domain registration (requires account balance)
+- **Namecheap** - DNS management (requires Fixie proxy for IP whitelisting)
 - **Vercel** - Hosting + domain attachment
 - **ReccoBeats** - Audio features API for BPM/energy (free, no key required). Falls back to `{ tempo: 120, energy: 0.5 }` on error. Used because Spotify deprecated their audio-features API in 2024.
 

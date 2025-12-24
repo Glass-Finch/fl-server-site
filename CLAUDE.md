@@ -242,6 +242,7 @@ catch (error) {
 |---------|--------------------------|
 | Spotify | Playlist fetch, currently playing, audio features |
 | NameSilo | Availability check, list domains, get DNS records |
+| Namecheap | List domains, get DNS records, verify ownership |
 | Vercel | Get domain status, list domains |
 | Supabase | SELECT queries |
 | ReccoBeats | Track lookup, audio features |
@@ -251,6 +252,7 @@ catch (error) {
 | Service | Must mock |
 |---------|-----------|
 | NameSilo | `registerDomain()` (costs $1-5!), DNS record modifications |
+| Namecheap | `addDnsRecord()`, `setVercelARecord()` (DNS modifications) |
 | Vercel | `addDomainToProject()`, `verifyDomain()`, domain removal |
 | Supabase | INSERT, UPDATE, DELETE operations |
 
@@ -371,7 +373,8 @@ GitHub Actions (5 min cron)
 |------|---------|
 | `src/app/api/sync/route.ts` | Main sync endpoint |
 | `src/lib/spotify.ts` | Spotify API client |
-| `src/lib/namesilo.ts` | Domain registration, DNS |
+| `src/lib/namesilo.ts` | Domain registration, DNS (NameSilo) |
+| `src/lib/namecheap.ts` | Domain DNS management (Namecheap) |
 | `src/lib/vercel.ts` | Vercel domain setup |
 | `src/lib/supabase.ts` | Database operations |
 | `src/lib/budget.ts` | Spending limits |
