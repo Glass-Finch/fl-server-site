@@ -4,14 +4,15 @@
  * GET /api/domains/[domain]/dns
  *
  * Returns DNS configuration for a domain including:
- * - Current DNS records from NameSilo
+ * - Current DNS records from registrar (NameSilo or Namecheap)
  * - Vercel verification status
  * - Expected vs actual configuration
  */
 
 import { NextRequest, NextResponse } from "next/server";
 import { getDomainByName, insertLog } from "@/lib/supabase";
-import { getDnsRecords, getDomainInfo, DnsRecord } from "@/lib/namesilo";
+import { getRegistrarClient, DnsRecord } from "@/lib/registrar";
+import { getDomainInfo } from "@/lib/namesilo";
 import { isAuthorized } from "@/lib/auth";
 import { normalizeDomainParam } from "@/lib/route-utils";
 import { VERCEL_IP } from "@/lib/constants";
@@ -23,6 +24,7 @@ export const dynamic = "force-dynamic";
 export interface DnsDetailsResponse {
   success: boolean;
   domain?: string;
+  registrar?: string;
   records?: DnsRecord[];
   verification?: {
     txtHost: string | null;
@@ -35,7 +37,7 @@ export interface DnsDetailsResponse {
     verified: boolean;
     nameserversSet: boolean;
   };
-  namesilo?: {
+  registrarInfo?: {
     created: string;
     expires: string;
     status: string;
@@ -76,37 +78,46 @@ export async function GET(
       });
     }
 
-    // Fetch DNS records from NameSilo
+    // Get registrar client based on domain's registrar
+    const registrar = dbDomain.registrar || "namesilo";
+    const registrarClient = getRegistrarClient(registrar);
+
+    // Fetch DNS records from registrar
     let records: DnsRecord[] = [];
     try {
-      records = await getDnsRecords(domain);
-    } catch (err) {
+      records = await registrarClient.getDnsRecords(domain);
+    } catch {
       // Continue - DNS records are optional info
     }
 
-    // Fetch domain info from NameSilo
-    let namesiloInfo = null;
-    try {
-      const info = await getDomainInfo(domain);
-      if (info) {
-        namesiloInfo = {
-          created: info.created,
-          expires: info.expires,
-          status: info.status,
-          locked: info.locked,
-          autoRenew: info.auto_renew,
-        };
+    // Fetch domain info (only available for NameSilo currently)
+    let registrarInfo = null;
+    if (registrar === "namesilo") {
+      try {
+        const info = await getDomainInfo(domain);
+        if (info) {
+          registrarInfo = {
+            created: info.created,
+            expires: info.expires,
+            status: info.status,
+            locked: info.locked,
+            autoRenew: info.auto_renew,
+          };
+        }
+      } catch {
+        // Continue - domain info is optional
       }
-    } catch (err) {
-      // Continue - domain info is optional
     }
 
     // Check if A record points to Vercel
-    const aRecord = records.find((r) => r.type === "A" && (r.host === domain || r.host === ""));
-    const hasCorrectARecord = aRecord?.value === VERCEL_IP;
+    const aRecord = records.find(
+      (r) => r.type === "A" && (r.name === "@" || r.name === domain || r.name === "")
+    );
+    const hasCorrectARecord = aRecord?.address === VERCEL_IP;
 
     await insertLog("success", `DNS details fetched: ${domain}`, {
       domain,
+      registrar,
       recordCount: records.length,
       hasCorrectARecord,
     });
@@ -114,6 +125,7 @@ export async function GET(
     return NextResponse.json<DnsDetailsResponse>({
       success: true,
       domain,
+      registrar,
       records,
       verification: {
         txtHost: dbDomain.verification_txt_host,
@@ -126,7 +138,7 @@ export async function GET(
         verified: dbDomain.vercel_verified,
         nameserversSet: dbDomain.vercel_nameservers_set,
       },
-      namesilo: namesiloInfo ?? undefined,
+      registrarInfo: registrarInfo ?? undefined,
       expectedARecord: VERCEL_IP,
     });
   } catch (error) {

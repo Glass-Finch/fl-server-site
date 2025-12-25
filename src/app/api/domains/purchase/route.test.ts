@@ -220,7 +220,7 @@ describe("POST /api/domains/purchase", () => {
     expect(json.price).toBe(2.99);
   });
 
-  it("skips budget check when overrideBudget is true", async () => {
+  it("bypasses budget check when overrideBudget is true", async () => {
     mockSupabase.getDomainByName.mockResolvedValue(null);
     mockNamesilo.checkAvailability.mockResolvedValue({
       available: [{ domain: "music.online", price: 2.99, premium: 0, renew: 8.99 }],

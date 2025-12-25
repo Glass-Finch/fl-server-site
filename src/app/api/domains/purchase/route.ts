@@ -203,6 +203,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       tld: tld || "online",
       /* v8 ignore stop */
       cost_usd: price,
+      registrar: "namesilo", // Purchase uses NameSilo
       track_id: "", // Manual domain - no track association
       track_name: "Manual Registration",
       disabled: false,

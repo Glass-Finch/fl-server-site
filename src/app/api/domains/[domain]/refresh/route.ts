@@ -9,7 +9,7 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { getDomainByName, updateDomain, insertLog } from "@/lib/supabase";
-import { getDnsRecords } from "@/lib/namesilo";
+import { getRegistrarClient } from "@/lib/registrar";
 import { getDomainStatus, verifyDomain } from "@/lib/vercel";
 import { isAuthorized } from "@/lib/auth";
 import { normalizeDomainParam } from "@/lib/route-utils";
@@ -82,18 +82,22 @@ export async function POST(
       // Continue with database values
     }
 
-    // Check DNS A record
+    // Check DNS A record using appropriate registrar
     let aRecordCorrect = false;
     let currentARecord: string | undefined;
 
     try {
-      const records = await getDnsRecords(domain);
-      const aRecord = records.find((r) => r.type === "A" && (r.host === domain || r.host === ""));
+      const registrar = dbDomain.registrar || "namesilo";
+      const registrarClient = getRegistrarClient(registrar);
+      const records = await registrarClient.getDnsRecords(domain);
+      const aRecord = records.find(
+        (r) => r.type === "A" && (r.name === "@" || r.name === domain || r.name === "")
+      );
       if (aRecord) {
-        currentARecord = aRecord.value;
-        aRecordCorrect = aRecord.value === VERCEL_IP;
+        currentARecord = aRecord.address;
+        aRecordCorrect = aRecord.address === VERCEL_IP;
       }
-    } catch (err) {
+    } catch {
       // Continue without DNS info
     }
 

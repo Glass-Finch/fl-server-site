@@ -4,8 +4,11 @@
  * Per CLAUDE.md: Real reads, mock only writes
  * - Real: getDomainByName, getDomainStatus, getDnsRecords
  * - Mock: updateDomain, insertLog, verifyDomain
+ *
+ * CREDENTIALS REQUIRED: These tests FAIL if credentials are missing.
+ * See .env.example for required variables.
  */
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from "vitest";
 import { NextRequest } from "next/server";
 import { POST } from "./route";
 
@@ -35,18 +38,31 @@ vi.mock("@/lib/vercel", async (importOriginal) => {
 // NameSilo: getDnsRecords is a read, keep it REAL
 // No mocking needed for namesilo
 
-// Skip if no real credentials (CI now has real credentials)
-const hasRealCredentials =
-  !!process.env.SUPABASE_URL &&
-  !process.env.SUPABASE_URL.includes("test.supabase.co") &&
-  !!process.env.VERCEL_TOKEN &&
-  !process.env.VERCEL_TOKEN.startsWith("test-") &&
-  !!process.env.NAMESILO_API_KEY &&
-  !process.env.NAMESILO_API_KEY.startsWith("test-");
-const shouldRun = hasRealCredentials;
-
-describe.skipIf(!shouldRun)("Refresh Route Integration", () => {
+describe("Refresh Route Integration", () => {
   const originalEnv = process.env;
+
+  beforeAll(() => {
+    if (!process.env.SUPABASE_URL) {
+      throw new Error("SUPABASE_URL is required for integration tests. Add it to .env.local");
+    }
+    if (process.env.SUPABASE_URL.includes("test.supabase.co")) {
+      throw new Error("SUPABASE_URL cannot be a test placeholder. Use a real URL in .env.local");
+    }
+    if (!process.env.VERCEL_TOKEN) {
+      throw new Error("VERCEL_TOKEN is required for integration tests. Add it to .env.local");
+    }
+    if (process.env.VERCEL_TOKEN.startsWith("test-")) {
+      throw new Error("VERCEL_TOKEN cannot be a test placeholder. Use a real token in .env.local");
+    }
+    if (!process.env.NAMESILO_API_KEY) {
+      throw new Error("NAMESILO_API_KEY is required for integration tests. Add it to .env.local");
+    }
+    if (process.env.NAMESILO_API_KEY.startsWith("test-")) {
+      throw new Error(
+        "NAMESILO_API_KEY cannot be a test placeholder. Use a real API key in .env.local"
+      );
+    }
+  });
 
   beforeEach(() => {
     vi.clearAllMocks();
