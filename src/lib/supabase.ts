@@ -10,12 +10,15 @@ import { createClient, SupabaseClient } from "@supabase/supabase-js";
 import type { PlaylistTrack } from "./spotify";
 
 // Types for our database tables
+export type Registrar = "namesilo" | "namecheap";
+
 export interface Domain {
   id: string;
   domain: string;
   label: string;
   tld: string;
   cost_usd: number;
+  registrar: Registrar;
   track_id: string;
   track_name: string;
   disabled: boolean;

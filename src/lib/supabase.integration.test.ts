@@ -8,11 +8,11 @@
  *
  * Per CLAUDE.md: Real APIs for read-only operations (catches API format changes)
  *
- * NOTE: These tests require SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY env vars.
- * Skip if not available.
+ * CREDENTIALS REQUIRED: These tests FAIL if credentials are missing.
+ * See .env.example for required variables.
  */
 
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, beforeAll } from "vitest";
 import {
   getAllDomains,
   getSyncState,
@@ -21,15 +21,26 @@ import {
   getTodaySpend,
 } from "./supabase";
 
-// Skip if no real credentials (CI now has real credentials)
-const hasRealCredentials =
-  !!process.env.SUPABASE_URL &&
-  !process.env.SUPABASE_URL.includes("test.supabase.co") &&
-  !!process.env.SUPABASE_SERVICE_ROLE_KEY &&
-  !process.env.SUPABASE_SERVICE_ROLE_KEY.startsWith("test-");
-const shouldRun = hasRealCredentials;
+describe("Supabase API Integration", () => {
+  beforeAll(() => {
+    if (!process.env.SUPABASE_URL) {
+      throw new Error("SUPABASE_URL is required for integration tests. Add it to .env.local");
+    }
+    if (process.env.SUPABASE_URL.includes("test.supabase.co")) {
+      throw new Error("SUPABASE_URL cannot be a test placeholder. Use a real URL in .env.local");
+    }
+    if (!process.env.SUPABASE_SERVICE_ROLE_KEY) {
+      throw new Error(
+        "SUPABASE_SERVICE_ROLE_KEY is required for integration tests. Add it to .env.local"
+      );
+    }
+    if (process.env.SUPABASE_SERVICE_ROLE_KEY.startsWith("test-")) {
+      throw new Error(
+        "SUPABASE_SERVICE_ROLE_KEY cannot be a test placeholder. Use a real key in .env.local"
+      );
+    }
+  });
 
-describe.skipIf(!shouldRun)("Supabase API Integration", () => {
   it("fetches all domains", async () => {
     const domains = await getAllDomains();
 

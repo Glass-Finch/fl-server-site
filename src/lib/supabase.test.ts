@@ -1755,7 +1755,7 @@ describe("supabase", () => {
       expect(changes).toHaveLength(0);
     });
 
-    it("skips tracks with null track field", async () => {
+    it("filters out tracks with null track field", async () => {
       const { detectPlaylistChanges } = await import("./supabase");
 
       const oldTracks = [{ added_at: "2025-12-10T00:00:00Z", track: null }];
