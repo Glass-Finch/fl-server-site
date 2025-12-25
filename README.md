@@ -47,7 +47,7 @@ GitHub Actions (5 min cron)
          │
          ▼
     /api/sync ──► Spotify API (get playlist)
-              ──► NameSilo API (register domain)
+              ──► NameSilo/Namecheap (domain registration & DNS)
               ──► Vercel API (attach domain)
               ──► Supabase (store state)
 ```
@@ -110,7 +110,7 @@ The dashboard includes a CLI-style command panel for managing domains without us
 | Command | Description |
 |---------|-------------|
 | `/check <domain>` | Check availability and price |
-| `/add <domain>` | Add existing NameSilo domain to system |
+| `/add <domain> [registrar]` | Add existing domain (namesilo or namecheap) |
 | `/refresh <domain>` | Force DNS/verification status refresh |
 | `/help` | Show available commands |
 
@@ -121,7 +121,7 @@ Click the ⋮ menu on any domain row for:
 - **Set Redirect** - Redirect to another URL
 - **View DNS** - See DNS configuration details
 - **Refresh Status** - Force status refresh
-- **Remove** - Remove from system (keeps in NameSilo)
+- **Remove** - Remove from system (keeps domain at registrar)
 
 ### Management API Endpoints
 
@@ -221,7 +221,7 @@ Add secrets to repo (Settings → Secrets → Actions):
 | Domain not verifying | DNS propagation takes 1-60 min, sync retries automatically |
 | Budget exceeded | Check with `npm run list-domains` |
 | Spotify token issues | Tokens auto-rotate via Supabase `spotify_tokens` table. Re-authorize only if unused 6+ months or adding new scopes. See `CLAUDE.md` for manual OAuth flow. |
-| NameSilo rate limited | Code includes delays, wait and retry |
+| Registrar rate limited | Both NameSilo and Namecheap have rate limits. Code includes delays, wait and retry |
 
 ## License
 
