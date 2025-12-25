@@ -227,6 +227,7 @@ async function processMostRecentTrack(tracks: PlaylistTrack[], result: SyncResul
       label,
       tld,
       cost_usd: available.price,
+      registrar: "namesilo", // Automatic sync uses NameSilo
       track_id: trackId,
       track_name: trackName,
       disabled: false,

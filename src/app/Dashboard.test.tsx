@@ -95,6 +95,7 @@ describe("Dashboard", () => {
       trackName: "Test Track",
       costUsd: 2.99,
       createdAt: "2024-01-01T00:00:00Z",
+      registrar: "namesilo" as const,
       registered: true,
       vercelAdded: true,
       verified: true,

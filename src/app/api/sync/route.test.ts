@@ -353,7 +353,7 @@ describe("sync route", () => {
       expect(json.domainsRegistered).toBe(0);
     });
 
-    it("skips registration in dry run mode", async () => {
+    it("does not register domain in dry run mode", async () => {
       vi.stubEnv("SYNC_SECRET", "");
       vi.resetModules();
 
@@ -393,7 +393,7 @@ describe("sync route", () => {
       expect(mockNamesilo.registerDomain).not.toHaveBeenCalled();
     });
 
-    it("skips when budget exceeded", async () => {
+    it("does not register when budget exceeded", async () => {
       vi.stubEnv("SYNC_SECRET", "");
       vi.resetModules();
 
@@ -428,7 +428,7 @@ describe("sync route", () => {
       expect(json.errors[0]).toContain("Budget exceeded");
     });
 
-    it("skips when track name too short", async () => {
+    it("does not register when track name too short", async () => {
       vi.stubEnv("SYNC_SECRET", "");
       vi.resetModules();
 
@@ -859,7 +859,10 @@ describe("sync route", () => {
           vercel_nameservers_set: false,
         },
       ]);
-      mockNamesilo.setVercelARecord.mockResolvedValue(undefined);
+      mockNamesilo.setVercelARecord.mockResolvedValue({
+        added: true,
+        message: "Added A record: verified.online -> 76.76.21.21",
+      });
       mockSupabase.updateDomain.mockResolvedValue({});
 
       const request = createRequest("POST");
@@ -870,7 +873,7 @@ describe("sync route", () => {
       expect(mockNamesilo.setVercelARecord).toHaveBeenCalledWith("verified.online");
     });
 
-    it("skips Vercel operations in dry run mode", async () => {
+    it("does not run Vercel operations in dry run mode", async () => {
       vi.stubEnv("SYNC_SECRET", "");
       vi.resetModules();
 
@@ -892,7 +895,7 @@ describe("sync route", () => {
       expect(mockVercel.addDomainToProject).not.toHaveBeenCalled();
     });
 
-    it("skips A record setup in dry run mode", async () => {
+    it("does not set A record in dry run mode", async () => {
       vi.stubEnv("SYNC_SECRET", "");
       vi.resetModules();
 
@@ -1154,7 +1157,7 @@ describe("sync route", () => {
       });
     });
 
-    it("skips verification in dry run mode", async () => {
+    it("does not verify in dry run mode", async () => {
       vi.stubEnv("SYNC_SECRET", "");
       vi.resetModules();
 

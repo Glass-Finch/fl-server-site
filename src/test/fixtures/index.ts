@@ -14,6 +14,7 @@ export interface DomainFixture {
   label: string;
   tld: string;
   cost_usd: number;
+  registrar: "namesilo" | "namecheap";
   track_id: string;
   track_name: string;
   disabled: boolean;
@@ -41,6 +42,7 @@ export function createDomainFixture(overrides: Partial<DomainFixture> = {}): Dom
     label,
     tld: "online",
     cost_usd: 2.99,
+    registrar: "namesilo",
     track_id: "track123",
     track_name: "Test Song",
     disabled: false,
