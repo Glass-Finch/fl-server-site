@@ -250,7 +250,8 @@ export async function initSpotifyPlayer(
 
     player.addListener("initialization_error", (state: unknown) => {
       const { message } = state as { message: string };
-      console.error("Spotify initialization error:", message);
+      // Use warn instead of error - SDK init fails in headless browsers (expected in CI)
+      console.warn("Spotify initialization error:", message);
       updateState({ error: message });
       onError?.(new Error(message));
     });
