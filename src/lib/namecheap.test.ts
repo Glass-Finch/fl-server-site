@@ -622,7 +622,7 @@ describe("namecheap", () => {
       expect(setUrl).toContain("Address1=76.76.21.21"); // VERCEL_IP
     }, 10000);
 
-    it("skips when Vercel A record already exists", async () => {
+    it("does not add when Vercel A record already exists", async () => {
       vi.useRealTimers();
       const { setVercelARecord } = await import("./namecheap");
 
@@ -720,7 +720,7 @@ describe("namecheap", () => {
   // ==========================================================================
 
   describe("verifyDomainOwnership", () => {
-    it("returns true when domain is owned", async () => {
+    it("returns { owned: true } when domain is owned", async () => {
       const { verifyDomainOwnership } = await import("./namecheap");
 
       mockFetchFn.mockResolvedValue(
@@ -729,47 +729,52 @@ describe("namecheap", () => {
 
       const result = await verifyDomainOwnership("example.com");
 
-      expect(result).toBe(true);
+      expect(result.owned).toBe(true);
+      expect(result.error).toBeUndefined();
     });
 
-    it("returns true with case-insensitive matching", async () => {
+    it("returns { owned: true } with case-insensitive matching", async () => {
       const { verifyDomainOwnership } = await import("./namecheap");
 
       mockFetchFn.mockResolvedValue(mockResponses.domainList([{ name: "EXAMPLE.COM" }]));
 
       const result = await verifyDomainOwnership("example.com");
 
-      expect(result).toBe(true);
+      expect(result.owned).toBe(true);
+      expect(result.error).toBeUndefined();
     });
 
-    it("returns false when domain is not owned", async () => {
+    it("returns { owned: false } when domain is not owned", async () => {
       const { verifyDomainOwnership } = await import("./namecheap");
 
       mockFetchFn.mockResolvedValue(mockResponses.domainList([{ name: "other.com" }]));
 
       const result = await verifyDomainOwnership("example.com");
 
-      expect(result).toBe(false);
+      expect(result.owned).toBe(false);
+      expect(result.error).toBeUndefined();
     });
 
-    it("returns false when no domains owned", async () => {
+    it("returns { owned: false } when no domains owned", async () => {
       const { verifyDomainOwnership } = await import("./namecheap");
 
       mockFetchFn.mockResolvedValue(mockResponses.emptyDomainList());
 
       const result = await verifyDomainOwnership("example.com");
 
-      expect(result).toBe(false);
+      expect(result.owned).toBe(false);
+      expect(result.error).toBeUndefined();
     });
 
-    it("returns false on API error", async () => {
+    it("returns { owned: false, error } on API error", async () => {
       const { verifyDomainOwnership } = await import("./namecheap");
 
       mockFetchFn.mockRejectedValue(new Error("Network error"));
 
       const result = await verifyDomainOwnership("example.com");
 
-      expect(result).toBe(false);
+      expect(result.owned).toBe(false);
+      expect(result.error).toBe("Network error");
     });
   });
 

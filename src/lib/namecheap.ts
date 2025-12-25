@@ -486,15 +486,25 @@ export async function setVercelARecord(domain: string): Promise<SetARecordResult
   };
 }
 
+export interface OwnershipResult {
+  owned: boolean;
+  error?: string;
+}
+
 /**
  * Verify that a domain is owned by this Namecheap account
+ *
+ * @param domain - The domain to check
+ * @returns { owned: boolean, error?: string } - Ownership status with optional error
  */
-export async function verifyDomainOwnership(domain: string): Promise<boolean> {
+export async function verifyDomainOwnership(domain: string): Promise<OwnershipResult> {
   try {
     const owned = await listOwnedDomains();
-    return owned.some((d) => d.domain.toLowerCase() === domain.toLowerCase());
+    const isOwned = owned.some((d) => d.domain.toLowerCase() === domain.toLowerCase());
+    return { owned: isOwned };
   } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
     console.error("Failed to verify Namecheap domain ownership:", err);
-    return false;
+    return { owned: false, error: message };
   }
 }
