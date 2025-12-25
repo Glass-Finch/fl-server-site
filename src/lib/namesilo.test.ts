@@ -609,8 +609,10 @@ describe("namesilo", () => {
           })
         );
 
-      await setVercelARecord("test.online");
+      const result = await setVercelARecord("test.online");
 
+      expect(result.added).toBe(true);
+      expect(result.message).toContain("Added A record");
       expect(mockFetch).toHaveBeenCalledTimes(2);
       const addUrl = mockFetch.mock.calls[1][0] as string;
       expect(addUrl).toContain("dnsAddRecord");
@@ -618,7 +620,7 @@ describe("namesilo", () => {
       expect(addUrl).toContain("rrvalue=76.76.21.21");
     }, 10000); // 10s timeout for rate-limited calls
 
-    it("skips adding when Vercel A record already exists", async () => {
+    it("does not add when Vercel A record already exists", async () => {
       const { setVercelARecord } = await import("./namesilo");
 
       mockFetch.mockResolvedValueOnce(
@@ -638,8 +640,10 @@ describe("namesilo", () => {
         })
       );
 
-      await setVercelARecord("test.online");
+      const result = await setVercelARecord("test.online");
 
+      expect(result.added).toBe(false);
+      expect(result.message).toContain("already points to Vercel");
       // Should only call list, not add
       expect(mockFetch).toHaveBeenCalledTimes(1);
     });
@@ -678,8 +682,10 @@ describe("namesilo", () => {
           })
         );
 
-      await setVercelARecord("test.online");
+      const result = await setVercelARecord("test.online");
 
+      expect(result.added).toBe(true);
+      expect(result.message).toContain("Added A record");
       expect(mockFetch).toHaveBeenCalledTimes(3);
 
       // Second call should be delete
@@ -966,9 +972,10 @@ describe("namesilo", () => {
           reply: {
             code: "300",
             detail: "success",
-            domains: {
-              domain: ["test1.online", "test2.online"],
-            },
+            domains: [
+              { domain: "test1.online", created: "2024-01-01", expires: "2025-01-01" },
+              { domain: "test2.online", created: "2024-02-01", expires: "2025-02-01" },
+            ],
           },
         })
       );
@@ -977,6 +984,7 @@ describe("namesilo", () => {
 
       expect(result).toHaveLength(2);
       expect(result[0].domain).toBe("test1.online");
+      expect(result[0].created).toBe("2024-01-01");
       expect(result[1].domain).toBe("test2.online");
     });
 
@@ -988,9 +996,7 @@ describe("namesilo", () => {
           reply: {
             code: "300",
             detail: "success",
-            domains: {
-              domain: "only-one.online",
-            },
+            domains: [{ domain: "only-one.online", created: "2024-01-01", expires: "2025-01-01" }],
           },
         })
       );
@@ -1125,7 +1131,7 @@ describe("namesilo", () => {
   });
 
   describe("verifyDomainOwnership", () => {
-    it("returns true when domain is owned", async () => {
+    it("returns { owned: true } when domain is owned", async () => {
       const { verifyDomainOwnership } = await import("./namesilo");
 
       mockFetch.mockResolvedValue(
@@ -1133,19 +1139,21 @@ describe("namesilo", () => {
           reply: {
             code: "300",
             detail: "success",
-            domains: {
-              domain: ["test.online", "other.online"],
-            },
+            domains: [
+              { domain: "test.online", created: "2024-01-01", expires: "2025-01-01" },
+              { domain: "other.online", created: "2024-01-01", expires: "2025-01-01" },
+            ],
           },
         })
       );
 
       const result = await verifyDomainOwnership("test.online");
 
-      expect(result).toBe(true);
+      expect(result.owned).toBe(true);
+      expect(result.error).toBeUndefined();
     });
 
-    it("returns true with case-insensitive matching", async () => {
+    it("returns { owned: true } with case-insensitive matching", async () => {
       const { verifyDomainOwnership } = await import("./namesilo");
 
       mockFetch.mockResolvedValue(
@@ -1153,19 +1161,18 @@ describe("namesilo", () => {
           reply: {
             code: "300",
             detail: "success",
-            domains: {
-              domain: ["TEST.ONLINE"],
-            },
+            domains: [{ domain: "TEST.ONLINE", created: "2024-01-01", expires: "2025-01-01" }],
           },
         })
       );
 
       const result = await verifyDomainOwnership("test.online");
 
-      expect(result).toBe(true);
+      expect(result.owned).toBe(true);
+      expect(result.error).toBeUndefined();
     });
 
-    it("returns false when domain is not owned", async () => {
+    it("returns { owned: false } when domain is not owned", async () => {
       const { verifyDomainOwnership } = await import("./namesilo");
 
       mockFetch.mockResolvedValue(
@@ -1173,26 +1180,26 @@ describe("namesilo", () => {
           reply: {
             code: "300",
             detail: "success",
-            domains: {
-              domain: ["other.online"],
-            },
+            domains: [{ domain: "other.online", created: "2024-01-01", expires: "2025-01-01" }],
           },
         })
       );
 
       const result = await verifyDomainOwnership("test.online");
 
-      expect(result).toBe(false);
+      expect(result.owned).toBe(false);
+      expect(result.error).toBeUndefined();
     });
 
-    it("returns false on API error", async () => {
+    it("returns { owned: false, error } on API error", async () => {
       const { verifyDomainOwnership } = await import("./namesilo");
 
       mockFetch.mockRejectedValue(new Error("API error"));
 
       const result = await verifyDomainOwnership("test.online");
 
-      expect(result).toBe(false);
+      expect(result.owned).toBe(false);
+      expect(result.error).toBe("API error");
     });
   });
 

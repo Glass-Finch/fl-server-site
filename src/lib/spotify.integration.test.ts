@@ -10,17 +10,12 @@
  *
  * IMPORTANT: This test would have caught the production outage caused by
  * a trailing newline in the SPOTIFY_REFRESH_TOKEN env var.
+ *
+ * CREDENTIALS REQUIRED: These tests FAIL if credentials are missing.
+ * See .env.example for required variables.
  */
 
-import { describe, it, expect, beforeEach, vi } from "vitest";
-
-// Skip if no real credentials (CI now has real credentials)
-const hasRealCredentials =
-  !!process.env.SPOTIFY_CLIENT_ID &&
-  !process.env.SPOTIFY_CLIENT_ID.startsWith("test-") &&
-  !!process.env.SPOTIFY_REFRESH_TOKEN &&
-  !process.env.SPOTIFY_REFRESH_TOKEN.startsWith("test-");
-const shouldRun = hasRealCredentials;
+import { describe, it, expect, beforeAll, beforeEach, vi } from "vitest";
 
 const SPOTIFY_TOKEN_URL = "https://accounts.spotify.com/api/token";
 
@@ -43,11 +38,37 @@ async function refreshSpotifyToken(
   });
 }
 
-describe.skipIf(!shouldRun)("Spotify API Integration", () => {
+describe("Spotify API Integration", () => {
   // Raw env vars - NOT trimmed, so we can test for whitespace issues
   const clientId = process.env.SPOTIFY_CLIENT_ID;
   const clientSecret = process.env.SPOTIFY_CLIENT_SECRET;
   const refreshToken = process.env.SPOTIFY_REFRESH_TOKEN;
+
+  beforeAll(() => {
+    if (!process.env.SPOTIFY_CLIENT_ID) {
+      throw new Error("SPOTIFY_CLIENT_ID is required for integration tests. Add it to .env.local");
+    }
+    if (process.env.SPOTIFY_CLIENT_ID.startsWith("test-")) {
+      throw new Error(
+        "SPOTIFY_CLIENT_ID cannot be a test placeholder. Use a real value in .env.local"
+      );
+    }
+    if (!process.env.SPOTIFY_CLIENT_SECRET) {
+      throw new Error(
+        "SPOTIFY_CLIENT_SECRET is required for integration tests. Add it to .env.local"
+      );
+    }
+    if (!process.env.SPOTIFY_REFRESH_TOKEN) {
+      throw new Error(
+        "SPOTIFY_REFRESH_TOKEN is required for integration tests. Add it to .env.local"
+      );
+    }
+    if (process.env.SPOTIFY_REFRESH_TOKEN.startsWith("test-")) {
+      throw new Error(
+        "SPOTIFY_REFRESH_TOKEN cannot be a test placeholder. Use a real value in .env.local"
+      );
+    }
+  });
 
   beforeEach(() => {
     vi.unstubAllGlobals();
@@ -66,12 +87,7 @@ describe.skipIf(!shouldRun)("Spotify API Integration", () => {
   });
 
   it("refreshes access token with real Spotify API", async () => {
-    // Skip with explicit failure message if not configured
-    if (!clientId || !clientSecret || !refreshToken) {
-      expect.fail("Skipping: Spotify credentials not configured - set env vars to run this test");
-    }
-
-    const response = await refreshSpotifyToken(clientId, clientSecret, refreshToken);
+    const response = await refreshSpotifyToken(clientId!, clientSecret!, refreshToken!);
 
     // This is the key assertion - would fail with 400 if token has whitespace
     expect(response.ok, `Spotify returned ${response.status}`).toBe(true);
@@ -88,11 +104,7 @@ describe.skipIf(!shouldRun)("Spotify API Integration", () => {
   });
 
   it("access token has required scopes for Web Playback SDK", async () => {
-    if (!clientId || !clientSecret || !refreshToken) {
-      expect.fail("Skipping: Spotify credentials not configured");
-    }
-
-    const response = await refreshSpotifyToken(clientId, clientSecret, refreshToken);
+    const response = await refreshSpotifyToken(clientId!, clientSecret!, refreshToken!);
     expect(response.ok).toBe(true);
 
     const data = await response.json();
@@ -109,14 +121,10 @@ describe.skipIf(!shouldRun)("Spotify API Integration", () => {
   });
 
   it("rejects malformed refresh token with 400", async () => {
-    if (!clientId || !clientSecret) {
-      expect.fail("Skipping: Spotify credentials not configured");
-    }
-
     // Simulate the production bug: token with trailing newline
     const malformedToken = (refreshToken || "definitely-invalid-token") + "\n";
 
-    const response = await refreshSpotifyToken(clientId, clientSecret, malformedToken);
+    const response = await refreshSpotifyToken(clientId!, clientSecret!, malformedToken);
 
     // Spotify MUST reject malformed tokens - this proves the bug
     expect(response.ok).toBe(false);
@@ -124,15 +132,19 @@ describe.skipIf(!shouldRun)("Spotify API Integration", () => {
   });
 
   describe("Playlist API", () => {
+    beforeAll(() => {
+      if (!process.env.SPOTIFY_PLAYLIST_ID) {
+        throw new Error(
+          "SPOTIFY_PLAYLIST_ID is required for playlist integration tests. Add it to .env.local"
+        );
+      }
+    });
+
     beforeEach(() => {
       vi.resetModules();
     });
 
     it("fetches playlist tracks with valid structure", async () => {
-      if (!process.env.SPOTIFY_PLAYLIST_ID) {
-        expect.fail("Skipping: SPOTIFY_PLAYLIST_ID not configured");
-      }
-
       const { getAllPlaylistTracksWithSnapshot } = await import("./spotify");
       const { tracks, snapshotId } = await getAllPlaylistTracksWithSnapshot();
 
@@ -160,10 +172,6 @@ describe.skipIf(!shouldRun)("Spotify API Integration", () => {
     });
 
     it("fetches playlist snapshot ID", async () => {
-      if (!process.env.SPOTIFY_PLAYLIST_ID) {
-        expect.fail("Skipping: SPOTIFY_PLAYLIST_ID not configured");
-      }
-
       const { getPlaylistSnapshotId } = await import("./spotify");
       const snapshotId = await getPlaylistSnapshotId();
 
@@ -200,10 +208,6 @@ describe.skipIf(!shouldRun)("Spotify API Integration", () => {
     });
 
     it("fetches playlist info (name and cover)", async () => {
-      if (!process.env.SPOTIFY_PLAYLIST_ID) {
-        expect.fail("Skipping: SPOTIFY_PLAYLIST_ID not configured");
-      }
-
       const { getPlaylistInfo } = await import("./spotify");
       const info = await getPlaylistInfo();
 

@@ -76,7 +76,56 @@ describe("parseCommandString", () => {
     it("returns error when domain missing", () => {
       const result = parseCommandString("/add");
       expect(result.type).toBe("add");
-      expect(result.error).toBe("Usage: /add <domain>");
+      expect(result.error).toBe("Usage: /add <domain> [registrar]");
+    });
+
+    describe("registrar parsing", () => {
+      it("defaults to namesilo when no registrar specified", () => {
+        const result = parseCommandString("/add music.online");
+        expect(result.type).toBe("add");
+        expect(result.domain).toBe("music.online");
+        expect(result.registrar).toBe("namesilo");
+        expect(result.error).toBeUndefined();
+      });
+
+      it("parses namecheap registrar", () => {
+        const result = parseCommandString("/add music.online namecheap");
+        expect(result.type).toBe("add");
+        expect(result.domain).toBe("music.online");
+        expect(result.registrar).toBe("namecheap");
+        expect(result.error).toBeUndefined();
+      });
+
+      it("parses nc shorthand for namecheap", () => {
+        const result = parseCommandString("/add music.online nc");
+        expect(result.type).toBe("add");
+        expect(result.domain).toBe("music.online");
+        expect(result.registrar).toBe("namecheap");
+        expect(result.error).toBeUndefined();
+      });
+
+      it("parses namesilo registrar explicitly", () => {
+        const result = parseCommandString("/add music.online namesilo");
+        expect(result.type).toBe("add");
+        expect(result.domain).toBe("music.online");
+        expect(result.registrar).toBe("namesilo");
+        expect(result.error).toBeUndefined();
+      });
+
+      it("parses ns shorthand for namesilo", () => {
+        const result = parseCommandString("/add music.online ns");
+        expect(result.type).toBe("add");
+        expect(result.domain).toBe("music.online");
+        expect(result.registrar).toBe("namesilo");
+        expect(result.error).toBeUndefined();
+      });
+
+      it("returns error for invalid registrar", () => {
+        const result = parseCommandString("/add music.online godaddy");
+        expect(result.type).toBe("add");
+        expect(result.error).toBe("Invalid registrar: godaddy. Use 'namesilo' or 'namecheap'");
+        expect(result.registrar).toBeUndefined();
+      });
     });
   });
 

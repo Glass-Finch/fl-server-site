@@ -17,6 +17,14 @@ vi.mock("@/lib/supabase", () => ({
 
 vi.mock("@/lib/namesilo", () => ({
   getDnsRecords: vi.fn(),
+  verifyDomainOwnership: vi.fn(),
+  setVercelARecord: vi.fn(),
+}));
+
+vi.mock("@/lib/namecheap", () => ({
+  getDnsRecords: vi.fn(),
+  verifyDomainOwnership: vi.fn(),
+  setVercelARecord: vi.fn(),
 }));
 
 vi.mock("@/lib/vercel", () => ({
@@ -43,6 +51,7 @@ describe("POST /api/domains/[domain]/refresh", () => {
   const mockDbDomain = {
     id: "domain-456",
     domain: "music.online",
+    registrar: "namesilo",
     vercel_domain_added: true,
     vercel_verified: false,
     verification_attempts: 2,
@@ -297,6 +306,85 @@ describe("POST /api/domains/[domain]/refresh", () => {
     expect(json.success).toBe(true);
     expect(json.status.aRecordCorrect).toBe(true);
     expect(json.status.currentARecord).toBe("76.76.21.21");
+  });
+
+  // Namecheap registrar tests (Issue #194)
+  describe("namecheap registrar", () => {
+    let mockNamecheap: { getDnsRecords: Mock };
+
+    const mockNamecheapDomain = {
+      ...mockDbDomain,
+      registrar: "namecheap",
+    };
+
+    beforeEach(async () => {
+      mockNamecheap = (await import("@/lib/namecheap")) as unknown as typeof mockNamecheap;
+    });
+
+    it("uses Namecheap client for Namecheap domains", async () => {
+      mockSupabase.getDomainByName.mockResolvedValue(mockNamecheapDomain);
+      mockVercel.getDomainStatus.mockResolvedValue({ verified: true, name: "music.online" });
+      mockNamecheap.getDnsRecords.mockResolvedValue([
+        { hostId: "host-1", name: "@", type: "A", address: "76.76.21.21", ttl: 1800 },
+      ]);
+
+      const request = createRequest({ Authorization: "Bearer test-secret" });
+      const response = await POST(request, { params: Promise.resolve({ domain: "music.online" }) });
+      const json = await response.json();
+
+      expect(response.status).toBe(200);
+      expect(json.success).toBe(true);
+      expect(json.status.aRecordCorrect).toBe(true);
+
+      // Verify Namecheap was called, NOT NameSilo
+      expect(mockNamecheap.getDnsRecords).toHaveBeenCalledWith("music.online");
+      expect(mockNamecheap.getDnsRecords).toHaveBeenCalledTimes(1);
+      expect(mockNamesilo.getDnsRecords).toHaveBeenCalledTimes(0);
+    });
+
+    it("handles Namecheap A record with @ host", async () => {
+      mockSupabase.getDomainByName.mockResolvedValue(mockNamecheapDomain);
+      mockVercel.getDomainStatus.mockResolvedValue({ verified: true, name: "music.online" });
+      // Namecheap uses "@" for root domain
+      mockNamecheap.getDnsRecords.mockResolvedValue([
+        { hostId: "host-1", name: "@", type: "A", address: "76.76.21.21", ttl: 1800 },
+      ]);
+
+      const request = createRequest({ Authorization: "Bearer test-secret" });
+      const response = await POST(request, { params: Promise.resolve({ domain: "music.online" }) });
+      const json = await response.json();
+
+      expect(response.status).toBe(200);
+      expect(json.success).toBe(true);
+      expect(json.status.aRecordCorrect).toBe(true);
+      expect(json.status.currentARecord).toBe("76.76.21.21");
+    });
+  });
+
+  // Backward compatibility: null registrar defaults to namesilo
+  describe("null registrar fallback", () => {
+    it("defaults to namesilo when registrar is null in database", async () => {
+      // Domain with null registrar (legacy data before registrar column was added)
+      const domainWithNullRegistrar = {
+        ...mockDbDomain,
+        registrar: null,
+      };
+      mockSupabase.getDomainByName.mockResolvedValue(domainWithNullRegistrar);
+      mockVercel.getDomainStatus.mockResolvedValue({ verified: true, name: "music.online" });
+      mockNamesilo.getDnsRecords.mockResolvedValue([
+        { record_id: "rec-1", type: "A", host: "music.online", value: "76.76.21.21", ttl: 3600 },
+      ]);
+
+      const request = createRequest({ Authorization: "Bearer test-secret" });
+      const response = await POST(request, { params: Promise.resolve({ domain: "music.online" }) });
+      const json = await response.json();
+
+      expect(response.status).toBe(200);
+      expect(json.success).toBe(true);
+      // Should use NameSilo client (not Namecheap)
+      expect(mockNamesilo.getDnsRecords).toHaveBeenCalledWith("music.online");
+      expect(mockNamesilo.getDnsRecords).toHaveBeenCalledTimes(1);
+    });
   });
 
   // Domain param normalization (empty, whitespace, uppercase) is tested in route-utils.test.ts

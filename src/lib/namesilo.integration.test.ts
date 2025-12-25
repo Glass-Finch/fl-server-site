@@ -8,19 +8,32 @@
  *
  * Per CLAUDE.md: Real APIs for read-only operations (catches API format changes)
  *
- * NOTE: These tests require NAMESILO_API_KEY env var.
+ * CREDENTIALS REQUIRED: These tests FAIL if credentials are missing.
+ * See .env.example for required variables.
  */
 
-import { describe, it, expect, afterEach } from "vitest";
+import { describe, it, expect, beforeAll, afterEach } from "vitest";
 import { checkAvailability, listOwnedDomains } from "./namesilo";
 
-// Skip if no real API key (CI now has real credentials)
-const hasRealApiKey =
-  !!process.env.NAMESILO_API_KEY && !process.env.NAMESILO_API_KEY.startsWith("test-");
-const shouldRun = hasRealApiKey;
+describe("NameSilo API Integration", () => {
+  beforeAll(() => {
+    if (!process.env.NAMESILO_API_KEY) {
+      throw new Error("NAMESILO_API_KEY is required for integration tests. Add it to .env.local");
+    }
+    if (process.env.NAMESILO_API_KEY.startsWith("test-")) {
+      throw new Error(
+        "NAMESILO_API_KEY cannot be a test placeholder. Use a real API key in .env.local"
+      );
+    }
+  });
 
-describe.skipIf(!shouldRun)("NameSilo API Integration", () => {
-  // Wait after tests to avoid NameSilo rate limiting (error 210)
+  // Wait before and after tests to avoid NameSilo rate limiting (error 210)
+  // NameSilo has aggressive rate limiting - 2s delay helps but may still fail
+  // when running alongside other integration tests
+  beforeEach(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 2000));
+  });
+
   afterEach(async () => {
     await new Promise((resolve) => setTimeout(resolve, 2000));
   });

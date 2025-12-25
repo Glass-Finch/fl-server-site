@@ -2,15 +2,15 @@
  * Add Existing Domain API
  *
  * POST /api/domains/add-existing
- * Body: { domain: string }
+ * Body: { domain: string, registrar?: 'namesilo' | 'namecheap' }
  *
- * Adds a domain that the user already owns on NameSilo.
- * Verifies ownership via NameSilo API before adding.
+ * Adds a domain that the user already owns on a registrar.
+ * Verifies ownership via registrar API before adding.
  */
 
 import { NextRequest, NextResponse } from "next/server";
-import { verifyDomainOwnership } from "@/lib/namesilo";
-import { getDomainByName, insertDomain, insertLog } from "@/lib/supabase";
+import { getRegistrarClient, isValidRegistrar } from "@/lib/registrar";
+import { getDomainByName, insertDomain, insertLog, Registrar } from "@/lib/supabase";
 import { validateDomain, parseDomainInput } from "@/lib/domain-validation";
 import { addDomainToProject } from "@/lib/vercel";
 import { isAuthorized } from "@/lib/auth";
@@ -21,6 +21,7 @@ export const dynamic = "force-dynamic";
 
 interface AddExistingRequest {
   domain: string;
+  registrar?: string; // 'namesilo' or 'namecheap', defaults to 'namesilo'
 }
 
 export interface AddExistingResponse {
@@ -43,11 +44,22 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     } catch {
       return NextResponse.json({ error: "Invalid JSON in request body" }, { status: 400 });
     }
-    const { domain: domainInput } = body;
+    const { domain: domainInput, registrar: registrarInput } = body;
 
     if (!domainInput) {
       return NextResponse.json({ error: "Missing domain parameter" }, { status: 400 });
     }
+
+    // Validate registrar (default to namesilo, normalize case)
+    const registrarValue = (registrarInput || "namesilo").toLowerCase();
+    if (!isValidRegistrar(registrarValue)) {
+      return NextResponse.json(
+        { error: "Invalid registrar. Must be 'namesilo' or 'namecheap'" },
+        { status: 400 }
+      );
+    }
+    // Safe to cast after validation
+    const registrar: Registrar = registrarValue as Registrar;
 
     // Validate domain format
     const validation = validateDomain(domainInput);
@@ -58,7 +70,10 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     const domain = validation.normalized!;
     const { label, tld } = parseDomainInput(domain);
 
-    await insertLog("info", `Adding existing domain: ${domain}`, { domain });
+    await insertLog("info", `Adding existing domain: ${domain} (${registrar})`, {
+      domain,
+      registrar,
+    });
 
     // Check if already in our system
     const existing = await getDomainByName(domain);
@@ -70,19 +85,41 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       );
     }
 
-    // Verify ownership via NameSilo
-    await insertLog("info", `Verifying ownership of ${domain}...`, { domain });
-    const isOwned = await verifyDomainOwnership(domain);
+    // Verify ownership via registrar
+    const registrarClient = getRegistrarClient(registrar);
+    const registrarName = registrar === "namesilo" ? "NameSilo" : "Namecheap";
+    await insertLog("info", `Verifying ownership of ${domain} via ${registrar}...`, {
+      domain,
+      registrar,
+    });
+    const ownershipResult = await registrarClient.verifyDomainOwnership(domain);
 
-    if (!isOwned) {
-      await insertLog("error", `Domain not found in NameSilo account: ${domain}`, { domain });
+    if (ownershipResult.error) {
+      await insertLog("error", `Failed to verify domain ownership: ${ownershipResult.error}`, {
+        domain,
+        registrar,
+      });
       return NextResponse.json<AddExistingResponse>(
-        { success: false, error: "Domain not found in your NameSilo account" },
+        {
+          success: false,
+          error: `${registrarName} API error: ${ownershipResult.error}`,
+        },
+        { status: 502 }
+      );
+    }
+
+    if (!ownershipResult.owned) {
+      await insertLog("error", `Domain not found in ${registrarName} account: ${domain}`, {
+        domain,
+        registrar,
+      });
+      return NextResponse.json<AddExistingResponse>(
+        { success: false, error: `Domain not found in your ${registrarName} account` },
         { status: 404 }
       );
     }
 
-    await insertLog("success", `Ownership verified: ${domain}`, { domain });
+    await insertLog("success", `Ownership verified: ${domain}`, { domain, registrar });
 
     // Insert into database (cost = 0 since already owned)
     const domainRecord = await insertDomain({
@@ -91,6 +128,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       label: label || domain.split(".")[0],
       tld: tld || "online",
       cost_usd: 0, // Already owned, no purchase cost
+      registrar, // Track which registrar owns this domain
       track_id: "", // Manual domain - no track association
       track_name: "Manual Addition",
       disabled: false,

@@ -77,6 +77,7 @@ async function main() {
     label,
     tld,
     cost_usd: available.price,
+    registrar: "namesilo", // Manual registration always uses NameSilo
     track_id: track.id,
     track_name: track.name,
     disabled: false,

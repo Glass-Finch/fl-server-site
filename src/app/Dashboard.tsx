@@ -27,6 +27,7 @@ export interface Domain {
   trackName: string;
   costUsd: number;
   createdAt: string;
+  registrar: "namesilo" | "namecheap";
   registered: boolean;
   vercelAdded: boolean;
   verified: boolean;

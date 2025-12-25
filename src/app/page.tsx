@@ -39,6 +39,7 @@ export default async function Home() {
     trackName: d.track_name,
     costUsd: d.cost_usd,
     createdAt: d.created_at,
+    registrar: d.registrar,
     registered: true,
     vercelAdded: d.vercel_domain_added,
     verified: d.vercel_verified,

@@ -8,6 +8,7 @@ interface Domain {
   trackName: string;
   costUsd: number;
   createdAt: string;
+  registrar: "namesilo" | "namecheap";
   registered: boolean;
   vercelAdded: boolean;
   verified: boolean;
@@ -19,6 +20,10 @@ interface Domain {
   dnsIp?: string;
   httpOk?: boolean;
   httpStatus?: number;
+}
+
+function getRegistrarName(registrar: "namesilo" | "namecheap"): string {
+  return registrar === "namesilo" ? "NameSilo" : "Namecheap";
 }
 
 interface DomainTableProps {
@@ -77,10 +82,13 @@ export default function DomainTable({
                 Generated Domain
               </th>
               <th className="px-3 py-2 text-left text-xs font-medium uppercase tracking-wider text-[var(--text-muted)]">
-                Registrar Status
+                Registrar
               </th>
               <th className="px-3 py-2 text-left text-xs font-medium uppercase tracking-wider text-[var(--text-muted)]">
-                Vercel Deployment
+                Status
+              </th>
+              <th className="px-3 py-2 text-left text-xs font-medium uppercase tracking-wider text-[var(--text-muted)]">
+                Vercel
               </th>
               <th className="px-3 py-2 text-left text-xs font-medium uppercase tracking-wider text-[var(--text-muted)]">
                 Actions
@@ -121,6 +129,19 @@ export default function DomainTable({
                     >
                       {domain.domain}
                     </a>
+                  </td>
+
+                  {/* Registrar */}
+                  <td className="px-3 py-2">
+                    <span
+                      className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${
+                        domain.registrar === "namecheap"
+                          ? "bg-orange-900/30 text-orange-300"
+                          : "bg-blue-900/30 text-blue-300"
+                      }`}
+                    >
+                      {getRegistrarName(domain.registrar)}
+                    </span>
                   </td>
 
                   {/* Registrar Status */}

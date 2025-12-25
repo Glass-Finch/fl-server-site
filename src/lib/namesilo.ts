@@ -280,8 +280,11 @@ export async function addDnsRecord(
 /**
  * Update the A record for a domain to point to Vercel's IP
  * This is the preferred method (instead of changing nameservers)
+ * @returns { added: boolean, message: string } - Whether a new record was added
  */
-export async function setVercelARecord(domain: string): Promise<void> {
+export async function setVercelARecord(
+  domain: string
+): Promise<{ added: boolean; message: string }> {
   const apiKey = getApiKey();
 
   // First, get existing DNS records
@@ -351,8 +354,13 @@ export async function setVercelARecord(domain: string): Promise<void> {
     }
 
     console.log(`Added A record: ${domain} -> ${VERCEL_IP}`);
+    return { added: true, message: `Added A record: ${domain} -> ${VERCEL_IP}` };
   } else {
     console.log(`A record already points to Vercel: ${domain}`);
+    return {
+      added: false,
+      message: `A record already points to Vercel: ${domain}`,
+    };
   }
 }
 
@@ -433,21 +441,15 @@ export async function listOwnedDomains(): Promise<OwnedDomain[]> {
   }
 
   // Parse domains list
-  // Response format: reply.domains.domain can be string or array
-  if (!reply.domains || !reply.domains.domain) {
+  // JSON API returns reply.domains as array of {domain, created, expires} objects
+  if (!reply.domains || !Array.isArray(reply.domains)) {
     return [];
   }
 
-  const domainNames = Array.isArray(reply.domains.domain)
-    ? reply.domains.domain
-    : [reply.domains.domain];
-
-  // For each domain, we could fetch detailed info, but that would be slow
-  // For now, return basic info - can enhance later if needed
-  return domainNames.map((domain) => ({
-    domain,
-    created: "",
-    expires: "",
+  return reply.domains.map((d: { domain: string; created?: string; expires?: string }) => ({
+    domain: d.domain,
+    created: d.created || "",
+    expires: d.expires || "",
     status: "Active",
     locked: false,
     private: false,
@@ -482,17 +484,26 @@ export async function getDomainInfo(domain: string): Promise<OwnedDomain | null>
   };
 }
 
+export interface OwnershipResult {
+  owned: boolean;
+  error?: string;
+}
+
 /**
  * Verify that a domain is owned by this NameSilo account
- * Returns true if owned, false otherwise
+ *
+ * @param domain - The domain to check
+ * @returns { owned: boolean, error?: string } - Ownership status with optional error
  */
-export async function verifyDomainOwnership(domain: string): Promise<boolean> {
+export async function verifyDomainOwnership(domain: string): Promise<OwnershipResult> {
   try {
     const owned = await listOwnedDomains();
-    return owned.some((d) => d.domain.toLowerCase() === domain.toLowerCase());
+    const isOwned = owned.some((d) => d.domain.toLowerCase() === domain.toLowerCase());
+    return { owned: isOwned };
   } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
     console.error("Failed to verify domain ownership:", err);
-    return false;
+    return { owned: false, error: message };
   }
 }
 

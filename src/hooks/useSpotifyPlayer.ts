@@ -240,7 +240,8 @@ export function useSpotifyPlayer(): {
 
   // Handle SDK errors
   const handleError = useCallback((error: Error) => {
-    console.error("Spotify player error:", error.message);
+    // Use warn instead of error - SDK errors are expected in headless browsers (CI)
+    console.warn("Spotify player error:", error.message);
     setState((prev) => ({
       ...prev,
       isConnecting: false,

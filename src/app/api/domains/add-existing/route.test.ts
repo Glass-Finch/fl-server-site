@@ -11,6 +11,14 @@ import { POST } from "./route";
 // Mock ALL dependencies
 vi.mock("@/lib/namesilo", () => ({
   verifyDomainOwnership: vi.fn(),
+  getDnsRecords: vi.fn(),
+  setVercelARecord: vi.fn(),
+}));
+
+vi.mock("@/lib/namecheap", () => ({
+  verifyDomainOwnership: vi.fn(),
+  getDnsRecords: vi.fn(),
+  setVercelARecord: vi.fn(),
 }));
 
 vi.mock("@/lib/supabase", () => ({
@@ -126,7 +134,7 @@ describe("POST /api/domains/add-existing", () => {
 
   it("returns error when domain not owned in NameSilo", async () => {
     mockSupabase.getDomainByName.mockResolvedValue(null);
-    mockNamesilo.verifyDomainOwnership.mockResolvedValue(false);
+    mockNamesilo.verifyDomainOwnership.mockResolvedValue({ owned: false });
 
     const request = createRequest(
       { domain: "notowned.online" },
@@ -148,7 +156,7 @@ describe("POST /api/domains/add-existing", () => {
 
   it("adds domain successfully when ownership verified", async () => {
     mockSupabase.getDomainByName.mockResolvedValue(null);
-    mockNamesilo.verifyDomainOwnership.mockResolvedValue(true);
+    mockNamesilo.verifyDomainOwnership.mockResolvedValue({ owned: true });
     mockSupabase.insertDomain.mockResolvedValue({ id: "new-456", domain: "music.online" });
 
     const request = createRequest(
@@ -169,6 +177,7 @@ describe("POST /api/domains/add-existing", () => {
       label: "music",
       tld: "online",
       cost_usd: 0, // Already owned, no purchase cost
+      registrar: "namesilo", // Default registrar
       track_id: "",
       track_name: "Manual Addition",
       disabled: false,
@@ -188,7 +197,7 @@ describe("POST /api/domains/add-existing", () => {
 
   it("adds default TLD when not provided", async () => {
     mockSupabase.getDomainByName.mockResolvedValue(null);
-    mockNamesilo.verifyDomainOwnership.mockResolvedValue(true);
+    mockNamesilo.verifyDomainOwnership.mockResolvedValue({ owned: true });
     mockSupabase.insertDomain.mockResolvedValue({ id: "new-456", domain: "mymusic.online" });
 
     const request = createRequest(
@@ -209,7 +218,7 @@ describe("POST /api/domains/add-existing", () => {
 
   it("logs all steps of the process", async () => {
     mockSupabase.getDomainByName.mockResolvedValue(null);
-    mockNamesilo.verifyDomainOwnership.mockResolvedValue(true);
+    mockNamesilo.verifyDomainOwnership.mockResolvedValue({ owned: true });
     mockSupabase.insertDomain.mockResolvedValue({ id: "new-456", domain: "music.online" });
 
     const request = createRequest(
@@ -219,21 +228,21 @@ describe("POST /api/domains/add-existing", () => {
 
     await POST(request);
 
-    // Verify exact log messages in order
+    // Verify exact log messages in order (now includes registrar)
     expect(mockSupabase.insertLog).toHaveBeenCalledWith(
       "info",
-      "Adding existing domain: music.online",
-      { domain: "music.online" }
+      "Adding existing domain: music.online (namesilo)",
+      { domain: "music.online", registrar: "namesilo" }
     );
     expect(mockSupabase.insertLog).toHaveBeenCalledWith(
       "info",
-      "Verifying ownership of music.online...",
-      { domain: "music.online" }
+      "Verifying ownership of music.online via namesilo...",
+      { domain: "music.online", registrar: "namesilo" }
     );
     expect(mockSupabase.insertLog).toHaveBeenCalledWith(
       "success",
       "Ownership verified: music.online",
-      { domain: "music.online" }
+      { domain: "music.online", registrar: "namesilo" }
     );
     expect(mockSupabase.insertLog).toHaveBeenCalledWith(
       "success",
@@ -261,7 +270,7 @@ describe("POST /api/domains/add-existing", () => {
 
   it("logs error when ownership verification fails", async () => {
     mockSupabase.getDomainByName.mockResolvedValue(null);
-    mockNamesilo.verifyDomainOwnership.mockResolvedValue(false);
+    mockNamesilo.verifyDomainOwnership.mockResolvedValue({ owned: false });
 
     const request = createRequest(
       { domain: "notowned.online" },
@@ -273,7 +282,7 @@ describe("POST /api/domains/add-existing", () => {
     expect(mockSupabase.insertLog).toHaveBeenCalledWith(
       "error",
       "Domain not found in NameSilo account: notowned.online",
-      { domain: "notowned.online" }
+      { domain: "notowned.online", registrar: "namesilo" }
     );
   });
 
@@ -295,7 +304,7 @@ describe("POST /api/domains/add-existing", () => {
 
   it("handles Vercel setup failure gracefully", async () => {
     mockSupabase.getDomainByName.mockResolvedValue(null);
-    mockNamesilo.verifyDomainOwnership.mockResolvedValue(true);
+    mockNamesilo.verifyDomainOwnership.mockResolvedValue({ owned: true });
     mockSupabase.insertDomain.mockResolvedValue({ id: "new-456", domain: "music.online" });
     mockVercel.addDomainToProject.mockRejectedValue(new Error("Vercel API error"));
 
@@ -335,7 +344,7 @@ describe("POST /api/domains/add-existing", () => {
 
     it("normalizes uppercase domain to lowercase", async () => {
       mockSupabase.getDomainByName.mockResolvedValue(null);
-      mockNamesilo.verifyDomainOwnership.mockResolvedValue(true);
+      mockNamesilo.verifyDomainOwnership.mockResolvedValue({ owned: true });
       mockSupabase.insertDomain.mockResolvedValue({ id: "new-456", domain: "music.online" });
 
       const request = createRequest(
@@ -373,7 +382,7 @@ describe("POST /api/domains/add-existing", () => {
     it("extracts label and tld from full domain correctly", async () => {
       // When domain has a TLD, parseDomainInput extracts label and tld
       mockSupabase.getDomainByName.mockResolvedValue(null);
-      mockNamesilo.verifyDomainOwnership.mockResolvedValue(true);
+      mockNamesilo.verifyDomainOwnership.mockResolvedValue({ owned: true });
       mockSupabase.insertDomain.mockResolvedValue({ id: "new-456", domain: "mymusic.online" });
 
       const request = createRequest(
@@ -397,10 +406,13 @@ describe("POST /api/domains/add-existing", () => {
       );
     });
 
-    it("handles ownership verification timeout gracefully", async () => {
+    it("handles ownership verification API error gracefully", async () => {
       mockSupabase.getDomainByName.mockResolvedValue(null);
-      // Simulate a timeout during ownership verification
-      mockNamesilo.verifyDomainOwnership.mockRejectedValue(new Error("Request timeout"));
+      // Simulate an API error during ownership verification
+      mockNamesilo.verifyDomainOwnership.mockResolvedValue({
+        owned: false,
+        error: "Request timeout",
+      });
 
       const request = createRequest(
         { domain: "timeout.online" },
@@ -410,14 +422,14 @@ describe("POST /api/domains/add-existing", () => {
       const response = await POST(request);
       const json = await response.json();
 
-      expect(response.status).toBe(500);
+      expect(response.status).toBe(502);
       expect(json.success).toBe(false);
-      expect(json.error).toBe("Request timeout");
+      expect(json.error).toBe("NameSilo API error: Request timeout");
     });
 
     it("handles database insert failure after ownership verification", async () => {
       mockSupabase.getDomainByName.mockResolvedValue(null);
-      mockNamesilo.verifyDomainOwnership.mockResolvedValue(true);
+      mockNamesilo.verifyDomainOwnership.mockResolvedValue({ owned: true });
       mockSupabase.insertDomain.mockRejectedValue(new Error("Unique constraint violation"));
 
       const request = createRequest(
@@ -433,6 +445,150 @@ describe("POST /api/domains/add-existing", () => {
       expect(json.error).toBe("Unique constraint violation");
       // Ownership was verified before failure
       expect(mockNamesilo.verifyDomainOwnership).toHaveBeenCalledWith("duplicate.online");
+    });
+  });
+
+  // Namecheap registrar tests (Issue #194)
+  describe("namecheap registrar", () => {
+    let mockNamecheap: { verifyDomainOwnership: Mock };
+
+    beforeEach(async () => {
+      mockNamecheap = (await import("@/lib/namecheap")) as unknown as typeof mockNamecheap;
+    });
+
+    it("adds domain with namecheap registrar when specified", async () => {
+      mockSupabase.getDomainByName.mockResolvedValue(null);
+      mockNamecheap.verifyDomainOwnership.mockResolvedValue({ owned: true });
+      mockSupabase.insertDomain.mockResolvedValue({ id: "nc-456", domain: "music.online" });
+
+      const request = new NextRequest(new URL("http://localhost/api/domains/add-existing"), {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: "Bearer test-secret",
+        },
+        body: JSON.stringify({ domain: "music.online", registrar: "namecheap" }),
+      });
+
+      const response = await POST(request);
+      const json = await response.json();
+
+      expect(response.status).toBe(200);
+      expect(json.success).toBe(true);
+      expect(json.domain).toBe("music.online");
+
+      // Verify Namecheap was called, NOT NameSilo
+      expect(mockNamecheap.verifyDomainOwnership).toHaveBeenCalledWith("music.online");
+      expect(mockNamecheap.verifyDomainOwnership).toHaveBeenCalledTimes(1);
+      expect(mockNamesilo.verifyDomainOwnership).toHaveBeenCalledTimes(0);
+
+      // Verify registrar is saved to database
+      expect(mockSupabase.insertDomain).toHaveBeenCalledWith(
+        expect.objectContaining({
+          domain: "music.online",
+          registrar: "namecheap",
+        })
+      );
+    });
+
+    it("returns error when domain not owned in Namecheap", async () => {
+      mockSupabase.getDomainByName.mockResolvedValue(null);
+      mockNamecheap.verifyDomainOwnership.mockResolvedValue({ owned: false });
+
+      const request = new NextRequest(new URL("http://localhost/api/domains/add-existing"), {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: "Bearer test-secret",
+        },
+        body: JSON.stringify({ domain: "notowned.online", registrar: "namecheap" }),
+      });
+
+      const response = await POST(request);
+      const json = await response.json();
+
+      expect(response.status).toBe(404);
+      expect(json.success).toBe(false);
+      expect(json.error).toBe("Domain not found in your Namecheap account");
+    });
+
+    it("returns 400 for invalid registrar value", async () => {
+      const request = new NextRequest(new URL("http://localhost/api/domains/add-existing"), {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: "Bearer test-secret",
+        },
+        body: JSON.stringify({ domain: "music.online", registrar: "godaddy" }),
+      });
+
+      const response = await POST(request);
+      const json = await response.json();
+
+      expect(response.status).toBe(400);
+      expect(json.error).toContain("Invalid registrar");
+      // Should not attempt any ownership verification
+      expect(mockNamesilo.verifyDomainOwnership).toHaveBeenCalledTimes(0);
+      expect(mockNamecheap.verifyDomainOwnership).toHaveBeenCalledTimes(0);
+    });
+
+    it("logs with correct registrar name for Namecheap", async () => {
+      mockSupabase.getDomainByName.mockResolvedValue(null);
+      mockNamecheap.verifyDomainOwnership.mockResolvedValue({ owned: true });
+      mockSupabase.insertDomain.mockResolvedValue({ id: "nc-456", domain: "music.online" });
+
+      const request = new NextRequest(new URL("http://localhost/api/domains/add-existing"), {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: "Bearer test-secret",
+        },
+        body: JSON.stringify({ domain: "music.online", registrar: "namecheap" }),
+      });
+
+      await POST(request);
+
+      expect(mockSupabase.insertLog).toHaveBeenCalledWith(
+        "info",
+        "Adding existing domain: music.online (namecheap)",
+        { domain: "music.online", registrar: "namecheap" }
+      );
+      expect(mockSupabase.insertLog).toHaveBeenCalledWith(
+        "info",
+        "Verifying ownership of music.online via namecheap...",
+        { domain: "music.online", registrar: "namecheap" }
+      );
+    });
+
+    it("accepts registrar with different casing (case-insensitive)", async () => {
+      mockSupabase.getDomainByName.mockResolvedValue(null);
+      mockNamecheap.verifyDomainOwnership.mockResolvedValue({ owned: true });
+      mockSupabase.insertDomain.mockResolvedValue({ id: "nc-789", domain: "beats.online" });
+
+      // Send "Namecheap" with capital N - should be normalized to lowercase
+      const request = new NextRequest(new URL("http://localhost/api/domains/add-existing"), {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: "Bearer test-secret",
+        },
+        body: JSON.stringify({ domain: "beats.online", registrar: "Namecheap" }),
+      });
+
+      const response = await POST(request);
+      const json = await response.json();
+
+      // Should succeed (case is normalized to lowercase)
+      expect(response.status).toBe(200);
+      expect(json.success).toBe(true);
+
+      // Registrar should be stored as lowercase
+      expect(mockSupabase.insertDomain).toHaveBeenCalledWith(
+        expect.objectContaining({
+          domain: "beats.online",
+          registrar: "namecheap", // Normalized to lowercase
+        })
+      );
     });
   });
 });
