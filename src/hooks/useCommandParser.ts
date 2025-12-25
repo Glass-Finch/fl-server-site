@@ -23,6 +23,7 @@ export type CommandType = "check" | "add" | "remove" | "refresh" | "help" | "pur
 export interface ParsedCommand {
   type: CommandType;
   domain?: string;
+  registrar?: "namesilo" | "namecheap";
   raw: string;
   error?: string;
 }
@@ -58,16 +59,18 @@ export interface UseCommandParserResult {
 }
 
 const HELP_TEXT = `Available commands:
-  /check <domain>   - Check domain availability and price
-  /add <domain>     - Add a domain you already own on NameSilo
-  /remove <domain>  - Remove domain from system (keeps in NameSilo)
-  /refresh <domain> - Force refresh DNS/Vercel verification status
-  /help             - Show this help message
+  /check <domain>              - Check domain availability and price
+  /add <domain> [registrar]    - Add a domain you already own
+  /remove <domain>             - Remove domain from system
+  /refresh <domain>            - Force refresh DNS/Vercel status
+  /help                        - Show this help message
+
+Registrars: namesilo (default), namecheap
+Example: /add mydomain.com namecheap
 
 Tips:
   - Type domain name without TLD for .online suggestion
-  - Press Tab or Enter to accept autocomplete
-  - Use action buttons on the right as shortcuts`;
+  - Press Tab or Enter to accept autocomplete`;
 
 /**
  * Parse a command string into structured command
@@ -110,13 +113,27 @@ export function parseCommandString(input: string): ParsedCommand {
     case "add":
     case "a": {
       if (!arg) {
-        return { type: "add", raw, error: "Usage: /add <domain>" };
+        return { type: "add", raw, error: "Usage: /add <domain> [registrar]" };
       }
       const validation = validateDomain(arg);
       if (!validation.valid) {
         return { type: "add", raw, error: validation.error };
       }
-      return { type: "add", domain: validation.normalized!, raw };
+      // Parse optional registrar (second positional argument)
+      const registrarArg = parts[2]?.toLowerCase();
+      let registrar: "namesilo" | "namecheap" = "namesilo";
+      if (registrarArg) {
+        if (registrarArg === "namecheap" || registrarArg === "nc") {
+          registrar = "namecheap";
+        } else if (registrarArg !== "namesilo" && registrarArg !== "ns") {
+          return {
+            type: "add",
+            raw,
+            error: `Invalid registrar: ${registrarArg}. Use 'namesilo' or 'namecheap'`,
+          };
+        }
+      }
+      return { type: "add", domain: validation.normalized!, registrar, raw };
     }
 
     case "remove":
@@ -247,7 +264,8 @@ export function useCommandParser(options: UseCommandParserOptions): UseCommandPa
           }
 
           case "add": {
-            onLog("info", `Adding existing domain: ${command.domain}...`);
+            const registrarName = command.registrar === "namecheap" ? "Namecheap" : "NameSilo";
+            onLog("info", `Adding existing domain: ${command.domain} (${registrarName})...`);
 
             const response = await fetch(`${baseUrl}/api/domains/add-existing`, {
               method: "POST",
@@ -255,7 +273,7 @@ export function useCommandParser(options: UseCommandParserOptions): UseCommandPa
                 Authorization: `Bearer ${authToken}`,
                 "Content-Type": "application/json",
               },
-              body: JSON.stringify({ domain: command.domain }),
+              body: JSON.stringify({ domain: command.domain, registrar: command.registrar }),
             });
 
             const data: AddExistingResponse = await response.json();
@@ -267,7 +285,7 @@ export function useCommandParser(options: UseCommandParserOptions): UseCommandPa
               return result;
             }
 
-            onLog("success", `Domain added: ${data.domain}`);
+            onLog("success", `Domain added: ${data.domain} (${registrarName})`);
             onLog("info", "Vercel setup started (may take 1-60 min to verify)");
             const result: CommandResult = {
               success: true,
@@ -430,7 +448,7 @@ export function useCommandParser(options: UseCommandParserOptions): UseCommandPa
         }
 
         onLog("success", `Domain removed: ${data.domain}`);
-        onLog("info", "Domain remains in your NameSilo account");
+        onLog("info", "Domain remains in your registrar account");
         const result: CommandResult = {
           success: true,
           message: `Removed ${data.domain}`,
