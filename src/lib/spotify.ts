@@ -226,6 +226,13 @@ export async function getAllPlaylistTracksWithSnapshot(playlistId?: string): Pro
     throw new Error("Unexpected null response from Spotify API");
   }
 
+  // Validate response structure - Spotify may return unexpected format on errors
+  if (!firstResponse.tracks || !Array.isArray(firstResponse.tracks.items)) {
+    throw new Error(
+      `Invalid Spotify playlist response: missing tracks.items. Response: ${JSON.stringify(firstResponse).slice(0, 200)}`
+    );
+  }
+
   const snapshotId = firstResponse.snapshot_id;
   const tracks: PlaylistTrack[] = [...firstResponse.tracks.items];
 
@@ -235,6 +242,12 @@ export async function getAllPlaylistTracksWithSnapshot(playlistId?: string): Pro
     const response = await spotifyFetch<{ items: PlaylistTrack[]; next: string | null }>(nextUrl);
     if (!response) {
       throw new Error("Unexpected null response during pagination");
+    }
+    // Validate pagination response structure
+    if (!Array.isArray(response.items)) {
+      throw new Error(
+        `Invalid Spotify pagination response: missing items array. Response: ${JSON.stringify(response).slice(0, 200)}`
+      );
     }
     tracks.push(...response.items);
     nextUrl = response.next;

@@ -1171,5 +1171,97 @@ describe("spotify", () => {
         "Unexpected null response from Spotify API"
       );
     });
+
+    // Tests for Issue #206: Malformed response validation
+    it("getAllPlaylistTracksWithSnapshot throws when tracks object is missing", async () => {
+      const { getAllPlaylistTracksWithSnapshot } = await import("./spotify");
+
+      mockTokenRefresh();
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        json: () =>
+          Promise.resolve({
+            snapshot_id: "snap",
+            // tracks object is completely missing
+          }),
+      });
+
+      await expect(getAllPlaylistTracksWithSnapshot()).rejects.toThrow(
+        "Invalid Spotify playlist response: missing tracks.items"
+      );
+    });
+
+    it("getAllPlaylistTracksWithSnapshot throws when tracks.items is missing", async () => {
+      const { getAllPlaylistTracksWithSnapshot } = await import("./spotify");
+
+      mockTokenRefresh();
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        json: () =>
+          Promise.resolve({
+            snapshot_id: "snap",
+            tracks: {
+              // items is missing, only next present
+              next: null,
+            },
+          }),
+      });
+
+      await expect(getAllPlaylistTracksWithSnapshot()).rejects.toThrow(
+        "Invalid Spotify playlist response: missing tracks.items"
+      );
+    });
+
+    it("getAllPlaylistTracksWithSnapshot throws when tracks.items is not an array", async () => {
+      const { getAllPlaylistTracksWithSnapshot } = await import("./spotify");
+
+      mockTokenRefresh();
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        json: () =>
+          Promise.resolve({
+            snapshot_id: "snap",
+            tracks: {
+              items: "not-an-array", // Invalid type
+              next: null,
+            },
+          }),
+      });
+
+      await expect(getAllPlaylistTracksWithSnapshot()).rejects.toThrow(
+        "Invalid Spotify playlist response: missing tracks.items"
+      );
+    });
+
+    it("getAllPlaylistTracksWithSnapshot throws when pagination response items is not an array", async () => {
+      const { getAllPlaylistTracksWithSnapshot } = await import("./spotify");
+
+      mockTokenRefresh();
+      // First page succeeds
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        json: () =>
+          Promise.resolve({
+            snapshot_id: "snap",
+            tracks: {
+              items: [{ added_at: "2025-12-10T00:00:00Z", track: { id: "t1" } }],
+              next: "https://api.spotify.com/v1/playlists/test/tracks?offset=50",
+            },
+          }),
+      });
+      // Second page has malformed items
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        json: () =>
+          Promise.resolve({
+            items: { corrupted: true }, // Not an array
+            next: null,
+          }),
+      });
+
+      await expect(getAllPlaylistTracksWithSnapshot()).rejects.toThrow(
+        "Invalid Spotify pagination response: missing items array"
+      );
+    });
   });
 });
