@@ -239,7 +239,14 @@ export async function getAllPlaylistTracksWithSnapshot(playlistId?: string): Pro
   // Continue pagination if needed
   let nextUrl = firstResponse.tracks.next;
   while (nextUrl) {
-    const response = await spotifyFetch<{ items: PlaylistTrack[]; next: string | null }>(nextUrl);
+    // Strip fields/locale params - they're for playlist endpoint, not tracks endpoint
+    // Spotify includes them in the next URL but they cause empty response on /tracks
+    const url = new URL(nextUrl);
+    url.searchParams.delete("fields");
+    url.searchParams.delete("locale");
+    const cleanUrl = url.toString();
+
+    const response = await spotifyFetch<{ items: PlaylistTrack[]; next: string | null }>(cleanUrl);
     if (!response) {
       throw new Error("Unexpected null response during pagination");
     }
