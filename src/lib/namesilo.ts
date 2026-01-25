@@ -248,7 +248,7 @@ export async function addDnsRecord(
   recordType: string,
   host: string,
   value: string,
-  ttl: number = 3600
+  ttl: number = 300 // 5 min TTL for faster DNS propagation
 ): Promise<void> {
   const apiKey = getApiKey();
 
@@ -317,18 +317,36 @@ export async function setVercelARecord(
   }
 
   // Find and delete any existing root A records (not pointing to Vercel)
+  // NameSilo uses "@" for root domain records, not the full domain name
   const records = listData.reply.resource_record || [];
   for (const record of records) {
-    if (record.type === "A" && record.host === domain && record.value !== VERCEL_IP) {
-      console.log(`Deleting old A record: ${record.value}`);
+    const isRootARecord = record.type === "A" && (record.host === "@" || record.host === domain);
+    if (isRootARecord && record.value !== VERCEL_IP) {
+      console.log(`Deleting old A record: ${record.value} (record_id: ${record.record_id})`);
       const deleteUrl = `${NAMESILO_API_BASE}/dnsDeleteRecord?version=1&type=json&key=${apiKey}&domain=${encodeURIComponent(domain)}&rrid=${record.record_id}`;
-      await rateLimitedFetch(deleteUrl);
+      const deleteResponse = await rateLimitedFetch(deleteUrl);
+
+      if (!deleteResponse.ok) {
+        throw new Error(`Failed to delete A record ${record.value}: HTTP ${deleteResponse.status}`);
+      }
+
+      interface DeleteResponse {
+        reply: { code: string | number; detail: string };
+      }
+      const deleteData: DeleteResponse = await deleteResponse.json();
+      if (String(deleteData.reply.code) !== "300") {
+        throw new Error(
+          `Failed to delete A record ${record.value}: ${deleteData.reply.code} - ${deleteData.reply.detail}`
+        );
+      }
+      console.log(`Deleted old A record: ${record.value}`);
     }
   }
 
   // Check if Vercel A record already exists
+  // NameSilo uses "@" for root domain records
   const hasVercelRecord = records.some(
-    (r) => r.type === "A" && r.host === domain && r.value === VERCEL_IP
+    (r) => r.type === "A" && (r.host === "@" || r.host === domain) && r.value === VERCEL_IP
   );
 
   if (!hasVercelRecord) {
@@ -339,7 +357,7 @@ export async function setVercelARecord(
       `&rrtype=A` +
       `&rrhost=` +
       `&rrvalue=${VERCEL_IP}` +
-      `&rrttl=3600`;
+      `&rrttl=300`; // 5 min TTL for faster DNS propagation
 
     const addResponse = await rateLimitedFetch(addUrl);
 
@@ -354,14 +372,72 @@ export async function setVercelARecord(
     }
 
     console.log(`Added A record: ${domain} -> ${VERCEL_IP}`);
+
+    // Verify only Vercel A record exists
+    await verifyOnlyVercelARecord(domain, apiKey);
+
     return { added: true, message: `Added A record: ${domain} -> ${VERCEL_IP}` };
   } else {
     console.log(`A record already points to Vercel: ${domain}`);
+
+    // Still verify no stale A records exist
+    await verifyOnlyVercelARecord(domain, apiKey);
+
     return {
       added: false,
       message: `A record already points to Vercel: ${domain}`,
     };
   }
+}
+
+/**
+ * Verify that only the Vercel A record exists for a domain
+ * Throws error if any other A records are found
+ */
+async function verifyOnlyVercelARecord(domain: string, apiKey: string): Promise<void> {
+  const listUrl = `${NAMESILO_API_BASE}/dnsListRecords?version=1&type=json&key=${apiKey}&domain=${encodeURIComponent(domain)}`;
+  const response = await rateLimitedFetch(listUrl);
+
+  if (!response.ok) {
+    throw new Error(`DNS verification failed: HTTP ${response.status}`);
+  }
+
+  interface DnsRecord {
+    type: string;
+    host: string;
+    value: string;
+  }
+  interface DnsListResponse {
+    reply: {
+      code: string | number;
+      detail: string;
+      resource_record?: DnsRecord[];
+    };
+  }
+
+  const data: DnsListResponse = await response.json();
+  if (String(data.reply.code) !== "300") {
+    throw new Error(`DNS verification failed: ${data.reply.code} - ${data.reply.detail}`);
+  }
+
+  const records = data.reply.resource_record || [];
+  const rootARecords = records.filter(
+    (r) => r.type === "A" && (r.host === "@" || r.host === domain)
+  );
+
+  const nonVercelRecords = rootARecords.filter((r) => r.value !== VERCEL_IP);
+  if (nonVercelRecords.length > 0) {
+    const ips = nonVercelRecords.map((r) => r.value).join(", ");
+    throw new Error(
+      `DNS verification failed: Found unexpected A records (${ips}). Only ${VERCEL_IP} should exist.`
+    );
+  }
+
+  if (rootARecords.length === 0) {
+    throw new Error(`DNS verification failed: No A records found for ${domain}`);
+  }
+
+  console.log(`DNS verified: ${domain} has only Vercel A record`);
 }
 
 /**
@@ -558,4 +634,35 @@ export async function getDnsRecords(domain: string): Promise<DnsRecord[]> {
         : parseInt(String(r.distance), 10)
       : undefined,
   }));
+}
+
+/**
+ * Get NameSilo account balance
+ * Used for low funds notifications
+ */
+export async function getAccountBalance(): Promise<number> {
+  const apiKey = getApiKey();
+  const url = `${NAMESILO_API_BASE}/getAccountBalance?version=1&type=json&key=${apiKey}`;
+
+  interface BalanceResponse {
+    reply: {
+      code: string | number;
+      detail: string;
+      balance?: string | number;
+    };
+  }
+
+  const data = (await fetchWithRetry(url)) as BalanceResponse;
+  const reply = data.reply;
+
+  if (String(reply.code) !== "300") {
+    throw new Error(`NameSilo error ${reply.code}: ${reply.detail}`);
+  }
+
+  const balance = reply.balance;
+  if (balance === undefined) {
+    throw new Error("NameSilo API did not return balance");
+  }
+
+  return typeof balance === "number" ? balance : parseFloat(String(balance));
 }

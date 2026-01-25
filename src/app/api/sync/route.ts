@@ -3,7 +3,7 @@
  *
  * POST /api/sync
  *
- * This endpoint is called by GitHub Actions every 5 minutes to:
+ * This endpoint is called by GitHub Actions every 15 minutes to:
  * 1. Check Spotify playlist for new tracks
  * 2. Register domains for new tracks
  * 3. Set up Vercel integration (add domain, verify, change nameservers)
@@ -14,7 +14,11 @@
 export const dynamic = "force-dynamic";
 
 import { NextRequest, NextResponse } from "next/server";
-import { getAllPlaylistTracksWithSnapshot, PlaylistTrack } from "@/lib/spotify";
+import {
+  getAllPlaylistTracksWithSnapshot,
+  PlaylistTrack,
+  getPlaylistSnapshotId,
+} from "@/lib/spotify";
 import { generateDomainCandidates, parseDomain } from "@/lib/domain-generator";
 import {
   findAvailableDomain,
@@ -22,7 +26,14 @@ import {
   addDnsRecord,
   setVercelARecord,
   checkAvailability,
+  getAccountBalance,
 } from "@/lib/namesilo";
+import {
+  notifyDomainDeployed,
+  notifyLowFunds,
+  notifyOutOfFunds,
+  isNotificationsEnabled,
+} from "@/lib/notifications";
 import { addDomainToProject, verifyDomain, parseVerificationInfo } from "@/lib/vercel";
 import {
   getAllProcessedTrackIds,
@@ -32,6 +43,7 @@ import {
   getDomainsNeedingVerification,
   getDomainsNeedingNameservers,
   updateSyncState,
+  getSyncState,
   acquireSyncLock,
   releaseSyncLock,
   insertLog,
@@ -247,6 +259,23 @@ async function processMostRecentTrack(tracks: PlaylistTrack[], result: SyncResul
 
     result.domainsRegistered++;
     result.details.registered.push(`${available.domain} ($${available.price})`);
+
+    // Check NameSilo balance and notify if low
+    if (isNotificationsEnabled()) {
+      try {
+        const balance = await getAccountBalance();
+        if (balance < 1) {
+          await notifyOutOfFunds(balance);
+        } else {
+          await notifyLowFunds(balance); // Only notifies if below threshold
+        }
+      } catch (balanceErr) {
+        const balanceErrMsg = balanceErr instanceof Error ? balanceErr.message : String(balanceErr);
+        console.error("Failed to check NameSilo balance:", balanceErr);
+        await insertLog("warn", "Failed to check NameSilo balance", { error: balanceErrMsg });
+        // Don't fail sync due to balance check failure
+      }
+    }
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     await logError("sync/processMostRecentTrack", error, { trackName, trackId });
@@ -401,6 +430,16 @@ async function setupVercelDomains(result: SyncResult): Promise<void> {
       );
       result.nameserversUpdated++;
       result.details.nameserversSet.push(domain.domain);
+
+      // Send deployment notification
+      if (isNotificationsEnabled()) {
+        try {
+          await notifyDomainDeployed(domain.domain, domain.track_name, domain.cost_usd);
+        } catch (notifyErr) {
+          console.error("Failed to send deployment notification:", notifyErr);
+          // Don't fail sync due to notification error
+        }
+      }
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       await logError("sync/setVercelARecord", error, { domain: domain.domain });
@@ -424,6 +463,41 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   if (!lockAcquired) {
     await insertLog("warn", "Sync request rejected - another sync in progress");
     return NextResponse.json({ error: "Sync already in progress", lockId }, { status: 409 });
+  }
+
+  // Early exit check: skip sync if no playlist changes and no pending domain work
+  // This reduces GitHub Actions usage by ~80% when playlist is unchanged
+  try {
+    const [currentSnapshotId, syncState, needsVercelSetup, needsVerification, needsNameservers] =
+      await Promise.all([
+        getPlaylistSnapshotId(),
+        getSyncState(),
+        getDomainsNeedingVercelSetup(),
+        getDomainsNeedingVerification(),
+        getDomainsNeedingNameservers(),
+      ]);
+
+    const pendingDomainWork =
+      needsVercelSetup.length + needsVerification.length + needsNameservers.length;
+    const playlistChanged = currentSnapshotId !== syncState?.last_snapshot_id;
+
+    if (!playlistChanged && pendingDomainWork === 0) {
+      await releaseSyncLock(lockId);
+      await insertLog("info", "No changes detected, skipping sync");
+      return NextResponse.json({
+        success: true,
+        skipped: true,
+        reason: "No playlist changes and no pending domain work",
+        timestamp: new Date().toISOString(),
+      });
+    }
+
+    console.log(
+      `Sync check: playlistChanged=${playlistChanged}, pendingDomainWork=${pendingDomainWork}`
+    );
+  } catch (earlyCheckError) {
+    // If early check fails, continue with full sync
+    console.warn("Early exit check failed, continuing with full sync:", earlyCheckError);
   }
 
   const result: SyncResult = {

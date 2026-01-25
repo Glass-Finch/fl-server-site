@@ -2,7 +2,7 @@
 
 ## Project Overview
 
-Monitors a Spotify playlist and registers a domain for the **most recent track** (first 5 chars + .online), then attaches it to a Vercel project. Runs every 5 minutes via GitHub Actions.
+Monitors a Spotify playlist and registers a domain for the **most recent track** (first 5 chars + .online), then attaches it to a Vercel project. Runs every 15 minutes via GitHub Actions.
 
 **URLs:** [Production](https://fl-server-site.vercel.app) | [GitHub](https://github.com/Glass-Finch/fl-server-site)
 
@@ -227,6 +227,7 @@ catch (error) {
 | Namecheap | `addDnsRecord()`, `setVercelARecord()` |
 | Vercel | `addDomainToProject()`, `verifyDomain()` |
 | Supabase | INSERT, UPDATE, DELETE |
+| Resend | `sendEmail()` (email notifications) |
 
 **If a test uses mocks when it could use real code, it's a bad test.**
 
@@ -304,7 +305,7 @@ export const dynamic = "force-dynamic";
 ## Architecture
 
 ```text
-GitHub Actions (5 min cron)
+GitHub Actions (15 min cron)
          │
          ▼
     /api/sync ──────┬──────┬──────┬──────► Supabase
@@ -332,6 +333,7 @@ GitHub Actions (5 min cron)
 | `src/lib/budget.ts` | Spending limits |
 | `src/lib/auth.ts` | Shared API authentication |
 | `src/lib/logger.ts` | Centralized error logging |
+| `src/lib/notifications.ts` | Email notifications via Resend |
 
 ### Database Tables
 
