@@ -73,7 +73,8 @@ describe("LRCLIB API Integration", () => {
     }
   });
 
-  it("searches for lyrics by track name", async () => {
+  // Retry: LRCLIB API occasionally returns empty results due to server instability
+  it("searches for lyrics by track name", { retry: 2 }, async () => {
     const result = await searchLyrics(TRACKS.rickRoll.track, TRACKS.rickRoll.artist);
 
     // Should find the song

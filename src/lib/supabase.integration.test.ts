@@ -12,7 +12,7 @@
  * See .env.example for required variables.
  */
 
-import { describe, it, expect, beforeAll } from "vitest";
+import { describe, it, expect, beforeAll, afterEach } from "vitest";
 import {
   getAllDomains,
   getSyncState,
@@ -39,6 +39,11 @@ describe("Supabase API Integration", () => {
         "SUPABASE_SERVICE_ROLE_KEY cannot be a test placeholder. Use a real key in .env.local"
       );
     }
+  });
+
+  // Rate limit protection: Add delay between tests
+  afterEach(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 2000));
   });
 
   it("fetches all domains", async () => {

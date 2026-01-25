@@ -13,6 +13,7 @@
 import fetch, { Response } from "node-fetch";
 import { HttpsProxyAgent } from "hpagent";
 import { XMLParser } from "fast-xml-parser";
+import psl from "psl";
 import { VERCEL_IP } from "./constants";
 
 const NAMECHEAP_API_BASE = "https://api.namecheap.com/xml.response";
@@ -33,6 +34,47 @@ const xmlParser = new XMLParser({
   ignoreAttributes: false,
   attributeNamePrefix: "@_",
 });
+
+// -----------------------------------------------------------------------------
+// Domain Parsing
+// -----------------------------------------------------------------------------
+
+interface ParsedDomain {
+  sld: string;
+  tld: string;
+}
+
+/**
+ * Parse a domain into SLD and TLD using the Public Suffix List.
+ * Handles multi-part TLDs like .co.uk, .com.au correctly.
+ *
+ * @param domain - Full domain like "example.co.uk"
+ * @returns { sld: "example", tld: "co.uk" }
+ */
+export function parseDomainParts(domain: string): ParsedDomain {
+  const parsed = psl.parse(domain);
+
+  // psl.parse returns { error: { code, message } } for parse errors
+  // or { error: undefined, sld, tld, ... } for successful parses
+  if (parsed.error !== undefined) {
+    // Fallback to naive parsing for invalid domains
+    const parts = domain.split(".");
+    const tld = parts.pop()!;
+    const sld = parts.join(".");
+    return { sld, tld };
+  }
+
+  // At this point parsed is ParsedDomain, but sld/tld can be null
+  if (!parsed.sld || !parsed.tld) {
+    // Fallback for domains that psl can't fully parse
+    const parts = domain.split(".");
+    const tld = parts.pop()!;
+    const sld = parts.join(".");
+    return { sld, tld };
+  }
+
+  return { sld: parsed.sld, tld: parsed.tld };
+}
 
 // -----------------------------------------------------------------------------
 // Configuration
@@ -328,10 +370,8 @@ export async function listOwnedDomains(): Promise<NamecheapDomain[]> {
  * Get DNS records for a domain (hosts)
  */
 export async function getDnsRecords(domain: string): Promise<NamecheapDnsRecord[]> {
-  // Split domain into SLD and TLD
-  const parts = domain.split(".");
-  const tld = parts.pop()!;
-  const sld = parts.join(".");
+  // Parse domain into SLD and TLD (handles multi-part TLDs like .co.uk)
+  const { sld, tld } = parseDomainParts(domain);
 
   const response = await namecheapRequestWithRetry("namecheap.domains.dns.getHosts", {
     SLD: sld,
@@ -375,9 +415,8 @@ interface DnsHostInput {
  * Note: Namecheap requires setting ALL hosts at once (not individual add/update)
  */
 async function setDnsHosts(domain: string, hosts: DnsHostInput[]): Promise<void> {
-  const parts = domain.split(".");
-  const tld = parts.pop()!;
-  const sld = parts.join(".");
+  // Parse domain into SLD and TLD (handles multi-part TLDs like .co.uk)
+  const { sld, tld } = parseDomainParts(domain);
 
   const params: Record<string, string> = {
     SLD: sld,

@@ -65,6 +65,19 @@ const mockResponses = {
   httpError: (status: number) => createMockResponse({}, false, status),
 };
 
+// ==========================================================================
+// getRootDomain Tests (no API, no mocking needed)
+// ==========================================================================
+
+describe("getRootDomain", () => {
+  it("handles multi-part TLDs correctly (.co.uk)", async () => {
+    const { getRootDomain } = await import("./namesilo");
+    // This is the bug fix - naive slice(-2) would return "co.uk" instead of "example.co.uk"
+    expect(getRootDomain("example.co.uk")).toBe("example.co.uk");
+    expect(getRootDomain("_vercel.example.co.uk")).toBe("example.co.uk");
+  });
+});
+
 describe("namesilo", () => {
   let mockFetch: Mock;
 
@@ -585,6 +598,18 @@ describe("namesilo", () => {
       const calledUrl = mockFetch.mock.calls[0][0] as string;
       // Should use "test.online" as the domain parameter
       expect(calledUrl).toContain("domain=test.online");
+    });
+
+    it("extracts root domain correctly for multi-part TLDs (.co.uk)", async () => {
+      const { addDnsRecord } = await import("./namesilo");
+
+      mockFetch.mockResolvedValue(mockResponses.success());
+
+      await addDnsRecord("_vercel.example.co.uk", "TXT", "_vercel", "verify-token");
+
+      const calledUrl = mockFetch.mock.calls[0][0] as string;
+      // Should use "example.co.uk" as the domain parameter, NOT "co.uk"
+      expect(calledUrl).toContain("domain=example.co.uk");
     });
   });
 
