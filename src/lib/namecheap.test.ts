@@ -209,6 +209,24 @@ const mockResponses = {
 // Tests
 // ============================================================================
 
+// ==========================================================================
+// parseDomainParts Tests (no API, no mocking needed)
+// ==========================================================================
+
+describe("parseDomainParts", () => {
+  it("handles multi-part TLDs correctly (.co.uk)", async () => {
+    const { parseDomainParts } = await import("./namecheap");
+    // This is the bug fix - naive split would return sld="example.co", tld="uk"
+    expect(parseDomainParts("example.co.uk")).toEqual({ sld: "example", tld: "co.uk" });
+  });
+
+  it("still works for simple TLDs (.online)", async () => {
+    const { parseDomainParts } = await import("./namecheap");
+    // Ensure we don't break existing .online domains
+    expect(parseDomainParts("track.online")).toEqual({ sld: "track", tld: "online" });
+  });
+});
+
 describe("namecheap", () => {
   beforeEach(() => {
     vi.unstubAllEnvs();
@@ -490,16 +508,28 @@ describe("namecheap", () => {
       expect(result).toEqual([]);
     });
 
-    it("splits domain into SLD and TLD correctly", async () => {
+    it("splits simple domain into SLD and TLD correctly", async () => {
       const { getDnsRecords } = await import("./namecheap");
 
       mockFetchFn.mockResolvedValue(mockResponses.emptyDnsHosts());
 
-      await getDnsRecords("subdomain.example.com");
+      await getDnsRecords("example.com");
 
       const calledUrl = mockFetchFn.mock.calls[0][0] as string;
-      expect(calledUrl).toContain("SLD=subdomain.example");
+      expect(calledUrl).toContain("SLD=example");
       expect(calledUrl).toContain("TLD=com");
+    });
+
+    it("splits multi-part TLD domain correctly (.co.uk)", async () => {
+      const { getDnsRecords } = await import("./namecheap");
+
+      mockFetchFn.mockResolvedValue(mockResponses.emptyDnsHosts());
+
+      await getDnsRecords("example.co.uk");
+
+      const calledUrl = mockFetchFn.mock.calls[0][0] as string;
+      expect(calledUrl).toContain("SLD=example");
+      expect(calledUrl).toContain("TLD=co.uk");
     });
 
     it("throws on API error", async () => {

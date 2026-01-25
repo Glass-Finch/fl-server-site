@@ -15,7 +15,7 @@
  * See .env.example for required variables.
  */
 
-import { describe, it, expect, beforeAll, beforeEach, vi } from "vitest";
+import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from "vitest";
 
 const SPOTIFY_TOKEN_URL = "https://accounts.spotify.com/api/token";
 
@@ -68,6 +68,11 @@ describe("Spotify API Integration", () => {
         "SPOTIFY_REFRESH_TOKEN cannot be a test placeholder. Use a real value in .env.local"
       );
     }
+  });
+
+  // Rate limit protection: Spotify has undocumented burst limits
+  afterEach(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 2000));
   });
 
   beforeEach(() => {

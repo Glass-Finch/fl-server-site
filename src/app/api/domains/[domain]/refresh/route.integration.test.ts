@@ -69,8 +69,10 @@ describe("Refresh Route Integration", () => {
     process.env = { ...originalEnv, SYNC_SECRET: "test-secret" };
   });
 
-  afterEach(() => {
+  afterEach(async () => {
     process.env = originalEnv;
+    // Rate limit protection: Add delay between tests
+    await new Promise((resolve) => setTimeout(resolve, 2000));
   });
 
   it("returns not found for non-existent domain (real DB query)", async () => {

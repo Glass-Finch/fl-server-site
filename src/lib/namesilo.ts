@@ -7,6 +7,7 @@
  * Documentation: https://www.namesilo.com/api-reference
  */
 
+import psl from "psl";
 import { VERCEL_IP } from "./constants";
 
 const NAMESILO_API_BASE = "https://www.namesilo.com/api";
@@ -83,6 +84,30 @@ function getApiKey(): string {
     throw new Error("Missing NAMESILO_API_KEY");
   }
   return key;
+}
+
+/**
+ * Extract the registrable (root) domain from a full domain name.
+ * Handles multi-part TLDs like .co.uk, .com.au correctly.
+ *
+ * @param domain - Full domain like "www.example.co.uk" or "_vercel.example.com"
+ * @returns Root domain like "example.co.uk" or "example.com"
+ * @throws Error if domain cannot be parsed
+ */
+export function getRootDomain(domain: string): string {
+  const rootDomain = psl.get(domain);
+
+  if (rootDomain === null) {
+    // psl.get returns null for invalid/unrecognized TLDs
+    // Fall back to naive parsing (last two parts) for unknown TLDs
+    const parts = domain.split(".");
+    if (parts.length < 2) {
+      throw new Error(`Invalid domain: ${domain}`);
+    }
+    return parts.slice(-2).join(".");
+  }
+
+  return rootDomain;
 }
 
 // -----------------------------------------------------------------------------
@@ -253,8 +278,8 @@ export async function addDnsRecord(
   const apiKey = getApiKey();
 
   // Extract the root domain (e.g., "example.com" from "_vercel.example.com")
-  const parts = domain.split(".");
-  const rootDomain = parts.slice(-2).join(".");
+  // Uses psl to correctly handle multi-part TLDs like .co.uk
+  const rootDomain = getRootDomain(domain);
 
   const url =
     `${NAMESILO_API_BASE}/dnsAddRecord?version=1&type=json&key=${apiKey}` +
