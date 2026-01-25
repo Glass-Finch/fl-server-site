@@ -17,11 +17,18 @@ A dashboard that combines a Spotify player with automatic domain registration. W
 - **Domain Registry** - Live view of registered domains and sync logs
 - **Manual Domain Management** - CLI-style command panel for domain operations
 
+### Email Notifications
+
+Get notified via email (Resend) when:
+- A domain is successfully deployed
+- NameSilo balance drops below threshold (default: $5)
+- NameSilo balance is critically low (< $1)
+
 ### Automatic Domain Registration
 
 Monitors a Spotify playlist and registers `.online` domains for new tracks:
 
-1. GitHub Actions triggers sync every 5 minutes
+1. GitHub Actions triggers sync every 15 minutes
 2. Checks the most recent track in playlist
 3. If new → generates domain (first 5 chars + `.online`)
 4. Registers via NameSilo API
@@ -43,7 +50,7 @@ Monitors a Spotify playlist and registers `.online` domains for new tracks:
 │ + Lyrics      │                 │                           │
 └───────────────┴─────────────────┴───────────────────────────┘
 
-GitHub Actions (5 min cron)
+GitHub Actions (15 min cron)
          │
          ▼
     /api/sync ──► Spotify API (get playlist)
@@ -171,6 +178,7 @@ All endpoints require `Authorization: Bearer <SYNC_SECRET>` header.
 - **Namecheap** - DNS management (requires Fixie proxy for IP whitelisting)
 - **Vercel** - Hosting + domain attachment
 - **ReccoBeats** - Audio features API for BPM/energy (free, no key required). Falls back to `{ tempo: 120, energy: 0.5 }` on error. Used because Spotify deprecated their audio-features API in 2024.
+- **Resend** - Email notifications (optional, for deployment alerts and low funds warnings)
 
 ## Setup
 

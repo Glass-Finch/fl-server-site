@@ -595,8 +595,9 @@ describe("namesilo", () => {
 
       const { setVercelARecord } = await import("./namesilo");
 
-      // First call: list records (empty)
-      // Second call: add record
+      // 1. List records (empty)
+      // 2. Add record
+      // 3. Verify record
       mockFetch
         .mockResolvedValueOnce(
           createMockResponse({
@@ -607,13 +608,29 @@ describe("namesilo", () => {
           createMockResponse({
             reply: { code: "300", detail: "success" },
           })
+        )
+        .mockResolvedValueOnce(
+          createMockResponse({
+            reply: {
+              code: "300",
+              detail: "success",
+              resource_record: [
+                {
+                  record_id: "new-123",
+                  type: "A",
+                  host: "@",
+                  value: "76.76.21.21",
+                },
+              ],
+            },
+          })
         );
 
       const result = await setVercelARecord("test.online");
 
       expect(result.added).toBe(true);
       expect(result.message).toContain("Added A record");
-      expect(mockFetch).toHaveBeenCalledTimes(2);
+      expect(mockFetch).toHaveBeenCalledTimes(3);
       const addUrl = mockFetch.mock.calls[1][0] as string;
       expect(addUrl).toContain("dnsAddRecord");
       expect(addUrl).toContain("rrtype=A");
@@ -621,8 +638,10 @@ describe("namesilo", () => {
     }, 10000); // 10s timeout for rate-limited calls
 
     it("does not add when Vercel A record already exists", async () => {
+      vi.useRealTimers();
       const { setVercelARecord } = await import("./namesilo");
 
+      // Mock list DNS records (Vercel record already exists)
       mockFetch.mockResolvedValueOnce(
         createMockResponse({
           reply: {
@@ -632,8 +651,25 @@ describe("namesilo", () => {
               {
                 record_id: "123",
                 type: "A",
-                host: "test.online",
+                host: "@", // NameSilo uses @ for root domain
                 value: "76.76.21.21", // Already points to Vercel
+              },
+            ],
+          },
+        })
+      );
+      // Mock verification call (same record list)
+      mockFetch.mockResolvedValueOnce(
+        createMockResponse({
+          reply: {
+            code: "300",
+            detail: "success",
+            resource_record: [
+              {
+                record_id: "123",
+                type: "A",
+                host: "@",
+                value: "76.76.21.21",
               },
             ],
           },
@@ -644,9 +680,9 @@ describe("namesilo", () => {
 
       expect(result.added).toBe(false);
       expect(result.message).toContain("already points to Vercel");
-      // Should only call list, not add
-      expect(mockFetch).toHaveBeenCalledTimes(1);
-    });
+      // Should call list + verify, not add
+      expect(mockFetch).toHaveBeenCalledTimes(2);
+    }, 10000);
 
     it("deletes old A record before adding Vercel record", async () => {
       // Use real timers for this test (multiple sequential rate-limited calls)
@@ -655,6 +691,7 @@ describe("namesilo", () => {
       const { setVercelARecord } = await import("./namesilo");
 
       mockFetch
+        // 1. List DNS records (has old IP)
         .mockResolvedValueOnce(
           createMockResponse({
             reply: {
@@ -664,21 +701,40 @@ describe("namesilo", () => {
                 {
                   record_id: "old-123",
                   type: "A",
-                  host: "test.online",
+                  host: "@", // NameSilo uses @ for root domain
                   value: "1.2.3.4", // Old IP
                 },
               ],
             },
           })
         )
+        // 2. Delete old A record
         .mockResolvedValueOnce(
           createMockResponse({
             reply: { code: "300", detail: "success" },
           })
         )
+        // 3. Add new Vercel A record
         .mockResolvedValueOnce(
           createMockResponse({
             reply: { code: "300", detail: "success" },
+          })
+        )
+        // 4. Verify only Vercel A record exists
+        .mockResolvedValueOnce(
+          createMockResponse({
+            reply: {
+              code: "300",
+              detail: "success",
+              resource_record: [
+                {
+                  record_id: "new-456",
+                  type: "A",
+                  host: "@",
+                  value: "76.76.21.21", // Vercel IP
+                },
+              ],
+            },
           })
         );
 
@@ -686,7 +742,7 @@ describe("namesilo", () => {
 
       expect(result.added).toBe(true);
       expect(result.message).toContain("Added A record");
-      expect(mockFetch).toHaveBeenCalledTimes(3);
+      expect(mockFetch).toHaveBeenCalledTimes(4);
 
       // Second call should be delete
       const deleteUrl = mockFetch.mock.calls[1][0] as string;
@@ -940,8 +996,9 @@ describe("namesilo", () => {
       vi.useRealTimers();
       const { setVercelARecord } = await import("./namesilo");
 
-      // First call: list records with NO resource_record property
-      // Second call: add record
+      // 1. List records with NO resource_record property
+      // 2. Add record
+      // 3. Verify record
       mockFetch
         .mockResolvedValueOnce(
           createMockResponse({
@@ -952,11 +1009,27 @@ describe("namesilo", () => {
           createMockResponse({
             reply: { code: "300", detail: "success" },
           })
+        )
+        .mockResolvedValueOnce(
+          createMockResponse({
+            reply: {
+              code: "300",
+              detail: "success",
+              resource_record: [
+                {
+                  record_id: "new-123",
+                  type: "A",
+                  host: "@",
+                  value: "76.76.21.21",
+                },
+              ],
+            },
+          })
         );
 
       await setVercelARecord("test.online");
 
-      expect(mockFetch).toHaveBeenCalledTimes(2);
+      expect(mockFetch).toHaveBeenCalledTimes(3);
       const addUrl = mockFetch.mock.calls[1][0] as string;
       expect(addUrl).toContain("dnsAddRecord");
       expect(addUrl).toContain("rrvalue=76.76.21.21");
@@ -1321,6 +1394,135 @@ describe("namesilo", () => {
       }
 
       await expect(getDnsRecords("test.online")).rejects.toThrow(error);
+    });
+  });
+
+  // ============================================================================
+  // getAccountBalance Tests
+  // ============================================================================
+
+  describe("getAccountBalance", () => {
+    it("returns balance as number", async () => {
+      const { getAccountBalance } = await import("./namesilo");
+
+      mockFetch.mockResolvedValue(
+        createMockResponse({
+          reply: {
+            code: "300",
+            detail: "success",
+            balance: "42.50",
+          },
+        })
+      );
+
+      const result = await getAccountBalance();
+
+      expect(result).toBe(42.5);
+    });
+
+    it("handles numeric balance field", async () => {
+      const { getAccountBalance } = await import("./namesilo");
+
+      mockFetch.mockResolvedValue(
+        createMockResponse({
+          reply: {
+            code: 300,
+            detail: "success",
+            balance: 100.25,
+          },
+        })
+      );
+
+      const result = await getAccountBalance();
+
+      expect(result).toBe(100.25);
+    });
+
+    it("handles zero balance", async () => {
+      const { getAccountBalance } = await import("./namesilo");
+
+      mockFetch.mockResolvedValue(
+        createMockResponse({
+          reply: {
+            code: "300",
+            detail: "success",
+            balance: "0",
+          },
+        })
+      );
+
+      const result = await getAccountBalance();
+
+      expect(result).toBe(0);
+    });
+
+    it("throws when balance field is missing", async () => {
+      const { getAccountBalance } = await import("./namesilo");
+
+      mockFetch.mockResolvedValue(
+        createMockResponse({
+          reply: {
+            code: "300",
+            detail: "success",
+            // No balance field
+          },
+        })
+      );
+
+      await expect(getAccountBalance()).rejects.toThrow("NameSilo API did not return balance");
+    });
+
+    it("throws on API error", async () => {
+      const { getAccountBalance } = await import("./namesilo");
+
+      mockFetch.mockResolvedValue(
+        createMockResponse({
+          reply: {
+            code: "110",
+            detail: "Invalid API key",
+          },
+        })
+      );
+
+      await expect(getAccountBalance()).rejects.toThrow("NameSilo error 110: Invalid API key");
+    });
+
+    it("retries on rate limit (code 210)", async () => {
+      vi.useFakeTimers();
+      const { getAccountBalance } = await import("./namesilo");
+
+      // First call: rate limited
+      mockFetch.mockResolvedValueOnce(
+        createMockResponse({
+          reply: {
+            code: "210",
+            detail: "Rate limited",
+          },
+        })
+      );
+
+      // Second call: success
+      mockFetch.mockResolvedValueOnce(
+        createMockResponse({
+          reply: {
+            code: "300",
+            detail: "success",
+            balance: "50.00",
+          },
+        })
+      );
+
+      const promise = getAccountBalance();
+
+      // Advance timers for rate limit delay + exponential backoff
+      await vi.advanceTimersByTimeAsync(2000);
+
+      const result = await promise;
+
+      expect(result).toBe(50);
+      expect(mockFetch).toHaveBeenCalledTimes(2);
+
+      vi.useRealTimers();
     });
   });
 });
