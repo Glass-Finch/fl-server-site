@@ -180,6 +180,14 @@ All endpoints require `Authorization: Bearer <SYNC_SECRET>` header.
 - **ReccoBeats** - Audio features API for BPM/energy (free, no key required). Falls back to `{ tempo: 120, energy: 0.5 }` on error. Used because Spotify deprecated their audio-features API in 2024.
 - **Resend** - Email notifications (optional, for deployment alerts and low funds warnings)
 
+### If the playlist sync stops
+
+`/api/sync` fails with `Failed to refresh Spotify token: 400 invalid_grant` when Spotify has revoked the stored
+refresh token (a password change, removed app access, or a long idle period will do it). The dashboard still loads,
+but no new tracks are read and no domains are registered. The fix is to authorize the Spotify app again and store the
+new refresh token in the project's environment variables on Vercel, then redeploy. As of December 21, 2026 the
+production token is revoked and the sync is failing for this reason.
+
 ## Setup
 
 ### 1. Clone and Install
