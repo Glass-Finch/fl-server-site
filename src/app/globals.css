@@ -2,6 +2,9 @@
 
 :root {
   /* Typography - Custom fonts (Issue #10: IBM Plex Sans for industrial aesthetic) */
+  /* Families load via the stylesheet link in layout.tsx; these name them for the stacks below. */
+  --font-ibm-plex: "IBM Plex Sans";
+  --font-jetbrains: "JetBrains Mono";
   --font-sans: var(--font-ibm-plex), "IBM Plex Sans", system-ui, -apple-system, sans-serif;
   --font-mono: var(--font-jetbrains), "JetBrains Mono", "Fira Code", "Consolas", monospace;
 

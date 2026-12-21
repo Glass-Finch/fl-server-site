@@ -2,6 +2,9 @@
   "name": "fl-server-site",
   "version": "0.1.0",
   "private": true,
+  "engines": {
+    "node": "26.x"
+  },
   "scripts": {
     "dev": "next dev",
     "build": "next build",
@@ -27,7 +30,7 @@
     "dotenv": "^17.2.3",
     "fast-xml-parser": "^5.3.3",
     "hpagent": "^1.2.0",
-    "next": "14.2.5",
+    "next": "14.2.35",
     "node-fetch": "^3.3.2",
     "psl": "^1.15.0",
     "react": "^18",
@@ -49,7 +52,7 @@
     "@vitest/coverage-v8": "^4.0.15",
     "autoprefixer": "^10.4.22",
     "eslint": "^8",
-    "eslint-config-next": "14.2.5",
+    "eslint-config-next": "14.2.35",
     "eslint-config-prettier": "^10.1.8",
     "husky": "^9.1.7",
     "jsdom": "^27.0.1",

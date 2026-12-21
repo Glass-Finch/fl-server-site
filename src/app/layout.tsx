@@ -1,22 +1,11 @@
 import type { Metadata } from "next";
-import { IBM_Plex_Sans, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 
-// IBM Plex Sans - Industrial heritage font for Audio Queendom aesthetic (#10)
-// Replaces generic Inter for more distinctive technical feel
-const ibmPlex = IBM_Plex_Sans({
-  subsets: ["latin"],
-  weight: ["400", "500", "600"],
-  variable: "--font-ibm-plex",
-  display: "swap",
-});
-
-const jetbrainsMono = JetBrains_Mono({
-  subsets: ["latin"],
-  variable: "--font-jetbrains",
-  display: "swap",
-});
+// IBM Plex Sans + JetBrains Mono for the Audio Queendom industrial aesthetic (#10).
+// Loaded from a stylesheet link in the document head rather than next/font/google: next/font
+// fetches the font CSS at build time, and that call was failing the production build. The
+// families and the --font-ibm-plex / --font-jetbrains variables (globals.css) are unchanged.
 
 export const metadata: Metadata = {
   title: "AUDIO_QUEENDOM | Domain Roulette Control Plane",
@@ -29,7 +18,15 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={`${ibmPlex.variable} ${jetbrainsMono.variable}`}>
+    <html lang="en">
+      <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        <link
+          rel="stylesheet"
+          href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap"
+        />
+      </head>
       <body className="font-sans antialiased">
         <ErrorBoundary>{children}</ErrorBoundary>
       </body>

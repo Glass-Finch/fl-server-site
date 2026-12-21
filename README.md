@@ -22,6 +22,20 @@ Under the joke is careful engineering: spending caps, a dry-run switch, locks ag
 
 A playlist is a diary. This turns one into infrastructure: every song leaves a permanent address on the internet. It is a small proof that personal software can be playful and still be engineered with care, with budgets, audit logs and a way to switch it off.
 
+## The family
+
+Audio Queendom is the gremlin in the studio's server room. Every serious shop needs one genuinely unhinged piece of infrastructure, and this is ours.
+
+| Project | What it does | Why it belongs here |
+| --- | --- | --- |
+| **[King Maki Lisk](https://github.com/makijurowski/KingMakiLisk)** | The hub. One page that links to everything. | The front door this absurd machine answers to. |
+| **[Deception Pass](https://github.com/Glass-Finch/DeceptionPass)** | A local-first vault and know-your-rights cards for people in danger. | The serious sibling. Same care about spending, logging and a working off switch, pointed at something graver. |
+| **[Starwoven](https://github.com/Glass-Finch/starwoven-site)** | Five AI oracles answer one question, a sixth weaves them. | The other place the studio wires a crowd of services into one honest result. |
+
+## House docs
+
+[CONTRIBUTING.md](CONTRIBUTING.md) for how to help, [CODE-STYLE.md](CODE-STYLE.md) for conventions and the rules that keep this thing from spending your rent, [BRAND-KIT.md](BRAND-KIT.md) for the copper-on-black look, and [STYLE-GUIDE.md](STYLE-GUIDE.md) for the voice.
+
 ## Live Deployment
 
 - **Dashboard**: https://fl-server-site.vercel.app
