@@ -1,0 +1,12 @@
+# Search engines: full access
+User-agent: *
+Allow: /
+
+# Internet Archive / Wayback Machine: explicitly welcome
+User-agent: ia_archiver
+Allow: /
+
+User-agent: archive.org_bot
+Allow: /
+
+Sitemap: https://fl-server-site.vercel.app/sitemap.xml
