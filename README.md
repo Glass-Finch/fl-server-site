@@ -2,6 +2,22 @@
 
 A dashboard that combines a Spotify player with automatic domain registration. When tracks are added to a playlist, domains are automatically registered based on song titles.
 
+## Who This Is For
+
+- **The listener.** Someone who wants to see what is playing right now, with a live waveform, on a page that changes with the music.
+- **The playlist keeper.** Someone who adds a song and wants the world to change a little because of it: a new domain appears, named after the track.
+- **The builder.** Someone who wants a worked, tested example of a system that spends real money safely, with budget limits, a dry-run switch and a full log.
+
+## Why Contribute
+
+- **It is a clean reference** for wiring Spotify, two domain registrars, DNS and Vercel together with spending caps and locks. Improvements here are reusable anywhere.
+- **Token recovery** is the weak point: when Spotify revokes the refresh token the sync stops until someone re-authorizes by hand. A proper re-authorization flow in the dashboard is open work.
+- **Tests against real read-only APIs** catch format changes early. More of them are welcome.
+
+## The Larger Idea
+
+A playlist is a diary. This turns one into infrastructure: every song leaves a permanent address on the internet. It is a small proof that personal software can be playful and still be engineered with care, with budgets, audit logs and a way to switch it off.
+
 ## Live Deployment
 
 - **Dashboard**: https://fl-server-site.vercel.app
