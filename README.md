@@ -1,6 +1,14 @@
-# Audio Queendom
+<p align="center">
+  <img src="docs/frank-portrait.png" alt="Frank, at sunset" width="440">
+</p>
 
-**Every song she adds buys a piece of the internet.**
+<h1 align="center">Audio Queendom</h1>
+
+<p align="center"><strong>Every song she adds buys a piece of the internet.</strong></p>
+
+<p align="center"><a href="https://fl-server-site.vercel.app"><strong>Live: fl-server-site.vercel.app</strong></a></p>
+
+This and <a href="https://franklisk.com/?device=frank">franklisk.com</a> are two sides of the same love letter: one is the portrait, this one is the music that buys him an address every time she adds a song.
 
 Audio Queendom watches one Spotify playlist. When a new track lands, it registers a domain named after the song, points it at a live site, and shows the whole thing happening on a dashboard with a player and a waveform. A playlist is a diary; this one leaves a permanent address for every entry.
 
@@ -110,14 +118,14 @@ npm run format:check  # Check formatting (CI)
 
 ### Pre-commit Hooks
 
-This project uses Husky to run linting and formatting checks before each commit:
+This project uses Husky to run the full check chain before each commit:
 
 ```bash
-# Runs automatically on commit:
-npm run lint && npm run format:check
+# Runs automatically on commit, in order:
+npm run lint && npm run format:check && npm run test:ci && npm run test:integration && npm run test:e2e
 ```
 
-Commits will be blocked if linting fails. Use `git commit --no-verify` to bypass (emergencies only).
+A commit is blocked if any step fails. `test:integration` uses the Fixie quota and `test:e2e` runs Playwright, so both need a complete `.env.local`. Use `git commit --no-verify` to bypass (emergencies only, and only after running the checks that your environment can run).
 
 ### E2E Tests
 
