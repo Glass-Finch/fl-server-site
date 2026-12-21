@@ -1,6 +1,10 @@
 # Audio Queendom
 
-A dashboard that combines a Spotify player with automatic domain registration. When tracks are added to a playlist, domains are automatically registered based on song titles.
+**Every song she adds buys a piece of the internet.**
+
+Audio Queendom watches one Spotify playlist. When a new track lands, it registers a domain named after the song, points it at a live site, and shows the whole thing happening on a dashboard with a player and a waveform. A playlist is a diary; this one leaves a permanent address for every entry.
+
+Under the joke is careful engineering: spending caps, a dry-run switch, locks against double runs, and a log of every step.
 
 ## Who This Is For
 
@@ -258,3 +262,13 @@ Add secrets to repo (Settings → Secrets → Actions):
 ## License
 
 Private - Internal use only
+
+## Who makes this
+
+**Maki Lisk** (King Maki Lisk) is a software and data engineer who came up through Apprenti at Microsoft and went on to Northwestern Mutual. She is also an author, an artist, a mother of eight, and a write-in candidate for president. She designs and directs everything in this repository.
+
+**Glass Finch Development Studios** is her open-source studio. It builds privacy and safety tools for people who need them and gives them away under the MIT licence.
+
+**Cerebral Magic** is the company she founded in 2026. It is the home of her healing, coaching and creative work: [CerebralMagic.co](https://cerebralmagic.co).
+
+Everything she makes is in one place at [king-maki-lisk.vercel.app](https://king-maki-lisk.vercel.app).
