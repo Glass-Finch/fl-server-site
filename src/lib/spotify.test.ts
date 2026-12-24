@@ -104,6 +104,59 @@ describe("spotify", () => {
       expect(result.tracks[1].track?.id).toBe("track2");
     });
 
+    it("reads the February 2026 shape, where tracks is items and track is item", async () => {
+      const { getAllPlaylistTracksWithSnapshot } = await import("./spotify");
+      mockTokenRefresh();
+
+      const older = createTrackFixture("older", "2026-12-01T10:00:00Z");
+      const newer = createTrackFixture("newer", "2026-12-20T10:00:00Z");
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        json: () =>
+          Promise.resolve({
+            snapshot_id: "snap_new",
+            items: {
+              items: [
+                { added_at: older.added_at, item: older.track },
+                { added_at: newer.added_at, item: newer.track },
+              ],
+              next: null,
+            },
+          }),
+      });
+
+      const result = await getAllPlaylistTracksWithSnapshot();
+
+      expect(result.snapshotId).toBe("snap_new");
+      expect(result.tracks.map((t) => t.track?.id)).toEqual(["newer", "older"]);
+      expect(result.tracks[0].track?.name).toBe("Track newer");
+    });
+
+    it("asks for the playlist with no fields filter, so either shape comes back", async () => {
+      const { getAllPlaylistTracksWithSnapshot } = await import("./spotify");
+      mockTokenRefresh();
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        json: () => Promise.resolve({ snapshot_id: "s", items: { items: [], next: null } }),
+      });
+
+      await getAllPlaylistTracksWithSnapshot("abc");
+
+      expect(mockFetch.mock.calls[1][0]).toBe("https://api.spotify.com/v1/playlists/abc");
+    });
+
+    it("explains itself when Spotify sends the playlist without its songs", async () => {
+      const { getAllPlaylistTracksWithSnapshot, PLAYLIST_CONTENTS_WITHHELD } =
+        await import("./spotify");
+      mockTokenRefresh();
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        json: () => Promise.resolve({ snapshot_id: "snap_meta", name: "Someone else's list" }),
+      });
+
+      await expect(getAllPlaylistTracksWithSnapshot()).rejects.toThrow(PLAYLIST_CONTENTS_WITHHELD);
+    });
+
     it("handles empty playlist (0 tracks)", async () => {
       const { getAllPlaylistTracksWithSnapshot } = await import("./spotify");
 
@@ -1187,7 +1240,7 @@ describe("spotify", () => {
       });
 
       await expect(getAllPlaylistTracksWithSnapshot()).rejects.toThrow(
-        "Invalid Spotify playlist response: missing tracks.items"
+        "Spotify returned this playlist without its songs."
       );
     });
 
@@ -1208,7 +1261,7 @@ describe("spotify", () => {
       });
 
       await expect(getAllPlaylistTracksWithSnapshot()).rejects.toThrow(
-        "Invalid Spotify playlist response: missing tracks.items"
+        "Spotify returned this playlist without its songs."
       );
     });
 
@@ -1229,7 +1282,7 @@ describe("spotify", () => {
       });
 
       await expect(getAllPlaylistTracksWithSnapshot()).rejects.toThrow(
-        "Invalid Spotify playlist response: missing tracks.items"
+        "Spotify returned this playlist without its songs."
       );
     });
 

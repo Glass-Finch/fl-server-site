@@ -240,8 +240,10 @@ All endpoints above require `Authorization: Bearer <SYNC_SECRET>` header.
 
 `/api/sync` fails with `Failed to refresh Spotify token: 400 invalid_grant` when Spotify has revoked the stored
 refresh token (a password change, removed app access, or a long idle period will do it). The dashboard still loads,
-but no new tracks are read and no domains are registered. The fix is the **Reconnect Spotify** button at the top of the dashboard. It opens `/reconnect`: approve the app on
-Spotify, copy the page Spotify sends you to, paste it, save. The server trades the code for tokens with its own
+but no new tracks are read and no domains are registered. **Which playlists work.** Since Spotify's February 2026 Web API change, a development-mode app is only given the songs of a playlist that the connected account owns or collaborates on. A public playlist owned by someone else comes back as a name with no songs, or as not found. Connect with the account that owns the playlist, or have the owner add the connected account as a collaborator. The reader accepts both the old (`tracks`/`track`) and new (`items`/`item`) response shapes.
+
+The fix is the **Reconnect Spotify** button at the top of the dashboard. It opens `/reconnect`: approve the app on
+Spotify, copy the top of the page Spotify sends you to (down past the long code is enough), paste it, save. The server trades the code for tokens with its own
 credentials and stores them in the `spotify_tokens` table, which the app reads before any environment variable. An account
 Spotify shows is not the playlist's owner is refused. If Spotify will not show the playlist at all, the connection is
 saved with a warning. The page needs no secret typed in.

@@ -45,6 +45,46 @@ export interface PlaylistResponse {
 }
 
 /**
+ * Spotify's February 2026 Web API change renamed a playlist's `tracks` to `items`
+ * and each entry's `track` to `item`. These accept either shape.
+ */
+interface RawPlaylistEntry {
+  added_at: string;
+  track?: SpotifyTrack | null;
+  item?: SpotifyTrack | null;
+}
+
+interface RawPlaylistPage {
+  items: RawPlaylistEntry[];
+  total?: number;
+  next: string | null;
+}
+
+interface RawPlaylistResponse {
+  snapshot_id: string;
+  tracks?: RawPlaylistPage;
+  items?: RawPlaylistPage;
+}
+
+export const PLAYLIST_CONTENTS_WITHHELD =
+  "Spotify returned this playlist without its songs. Since February 2026 it only shares the songs of a playlist with the account that owns it or collaborates on it. Reconnect with that account, or add the connected account as a collaborator.";
+
+function toPlaylistTracks(entries: RawPlaylistEntry[]): PlaylistTrack[] {
+  return entries.map((entry) => ({
+    added_at: entry.added_at,
+    track: entry.track ?? entry.item ?? null,
+  }));
+}
+
+function readPlaylistPage(raw: RawPlaylistResponse): RawPlaylistPage {
+  const page = raw.tracks ?? raw.items;
+  if (!page || !Array.isArray(page.items)) {
+    throw new Error(PLAYLIST_CONTENTS_WITHHELD);
+  }
+  return page;
+}
+
+/**
  * Get the refresh token from Supabase or fall back to env var
  * Local function - intentionally not DRY for testability
  */
@@ -186,13 +226,19 @@ export async function getPlaylist(playlistId?: string): Promise<PlaylistResponse
   }
 
   // spotifyFetch returns T | null, but without allow204, null is never returned
-  const result = await spotifyFetch<PlaylistResponse>(
-    `/playlists/${id}?fields=snapshot_id,tracks(items(added_at,track(id,name,artists(name),album(name),external_urls)),total,next)`
-  );
+  const result = await spotifyFetch<RawPlaylistResponse>(`/playlists/${id}`);
   if (!result) {
     throw new Error("Unexpected null response from Spotify API");
   }
-  return result;
+  const page = readPlaylistPage(result);
+  return {
+    snapshot_id: result.snapshot_id,
+    tracks: {
+      items: toPlaylistTracks(page.items),
+      total: page.total ?? page.items.length,
+      next: page.next,
+    },
+  };
 }
 
 /**
@@ -219,25 +265,18 @@ export async function getAllPlaylistTracksWithSnapshot(playlistId?: string): Pro
   }
 
   // First call: get snapshot_id AND first batch of tracks
-  const firstResponse = await spotifyFetch<PlaylistResponse>(
-    `/playlists/${id}?fields=snapshot_id,tracks(items(added_at,track(id,name,artists(name),album(name),external_urls)),next)`
-  );
+  // No `fields` filter: it would have to name either the old or the new keys.
+  const firstResponse = await spotifyFetch<RawPlaylistResponse>(`/playlists/${id}`);
   if (!firstResponse) {
     throw new Error("Unexpected null response from Spotify API");
   }
 
-  // Validate response structure - Spotify may return unexpected format on errors
-  if (!firstResponse.tracks || !Array.isArray(firstResponse.tracks.items)) {
-    throw new Error(
-      `Invalid Spotify playlist response: missing tracks.items. Response: ${JSON.stringify(firstResponse).slice(0, 200)}`
-    );
-  }
-
+  const firstPage = readPlaylistPage(firstResponse);
   const snapshotId = firstResponse.snapshot_id;
-  const tracks: PlaylistTrack[] = [...firstResponse.tracks.items];
+  const tracks: PlaylistTrack[] = toPlaylistTracks(firstPage.items);
 
   // Continue pagination if needed
-  let nextUrl = firstResponse.tracks.next;
+  let nextUrl = firstPage.next;
   while (nextUrl) {
     // Strip fields/locale params - they're for playlist endpoint, not tracks endpoint
     // Spotify includes them in the next URL but they cause empty response on /tracks
@@ -246,7 +285,7 @@ export async function getAllPlaylistTracksWithSnapshot(playlistId?: string): Pro
     url.searchParams.delete("locale");
     const cleanUrl = url.toString();
 
-    const response = await spotifyFetch<{ items: PlaylistTrack[]; next: string | null }>(cleanUrl);
+    const response = await spotifyFetch<RawPlaylistPage>(cleanUrl);
     if (!response) {
       throw new Error("Unexpected null response during pagination");
     }
@@ -256,7 +295,7 @@ export async function getAllPlaylistTracksWithSnapshot(playlistId?: string): Pro
         `Invalid Spotify pagination response: missing items array. Response: ${JSON.stringify(response).slice(0, 200)}`
       );
     }
-    tracks.push(...response.items);
+    tracks.push(...toPlaylistTracks(response.items));
     nextUrl = response.next;
   }
 
