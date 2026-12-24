@@ -223,7 +223,13 @@ export default function Dashboard({
             </span>
           </h1>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-3">
+          <a
+            href="/reconnect"
+            className="px-2 py-0.5 text-xs uppercase tracking-wider bg-[var(--bg-panel)] border border-[var(--copper-border)] rounded text-[var(--copper)] hover:text-[var(--copper-light)] hover:border-[var(--copper)] transition-all duration-200"
+          >
+            Reconnect Spotify
+          </a>
           <span className="text-[var(--copper)] text-lg">✦</span>
         </div>
       </header>

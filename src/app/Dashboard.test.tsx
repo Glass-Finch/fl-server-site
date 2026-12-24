@@ -138,6 +138,23 @@ describe("Dashboard", () => {
     expect(screen.getByText("_QUEENDOM")).toBeInTheDocument();
   });
 
+  it("links to the Spotify reconnect page from the header", () => {
+    render(
+      <Dashboard
+        initialTracks={mockTracks}
+        initialDomains={mockDomains}
+        authToken="test"
+        playlistCover={null}
+        playlistName={null}
+      />
+    );
+
+    expect(screen.getByRole("link", { name: "Reconnect Spotify" })).toHaveAttribute(
+      "href",
+      "/reconnect"
+    );
+  });
+
   // Note: Tests for track change behavior are complex due to mock limitations
   // with dynamic imports. The core functionality is tested via:
   // 1. reccobeats.test.ts - 100% coverage on API client

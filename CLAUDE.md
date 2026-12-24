@@ -103,7 +103,7 @@ supabase migration new <name>  # Create new migration
 curl -s https://fl-server-site.vercel.app/api/sync -X POST -H "Authorization: Bearer $SYNC_SECRET"
 ```
 
-**Spotify tokens:** Auto-rotate via Supabase (`spotify_tokens` table). If the refresh token is revoked (sync fails with `invalid_grant`), open <https://fl-server-site.vercel.app/reconnect>, approve on Spotify, paste the page Spotify sends you to, save. Only the playlist owner's account is accepted (#218). The terminal steps below are the fallback, and a token set that way must also replace the `spotify_tokens` row, which is read before the env var:
+**Spotify tokens:** Auto-rotate via Supabase (`spotify_tokens` table). If the refresh token is revoked (sync fails with `invalid_grant`), tap **Reconnect Spotify** in the dashboard header (it opens <https://fl-server-site.vercel.app/reconnect>), approve on Spotify, paste the page Spotify sends you to, save. An account that is not the playlist's owner is refused; if Spotify will not show the playlist, it saves with a warning (#218, #222). The terminal steps below are the fallback, and a token set that way must also replace the `spotify_tokens` row, which is read before the env var:
 1. Auth URL: `https://accounts.spotify.com/authorize?client_id=CLIENT_ID&response_type=code&redirect_uri=https://httpbin.org/anything&scope=streaming%20user-read-playback-state%20user-modify-playback-state%20user-read-currently-playing%20playlist-read-private`
 2. Copy code from redirect URL
 3. Exchange: `curl -X POST https://accounts.spotify.com/api/token -d "grant_type=authorization_code&code=CODE&redirect_uri=https://httpbin.org/anything&client_id=CLIENT_ID&client_secret=CLIENT_SECRET"`
