@@ -9,7 +9,7 @@ interface Props {
 type Result =
   | { kind: "idle" }
   | { kind: "saving" }
-  | { kind: "done"; account: string }
+  | { kind: "done"; account: string; warning?: string }
   | { kind: "error"; message: string };
 
 export default function ReconnectForm({ authorizeUrl }: Props) {
@@ -24,10 +24,14 @@ export default function ReconnectForm({ authorizeUrl }: Props) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ pasted }),
       });
-      const body = (await response.json()) as { account?: string; error?: string };
+      const body = (await response.json()) as {
+        account?: string;
+        warning?: string;
+        error?: string;
+      };
       if (response.ok && body.account) {
         setPasted("");
-        setResult({ kind: "done", account: body.account });
+        setResult({ kind: "done", account: body.account, warning: body.warning });
       } else {
         setResult({ kind: "error", message: body.error ?? "Reconnect failed" });
       }
@@ -89,6 +93,11 @@ export default function ReconnectForm({ authorizeUrl }: Props) {
         {result.kind === "done" && (
           <p role="status" className="font-mono text-sm text-[var(--status-live)]">
             Connected as {result.account}. The next sync will use it.
+          </p>
+        )}
+        {result.kind === "done" && result.warning && (
+          <p role="alert" className="font-mono text-sm text-[var(--status-propagating)]">
+            {result.warning}
           </p>
         )}
         {result.kind === "error" && (

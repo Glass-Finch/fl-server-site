@@ -199,7 +199,7 @@ All endpoints above require `Authorization: Bearer <SYNC_SECRET>` header.
 
 | Endpoint | Method | Description |
 |----------|--------|-------------|
-| `/api/spotify-reconnect` | POST | Body `{ "pasted": "<code, redirect address, or the whole page>" }`. Trades a fresh Spotify authorization code for tokens and saves them. No bearer token; accepts only the playlist owner's Spotify account. Returns 400 (no code found), 403 (wrong account), 502 (Spotify refused the code). |
+| `/api/spotify-reconnect` | POST | Body `{ "pasted": "<code, redirect address, or the whole page>" }`. Trades a fresh Spotify authorization code for tokens and saves them. No bearer token; refuses an account Spotify shows is not the playlist's owner, and saves with a `warning` if the playlist cannot be read. Returns 400 (no code found), 403 (wrong account), 502 (Spotify refused the code). |
 
 ### API Error Responses
 
@@ -242,8 +242,9 @@ All endpoints above require `Authorization: Bearer <SYNC_SECRET>` header.
 refresh token (a password change, removed app access, or a long idle period will do it). The dashboard still loads,
 but no new tracks are read and no domains are registered. The fix is the **Reconnect Spotify** button at the top of the dashboard. It opens `/reconnect`: approve the app on
 Spotify, copy the page Spotify sends you to, paste it, save. The server trades the code for tokens with its own
-credentials and stores them in the `spotify_tokens` table, which the app reads before any environment variable. Only
-the Spotify account that owns the monitored playlist is accepted, and the page needs no secret typed in.
+credentials and stores them in the `spotify_tokens` table, which the app reads before any environment variable. An account
+Spotify shows is not the playlist's owner is refused. If Spotify will not show the playlist at all, the connection is
+saved with a warning. The page needs no secret typed in.
 
 ## Setup
 

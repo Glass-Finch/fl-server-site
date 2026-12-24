@@ -135,6 +135,33 @@ describe("POST /api/spotify-reconnect", () => {
     expect(saveSpotifyTokens).toHaveBeenCalledTimes(0);
   });
 
+  it("saves with a warning when Spotify will not show the playlist", async () => {
+    mockFetch.mockImplementation((url: string) => {
+      if (url === "https://accounts.spotify.com/api/token") {
+        return Promise.resolve(json(GOOD_TOKENS));
+      }
+      if (url === "https://api.spotify.com/v1/me") {
+        return Promise.resolve(json({ id: "maki", display_name: "King Maki" }));
+      }
+      return Promise.resolve(json({ error: { status: 404, message: "Resource not found" } }, 404));
+    });
+
+    const response = await POST(post({ pasted: CODE }));
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      ok: true,
+      account: "King Maki",
+      warning:
+        "Spotify would not show this account the playlist, so the next sync may still fail. Check that you approved with the account that owns the playlist.",
+    });
+    expect(saveSpotifyTokens).toHaveBeenCalledWith({
+      access_token: "new-access",
+      refresh_token: "new-refresh",
+      token_expires_at: "2026-12-23T12:59:00.000Z",
+    });
+  });
+
   it("returns 500 with the reason when saving fails", async () => {
     spotifyAnswers("maki", GOOD_TOKENS);
     vi.mocked(saveSpotifyTokens).mockRejectedValueOnce(new Error("DB error"));

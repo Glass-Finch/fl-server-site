@@ -4,7 +4,8 @@
  * POST /api/spotify-reconnect  { pasted: string }
  * Trades a fresh authorization code for tokens and saves them to Supabase,
  * where the rest of the app reads its refresh token first.
- * Only the Spotify account that owns the monitored playlist is accepted.
+ * An account that Spotify shows is not the playlist's owner is refused. If Spotify
+ * will not show the playlist at all, the connection is saved with a warning.
  */
 
 export const dynamic = "force-dynamic";
@@ -105,16 +106,26 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       );
     }
 
-    const [profile, playlist] = await Promise.all([
-      spotifyGet<SpotifyProfile>("/me", tokens.access_token),
-      spotifyGet<PlaylistOwner>(`/playlists/${playlistId}?fields=owner(id)`, tokens.access_token),
-    ]);
+    const profile = await spotifyGet<SpotifyProfile>("/me", tokens.access_token);
 
-    if (profile.id !== playlist.owner.id) {
-      return NextResponse.json(
-        { error: "That Spotify account does not own the playlist this site follows." },
-        { status: 403 }
+    // The owner check can only refuse when Spotify shows us the playlist.
+    // If the lookup itself fails, connect anyway and say so, rather than lock the owner out.
+    let warning: string | undefined;
+    try {
+      const playlist = await spotifyGet<PlaylistOwner>(
+        `/playlists/${playlistId}?fields=owner(id)`,
+        tokens.access_token
       );
+      if (profile.id !== playlist.owner.id) {
+        return NextResponse.json(
+          { error: "That Spotify account does not own the playlist this site follows." },
+          { status: 403 }
+        );
+      }
+    } catch (error) {
+      await logError("POST /api/spotify-reconnect playlist check", error);
+      warning =
+        "Spotify would not show this account the playlist, so the next sync may still fail. Check that you approved with the account that owns the playlist.";
     }
 
     const expiresAt = Date.now() + (tokens.expires_in - EXPIRY_BUFFER_SECONDS) * 1000;
@@ -124,7 +135,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       token_expires_at: new Date(expiresAt).toISOString(),
     });
 
-    return NextResponse.json({ ok: true, account: profile.display_name ?? profile.id });
+    return NextResponse.json({ ok: true, account: profile.display_name ?? profile.id, warning });
   } catch (error) {
     await logError("POST /api/spotify-reconnect", error);
     const message = error instanceof Error ? error.message : String(error);

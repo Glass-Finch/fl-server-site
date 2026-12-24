@@ -78,6 +78,22 @@ describe("ReconnectForm", () => {
     expect(screen.getByRole("textbox")).toHaveValue("");
   });
 
+  it("shows the warning beside a saved connection", async () => {
+    respond(200, {
+      ok: true,
+      account: "King Maki",
+      warning: "Spotify would not show the playlist.",
+    });
+    render(<ReconnectForm authorizeUrl={AUTHORIZE_URL} />);
+
+    pasteAndSave("abc123");
+
+    await waitFor(() =>
+      expect(screen.getByRole("alert")).toHaveTextContent("Spotify would not show the playlist.")
+    );
+    expect(screen.getByRole("status")).toHaveTextContent("Connected as King Maki.");
+  });
+
   it("shows the server's reason when the save is refused", async () => {
     respond(403, { error: "That Spotify account does not own the playlist this site follows." });
     render(<ReconnectForm authorizeUrl={AUTHORIZE_URL} />);
