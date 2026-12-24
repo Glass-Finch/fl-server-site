@@ -86,6 +86,8 @@ npm run redirect-domain <domain> <url> # Set redirect
 
 **Manual sync:** `gh workflow run sync.yml --repo Glass-Finch/fl-server-site`
 
+**Change the playlist:** Set `SPOTIFY_PLAYLIST_ID` in Vercel env vars (production and preview), then ship a merge so a new deployment picks it up. Env changes do not reach a running deployment. Changed 12/23/2026 to the owner's playlist "love ʞɔnɟ" after Spotify began answering 404 for the old one.
+
 **Enable real registration:** Set `DRY_RUN=false` in Vercel env vars.
 
 **Add funds:** Go to <https://www.namesilo.com> and add account balance.
