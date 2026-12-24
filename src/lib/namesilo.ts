@@ -264,6 +264,9 @@ export async function registerDomain(domain: string): Promise<RegistrationResult
   };
 }
 
+// NameSilo rejects any TTL under an hour (error 280: "must be between 3600 and 2592000").
+export const NAMESILO_MIN_TTL_SECONDS = 3600;
+
 /**
  * Add a DNS record to a domain
  * Used for Vercel TXT verification
@@ -273,7 +276,7 @@ export async function addDnsRecord(
   recordType: string,
   host: string,
   value: string,
-  ttl: number = 300 // 5 min TTL for faster DNS propagation
+  ttl: number = NAMESILO_MIN_TTL_SECONDS
 ): Promise<void> {
   const apiKey = getApiKey();
 
@@ -382,7 +385,7 @@ export async function setVercelARecord(
       `&rrtype=A` +
       `&rrhost=` +
       `&rrvalue=${VERCEL_IP}` +
-      `&rrttl=300`; // 5 min TTL for faster DNS propagation
+      `&rrttl=${NAMESILO_MIN_TTL_SECONDS}`;
 
     const addResponse = await rateLimitedFetch(addUrl);
 

@@ -567,6 +567,16 @@ describe("namesilo", () => {
       expect(calledUrl).toContain("rrvalue=verify-token-123");
     });
 
+    it("sends the one-hour TTL, the lowest NameSilo accepts", async () => {
+      const { addDnsRecord } = await import("./namesilo");
+      mockFetch.mockResolvedValue(mockResponses.success());
+
+      await addDnsRecord("test.online", "TXT", "_vercel", "verify-token-123");
+
+      const calledUrl = new URL(mockFetch.mock.calls[0][0] as string);
+      expect(calledUrl.searchParams.get("rrttl")).toBe("3600");
+    });
+
     it.each([
       {
         desc: "API error",
