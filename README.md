@@ -14,8 +14,18 @@ Audio Queendom watches one Spotify playlist. When a new track lands, it register
 
 Under the joke is careful engineering: spending caps, a dry-run switch, locks against double runs, and a log of every step.
 
+## What it was built for
+
+Audio Queendom is a dead drop. It lets someone put up a fresh copy of a website from something as innocuous as a playlist.
+
+A person living under surveillance cannot safely bookmark a help site, and a site that sits at one address can be found, blocked or watched. So the address moves. Someone on the outside adds a song to a playlist. The machine registers a new domain named after that song and points it at the live site. The person on the inside already knows the rule, so they can guess the address from the track name. They get constant updates without anyone sending them a link, and what lands in their browser history looks like a song title. To anyone reading over their shoulder it is a music playlist.
+
+It was made as a tool to fight domestic violence, coercive control and gang stalking.
+
 ## Who This Is For
 
+- **The person being watched.** Someone whose phone, browser history or messages are checked by somebody else, who needs a way back to a site that keeps moving and never looks like what it is.
+- **The person on the outside.** Someone who wants to keep a door open for them by doing nothing more suspicious than adding a song.
 - **The listener.** Someone who wants to see what is playing right now, with a live waveform, on a page that changes with the music.
 - **The playlist keeper.** Someone who adds a song and wants the world to change a little because of it: a new domain appears, named after the track.
 - **The builder.** Someone who wants a worked, tested example of a system that spends real money safely, with budget limits, a dry-run switch and a full log.
@@ -23,7 +33,7 @@ Under the joke is careful engineering: spending caps, a dry-run switch, locks ag
 ## Why Contribute
 
 - **It is a clean reference** for wiring Spotify, two domain registrars, DNS and Vercel together with spending caps and locks. Improvements here are reusable anywhere.
-- **Token recovery** is the weak point: when Spotify revokes the refresh token the sync stops until someone re-authorizes by hand. A proper re-authorization flow in the dashboard is open work.
+- **Token recovery** used to be the weak point: when Spotify revokes the refresh token the sync stops. There is now a [reconnect page](https://fl-server-site.vercel.app/reconnect) for the playlist owner. Making it one tap, with no copy and paste, is open work.
 - **Tests against real read-only APIs** catch format changes early. More of them are welcome.
 
 ## The Larger Idea
