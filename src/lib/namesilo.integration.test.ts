@@ -12,7 +12,7 @@
  * See .env.example for required variables.
  */
 
-import { describe, it, expect, beforeAll, afterEach } from "vitest";
+import { describe, it, expect, beforeAll, afterEach, beforeEach } from "vitest";
 import { checkAvailability, listOwnedDomains } from "./namesilo";
 
 describe("NameSilo API Integration", () => {

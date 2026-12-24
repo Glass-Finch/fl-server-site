@@ -14,8 +14,7 @@ Monitors a Spotify playlist and registers a domain for the **most recent track**
 
 | Action | Why |
 |--------|-----|
-| Commit without asking | User must approve all commits |
-| Merge PR without asking | User must confirm before merge |
+| Commit or merge with no issue attached | Every PR references an issue (see Git & Issues) |
 | Push/merge to main directly | Always use PRs via `gh pr merge` |
 | Deploy to production | No `vercel --prod` commands |
 | Skip tests | ALL tests must run |
@@ -37,12 +36,14 @@ Before writing ANY code that uses external APIs:
 ### Git & Issues
 
 ```text
-1. Work on dev/feature branch
-2. Make changes, run tests
-3. Ask: "Should I commit?" → Wait for yes
-4. Ask: "Should I create a PR?" → Wait for yes
-5. Ask: "Should I merge?" → Wait for yes
+1. Find or open the issue for the work
+2. Work on dev/feature branch
+3. Make changes, run tests
+4. Commit, push, open a PR that references the issue ("Closes #N")
+5. Merge the PR via `gh pr merge`
 ```
+
+**Claude may merge its own pull requests, without asking first, as long as an issue is attached to the PR.** No issue, no merge: open or find the issue first. Reverts are the safety net.
 
 **Issue hygiene:** One unit of work = one issue. Update existing issues instead of creating duplicates. Reopen closed issues if needed.
 
@@ -102,7 +103,7 @@ supabase migration new <name>  # Create new migration
 curl -s https://fl-server-site.vercel.app/api/sync -X POST -H "Authorization: Bearer $SYNC_SECRET"
 ```
 
-**Spotify tokens:** Auto-rotate via Supabase (`spotify_tokens` table). Manual OAuth only needed for initial setup or recovery after 6+ months:
+**Spotify tokens:** Auto-rotate via Supabase (`spotify_tokens` table). If the refresh token is revoked (sync fails with `invalid_grant`), open <https://fl-server-site.vercel.app/reconnect>, approve on Spotify, paste the page Spotify sends you to, save. Only the playlist owner's account is accepted (#218). The terminal steps below are the fallback, and a token set that way must also replace the `spotify_tokens` row, which is read before the env var:
 1. Auth URL: `https://accounts.spotify.com/authorize?client_id=CLIENT_ID&response_type=code&redirect_uri=https://httpbin.org/anything&scope=streaming%20user-read-playback-state%20user-modify-playback-state%20user-read-currently-playing%20playlist-read-private`
 2. Copy code from redirect URL
 3. Exchange: `curl -X POST https://accounts.spotify.com/api/token -d "grant_type=authorization_code&code=CODE&redirect_uri=https://httpbin.org/anything&client_id=CLIENT_ID&client_secret=CLIENT_SECRET"`
@@ -127,7 +128,7 @@ curl -s https://fl-server-site.vercel.app/api/sync -X POST -H "Authorization: Be
 2. **Plan** - Outline approach for complex tasks, get approval
 3. **Code** - Small, testable increments
 4. **Test** - Run tests after each change
-5. **Commit** - Only after user approval
+5. **Commit** - On a branch, in a PR that references the issue
 
 ### Issues Define Scope
 
@@ -144,7 +145,7 @@ Before any PR:
 3. `npm run build` passes
 4. `npm run lint` passes
 5. `npm run test:ci` passes
-6. User approval obtained
+6. Issue attached to the PR
 
 ### Code Principles
 
@@ -325,6 +326,7 @@ GitHub Actions (15 min cron)
 |------|---------|
 | `src/app/api/sync/route.ts` | Main sync endpoint |
 | `src/lib/spotify.ts` | Spotify API client |
+| `src/lib/spotify-reconnect.ts` | Approval link + code parsing for `/reconnect` |
 | `src/lib/namesilo.ts` | Domain registration, DNS |
 | `src/lib/namecheap.ts` | DNS management |
 | `src/lib/registrar.ts` | Unified registrar abstraction |
@@ -394,7 +396,7 @@ Industrial/technical aesthetic with copper accents.
 | Incident | Lesson |
 |----------|--------|
 | Direct merge to main | NEVER `git merge` to main. Always PRs via `gh pr merge` |
-| Unauthorized deployments | Always ask before commit/PR/deploy |
+| Unauthorized deployments | Never deploy by hand; changes ship through an issue-linked PR |
 | Defending broken code | Switch approaches immediately when asked |
 | Weak test assertions | Use specific expected values |
 | Tests skipping silently | Ensure .env.local complete BEFORE writing tests |
