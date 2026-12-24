@@ -63,6 +63,32 @@ export function getSupabaseClient(): SupabaseClient {
   return supabase;
 }
 
+let uncachedSupabase: SupabaseClient | null = null;
+
+/**
+ * A client whose reads never go through Next.js's fetch cache.
+ * supabase-js reads are plain GET fetches, and a cached read of spotify_tokens
+ * keeps handing back a refresh token that has since been replaced (Issue #226).
+ */
+function getUncachedSupabaseClient(): SupabaseClient {
+  if (uncachedSupabase) {
+    return uncachedSupabase;
+  }
+
+  const url = process.env.SUPABASE_URL;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !key) {
+    throw new Error("Missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY");
+  }
+
+  uncachedSupabase = createClient(url, key, {
+    global: {
+      fetch: (input, init) => fetch(input, { ...init, cache: "no-store" }),
+    },
+  });
+  return uncachedSupabase;
+}
+
 /**
  * Extract error message from any thrown value
  * Handles Error instances, objects with message property, and other types
@@ -650,7 +676,7 @@ export interface SpotifyTokens {
  * Returns null if no tokens stored (first-time setup)
  */
 export async function getSpotifyTokens(): Promise<SpotifyTokens | null> {
-  const client = getSupabaseClient();
+  const client = getUncachedSupabaseClient();
 
   const { data, error } = await client
     .from("spotify_tokens")
@@ -675,7 +701,7 @@ export async function getSpotifyTokens(): Promise<SpotifyTokens | null> {
  * Handles both initial storage and token rotation
  */
 export async function saveSpotifyTokens(tokens: SpotifyTokens): Promise<void> {
-  const client = getSupabaseClient();
+  const client = getUncachedSupabaseClient();
 
   const { error } = await client.from("spotify_tokens").upsert({
     id: "singleton",

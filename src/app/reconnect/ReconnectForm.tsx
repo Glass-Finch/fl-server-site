@@ -69,7 +69,8 @@ export default function ReconnectForm({ authorizeUrl }: Props) {
 
         <form onSubmit={handleSubmit} className="flex flex-col gap-3">
           <label htmlFor="pasted" className="font-mono text-sm">
-            2. Copy everything on the page Spotify sends you to, and paste it here
+            2. Copy the top of the page Spotify sends you to, down past the long code, and paste it
+            here
           </label>
           <textarea
             id="pasted"

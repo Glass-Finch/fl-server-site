@@ -1570,6 +1570,28 @@ describe("supabase", () => {
       expect(mockClient.from).toHaveBeenCalledWith("spotify_tokens");
     });
 
+    it("reads through a client that never uses the fetch cache (Issue #226)", async () => {
+      const { getSpotifyTokens } = await import("./supabase");
+      mockClient.setNextResponse(null, { code: "PGRST116", message: "No rows returned" });
+      const fetchSpy = vi.fn().mockResolvedValue(new Response("{}"));
+      vi.stubGlobal("fetch", fetchSpy);
+
+      await getSpotifyTokens();
+
+      const options = createClientMock.mock.calls.at(-1)?.[2] as {
+        global: { fetch: (input: string, init?: RequestInit) => Promise<Response> };
+      };
+      await options.global.fetch("https://test.supabase.co/rest/v1/spotify_tokens", {
+        method: "GET",
+      });
+
+      expect(fetchSpy).toHaveBeenCalledWith("https://test.supabase.co/rest/v1/spotify_tokens", {
+        method: "GET",
+        cache: "no-store",
+      });
+      vi.unstubAllGlobals();
+    });
+
     it("returns null when no tokens exist (PGRST116)", async () => {
       const { getSpotifyTokens } = await import("./supabase");
 

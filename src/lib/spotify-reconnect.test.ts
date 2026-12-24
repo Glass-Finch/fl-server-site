@@ -21,6 +21,19 @@ describe("extractAuthCode", () => {
     expect(extractAuthCode(page)).toBe(CODE);
   });
 
+  it("reads the code out of a paste that stops partway down the page", () => {
+    const top = `{\n  "args": {\n    "code": "${CODE}"\n  },\n  "headers": {\n    "Accept": "text/html`;
+    expect(extractAuthCode(top)).toBe(CODE);
+  });
+
+  it("reads the code when the paste stops right after it, before the closing quote", () => {
+    expect(extractAuthCode(`{\n  "args": {\n    "code": "${CODE}`)).toBe(CODE);
+  });
+
+  it("returns null when the paste stops before the code starts", () => {
+    expect(extractAuthCode('{\n  "args": {\n    "code": "AQB')).toBeNull();
+  });
+
   it("returns null for text with no code in it", () => {
     expect(extractAuthCode("access was denied by the user")).toBeNull();
   });
