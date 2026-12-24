@@ -195,7 +195,11 @@ Click the ⋮ menu on any domain row for:
 | `/api/domains/[domain]/refresh` | POST | Refresh domain status |
 | `/api/domains/[domain]/remove` | DELETE | Remove from system |
 
-All endpoints require `Authorization: Bearer <SYNC_SECRET>` header.
+All endpoints above require `Authorization: Bearer <SYNC_SECRET>` header.
+
+| Endpoint | Method | Description |
+|----------|--------|-------------|
+| `/api/spotify-reconnect` | POST | Body `{ "pasted": "<code, redirect address, or the whole page>" }`. Trades a fresh Spotify authorization code for tokens and saves them. No bearer token; accepts only the playlist owner's Spotify account. Returns 400 (no code found), 403 (wrong account), 502 (Spotify refused the code). |
 
 ### API Error Responses
 
@@ -236,9 +240,10 @@ All endpoints require `Authorization: Bearer <SYNC_SECRET>` header.
 
 `/api/sync` fails with `Failed to refresh Spotify token: 400 invalid_grant` when Spotify has revoked the stored
 refresh token (a password change, removed app access, or a long idle period will do it). The dashboard still loads,
-but no new tracks are read and no domains are registered. The fix is to authorize the Spotify app again and store the
-new refresh token in the project's environment variables on Vercel, then redeploy. As of December 21, 2026 the
-production token is revoked and the sync is failing for this reason.
+but no new tracks are read and no domains are registered. The fix is the **Reconnect Spotify** button at the top of the dashboard. It opens `/reconnect`: approve the app on
+Spotify, copy the page Spotify sends you to, paste it, save. The server trades the code for tokens with its own
+credentials and stores them in the `spotify_tokens` table, which the app reads before any environment variable. Only
+the Spotify account that owns the monitored playlist is accepted, and the page needs no secret typed in.
 
 ## Setup
 
@@ -260,7 +265,7 @@ cp .env.example .env.local
 
 1. Create app at [developer.spotify.com](https://developer.spotify.com/dashboard)
 2. Add redirect URI: `https://httpbin.org/anything`
-3. Get refresh token via OAuth flow
+3. Get the first refresh token by opening `/reconnect` on the deployed site (or the terminal flow in `CLAUDE.md`)
 4. Required scopes: `streaming`, `user-read-playback-state`, `user-modify-playback-state`, `playlist-read-private`
 
 ### 4. NameSilo
@@ -288,7 +293,7 @@ Add secrets to repo (Settings → Secrets → Actions):
 |-------|----------|
 | Domain not verifying | DNS propagation takes 1-60 min, sync retries automatically |
 | Budget exceeded | Check with `npm run list-domains` |
-| Spotify token issues | Tokens auto-rotate via Supabase `spotify_tokens` table. Re-authorize only if unused 6+ months or adding new scopes. See `CLAUDE.md` for manual OAuth flow. |
+| Spotify token issues | Tokens auto-rotate via Supabase `spotify_tokens` table. If the token is revoked, use **Reconnect Spotify** at the top of the dashboard (`/reconnect`). `CLAUDE.md` has the terminal fallback. |
 | Registrar rate limited | Both NameSilo and Namecheap have rate limits. Code includes delays, wait and retry |
 
 ## License
