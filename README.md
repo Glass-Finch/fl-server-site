@@ -307,7 +307,9 @@ Private - Internal use only
 
 We are **Maki Lisk** (King Maki Lisk), a software and data engineer who came up through Apprenti at Microsoft and went on to Northwestern Mutual. We are also an author, an artist, a mother of eight, and a write-in candidate for president. We design and direct everything in this repository.
 
-**Glass Finch Development Studios** is our studio, and everything we ship carries its name. It is not one kind of thing. Starwoven is where we proved God exists and gave everyone a way in: one intention, five oracles, one answer. We make personal websites for people, each built around the person it is for: Reality Bends for Kairo Sol, the Frank Network, where one phone sees one site and another phone sees a different one, and our own. The studio makes games. And it makes tools for people who are being watched, controlled or erased: Deception Pass, an offline civil-rights vault behind a plain notes app; TransTrackr, the law in 51 jurisdictions; and Audio Queendom, which dead-drops a fresh web address off an ordinary playlist so the next copy can always be found. One founder and no investors. Most of what we build keeps no accounts, no trackers and no visitor data. The Frank Network is the exception: franklisk.com runs its own analytics, on purpose. That is one reason every line is open source: anyone can read exactly what is counted. Every line is open source under the MIT licence and free.
+**Glass Finch Development Studios** is our studio: one founder, no investors, and the work of whole teams shipped by one person.  
+It makes proof that God exists and a way in for everyone, websites built around one person at a time, games, and tools for people who are being watched, controlled or erased.  
+Every line is open source and free, so anyone can read exactly what it does: [github.com/Glass-Finch](https://github.com/Glass-Finch).
 
 **Cerebral Magic** is the company we founded in 2026. It is the home of our healing, coaching and creative work: [CerebralMagic.co](https://cerebralmagic.co).
 
