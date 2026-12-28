@@ -307,7 +307,7 @@ Private - Internal use only
 
 **Maki Lisk** (King Maki Lisk) is a software and data engineer who came up through Apprenti at Microsoft and went on to Northwestern Mutual. She is also an author, an artist, a mother of eight, and a write-in candidate for president. She designs and directs everything in this repository.
 
-**Glass Finch Development Studios** is her open-source studio. It builds privacy and safety tools for people who need them and gives them away under the MIT licence.
+**Glass Finch Development Studios** is her studio, and everything she ships under its name. It started as a game studio and it still builds like one: every project is a door somebody can walk through. Deception Pass is an offline civil-rights vault that hides behind a plain notes app. TransTrackr follows the law in 51 jurisdictions. Audio Queendom dead-drops a fresh web address off an ordinary playlist, so someone under surveillance can always find the next copy. The Frank Network shows one site to one phone and a different site to another. Starwoven sends one question to five oracles and returns one answer. Beside those are games, an artist's music site, and her own. One founder, no investors, no accounts, no trackers, and no visitor data kept. Every line is open source under the MIT licence and free, because the people who most need these tools are the ones who can't pay for them.
 
 **Cerebral Magic** is the company she founded in 2026. It is the home of her healing, coaching and creative work: [CerebralMagic.co](https://cerebralmagic.co).
 
