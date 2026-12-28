@@ -40,16 +40,6 @@ It was made as a tool to fight domestic violence, coercive control and gang stal
 
 A playlist is a diary. This turns one into infrastructure: every song leaves a permanent address on the internet. It is a small proof that personal software can be playful and still be engineered with care, with budgets, audit logs and a way to switch it off.
 
-## The family
-
-Audio Queendom is the gremlin in the studio's server room. Every serious shop needs one genuinely unhinged piece of infrastructure, and this is ours.
-
-| Project | What it does | Why it belongs here |
-| --- | --- | --- |
-| **[King Maki Lisk](https://github.com/makijurowski/KingMakiLisk)** | The hub. One page that links to everything. | The front door this absurd machine answers to. |
-| **[Deception Pass](https://github.com/Glass-Finch/DeceptionPass)** | A local-first vault and know-your-rights cards for people in danger. | The serious sibling. Same care about spending, logging and a working off switch, pointed at something graver. |
-| **[Starwoven](https://github.com/Glass-Finch/starwoven-site)** | Five AI oracles answer one question, a sixth weaves them. | The other place the studio wires a crowd of services into one honest result. |
-
 ## House docs
 
 [CONTRIBUTING.md](CONTRIBUTING.md) for how to help, [CODE-STYLE.md](CODE-STYLE.md) for conventions and the rules that keep this thing from spending your rent, [BRAND-KIT.md](BRAND-KIT.md) for the copper-on-black look, and [STYLE-GUIDE.md](STYLE-GUIDE.md) for the voice.
@@ -307,11 +297,7 @@ Private - Internal use only
 
 We are **Maki Lisk** (King Maki Lisk), a software and data engineer who came up through Apprenti at Microsoft and went on to Northwestern Mutual. We are also an author, an artist, a mother of eight, and a write-in candidate for president. We design and direct everything in this repository.
 
-**Glass Finch Development Studios** is our studio: one founder, no investors, and the work of whole teams shipped by one person.  
-It makes proof that God exists and a way in for everyone, websites built around one person at a time, games, and tools for people who are being watched, controlled or erased.  
-Every line is open source and free, so anyone can read exactly what it does: [github.com/Glass-Finch](https://github.com/Glass-Finch).
-
-**Cerebral Magic** is the company we founded in 2026. It is the home of our healing, coaching and creative work: [CerebralMagic.co](https://cerebralmagic.co).
+Glass Finch Development Studios and Cerebral Magic are ours too. Who we are, and how everything we build fits together, is told once, on [the King Maki Lisk README](https://github.com/makijurowski/KingMakiLisk#the-family).
 
 <!-- The same footer closes every README we have. -->
 ---
