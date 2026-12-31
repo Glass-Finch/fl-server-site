@@ -156,12 +156,10 @@ The dashboard includes a CLI-style command panel for managing domains without us
 
 ### Dashboard Commands
 
-| Command | Description |
-|---------|-------------|
-| `/check <domain>` | Check availability and price |
-| `/add <domain> [registrar]` | Add existing domain (namesilo or namecheap) |
-| `/refresh <domain>` | Force DNS/verification status refresh |
-| `/help` | Show available commands |
+- **`/check <domain>`**: Check availability and price
+- **`/add <domain> [registrar]`**: Add existing domain (namesilo or namecheap)
+- **`/refresh <domain>`**: Force DNS/verification status refresh
+- **`/help`**: Show available commands
 
 ### Domain Actions Menu
 
@@ -174,47 +172,39 @@ Click the ⋮ menu on any domain row for:
 
 ### Management API Endpoints
 
-| Endpoint | Method | Description |
-|----------|--------|-------------|
-| `/api/domains/check` | POST | Check domain availability |
-| `/api/domains/purchase` | POST | Purchase and deploy domain |
-| `/api/domains/add-existing` | POST | Add owned domain to system |
-| `/api/domains/[domain]/disable` | POST | Disable/enable domain |
-| `/api/domains/[domain]/redirect` | POST | Set/clear redirect |
-| `/api/domains/[domain]/dns` | GET | Get DNS details |
-| `/api/domains/[domain]/refresh` | POST | Refresh domain status |
-| `/api/domains/[domain]/remove` | DELETE | Remove from system |
+- **`/api/domains/check`**: Method: POST · Description: Check domain availability
+- **`/api/domains/purchase`**: Method: POST · Description: Purchase and deploy domain
+- **`/api/domains/add-existing`**: Method: POST · Description: Add owned domain to system
+- **`/api/domains/[domain]/disable`**: Method: POST · Description: Disable/enable domain
+- **`/api/domains/[domain]/redirect`**: Method: POST · Description: Set/clear redirect
+- **`/api/domains/[domain]/dns`**: Method: GET · Description: Get DNS details
+- **`/api/domains/[domain]/refresh`**: Method: POST · Description: Refresh domain status
+- **`/api/domains/[domain]/remove`**: Method: DELETE · Description: Remove from system
 
 All endpoints above require `Authorization: Bearer <SYNC_SECRET>` header.
 
-| Endpoint | Method | Description |
-|----------|--------|-------------|
-| `/api/spotify-reconnect` | POST | Body `{ "pasted": "<code, redirect address, or the whole page>" }`. Trades a fresh Spotify authorization code for tokens and saves them. No bearer token; refuses an account Spotify shows is not the playlist's owner, and saves with a `warning` if the playlist cannot be read. Returns 400 (no code found), 403 (wrong account), 502 (Spotify refused the code). |
+- **`/api/spotify-reconnect`**: Method: POST · Description: Body `{ "pasted": "<code, redirect address, or the whole page>" }`. Trades a fresh Spotify authorization code for tokens and saves them. No bearer token; refuses an account Spotify shows is not the playlist's owner, and saves with a `warning` if the playlist cannot be read. Returns 400 (no code found), 403 (wrong account), 502 (Spotify refused the code).
 
 ### API Error Responses
 
-| Status | Meaning |
-|--------|---------|
-| 400 | Invalid request (missing params, bad format) |
-| 401 | Unauthorized (missing or invalid auth header) |
-| 404 | Resource not found |
-| 409 | Conflict (domain already managed) |
-| 429 | Rate limited (check `Retry-After` header) |
-| 500 | Internal server error |
-| 502 | Upstream API failure |
-| 503 | Service unavailable (sync in progress) |
+- **400**: Invalid request (missing params, bad format)
+- **401**: Unauthorized (missing or invalid auth header)
+- **404**: Resource not found
+- **409**: Conflict (domain already managed)
+- **429**: Rate limited (check `Retry-After` header)
+- **500**: Internal server error
+- **502**: Upstream API failure
+- **503**: Service unavailable (sync in progress)
 
 ## Configuration
 
 ### Environment Variables
 
-| Variable | Purpose |
-|----------|---------|
-| `DRY_RUN` | `true` to skip real registration |
-| `MAX_COST_PER_DOMAIN_USD` | Max price per domain (default: $5) |
-| `MAX_DAILY_SPEND_USD` | Daily budget limit (default: $20) |
-| `MAX_DAILY_DOMAINS` | Max domains per day (default: 10) |
-| `TLDS` | TLD to use (default: `online`) |
+- **`DRY_RUN`**: `true` to skip real registration
+- **`MAX_COST_PER_DOMAIN_USD`**: Max price per domain (default: $5)
+- **`MAX_DAILY_SPEND_USD`**: Daily budget limit (default: $20)
+- **`MAX_DAILY_DOMAINS`**: Max domains per day (default: 10)
+- **`TLDS`**: TLD to use (default: `online`)
 
 ### Required Services
 
@@ -282,12 +272,10 @@ Add secrets to repo (Settings → Secrets → Actions):
 
 ## Troubleshooting
 
-| Issue | Solution |
-|-------|----------|
-| Domain not verifying | DNS propagation takes 1-60 min, sync retries automatically |
-| Budget exceeded | Check with `npm run list-domains` |
-| Spotify token issues | Tokens auto-rotate via Supabase `spotify_tokens` table. If the token is revoked, use **Reconnect Spotify** at the top of the dashboard (`/reconnect`). `CLAUDE.md` has the terminal fallback. |
-| Registrar rate limited | Both NameSilo and Namecheap have rate limits. Code includes delays, wait and retry |
+- **Domain not verifying**: DNS propagation takes 1-60 min, sync retries automatically
+- **Budget exceeded**: Check with `npm run list-domains`
+- **Spotify token issues**: Tokens auto-rotate via Supabase `spotify_tokens` table. If the token is revoked, use **Reconnect Spotify** at the top of the dashboard (`/reconnect`). `CLAUDE.md` has the terminal fallback.
+- **Registrar rate limited**: Both NameSilo and Namecheap have rate limits. Code includes delays, wait and retry
 
 ## License
 
